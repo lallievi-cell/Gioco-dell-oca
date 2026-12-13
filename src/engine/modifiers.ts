@@ -14,7 +14,7 @@ export function featherEffects(input:TurnInput,events:readonly TurnEvent[],posit
   const lands=events.filter(e=>e.type==='land');
   const visits=events.filter(e=>(e.type==='land'||e.type==='pass')&&seals[e.position]);
   const distinct=new Set(visits.map(e=>e.position)).size;
-  const countSign=(s:Sign)=>lands.filter(e=>!(input.becchino&&e.position===35)&&signsAt(e.position,seals).includes(s)).length;
+  const countSign=(s:Sign)=>lands.filter(e=>!(input.becchino&&e.position===35)&&e.position!==input.extraPrison&&signsAt(e.position,seals).includes(s)).length;
   const isMira=input.roll.length===1;
   const values=input.roll.map(r=>r.resolved).filter(v=>typeof v==='number');
   const doubleValue=values.find((v,i)=>values.indexOf(v)!==i);
@@ -39,7 +39,7 @@ export function featherEffects(input:TurnInput,events:readonly TurnEvent[],posit
       case 'F012':if(isMira)bonusP+=30n;break;
       case 'F013':if(movement>=1&&movement<=3)plus(5);break;
       case 'F014':if(isMira)valueMultiplier=mul(valueMultiplier,rat(2n));break;
-      case 'F015':if(isMira&&position>0&&tileAt(position).kind==='standard'&&!(input.becchino&&position===35))times(8,5);break;
+      case 'F015':if(isMira&&position>0&&tileAt(position).kind==='standard'&&!(input.becchino&&position===35)&&position!==input.extraPrison)times(8,5);break;
       case 'F021':if(double){plus(8);recover=true;}break;
       case 'F022':if(double)bonusP+=45n;break;
       case 'F023':plus(5*countSign('fire'));break;

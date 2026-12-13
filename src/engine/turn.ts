@@ -12,7 +12,7 @@ import type {Rule} from './rules.ts';
 export type Contract='even'|'single'|'seven'|'double';
 export type RollFace=Readonly<{id:string;index?:number;faces?:readonly Face[];face:Face;resolved:number|'2x';material:Material;maximum:number|null;loan:boolean}>;
 export type LandEcho=Readonly<{bonusP:number;effects:readonly FactorEffect[]}>;
-export type TurnInput=Readonly<{position:number;score:bigint;target:bigint;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;roll:readonly RollFace[];rule?:Rule;rollNumber?:number;previousMovement?:number|null;galeotto?:boolean;becchino?:boolean;runResets?:number;feathers?:readonly FeatherId[];seals?:Seals;counters?:Readonly<Partial<Record<FeatherId,number>>>;usedMeridians?:readonly number[];previousEcho?:LandEcho;talismanBonus?:Readonly<{passi?:number;flint?:boolean;key?:boolean;cloak?:boolean;salt?:string;shift?:number}>}>;
+export type TurnInput=Readonly<{position:number;score:bigint;target:bigint;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;roll:readonly RollFace[];rule?:Rule;rollNumber?:number;extraPrison?:number;previousMovement?:number|null;galeotto?:boolean;becchino?:boolean;runResets?:number;feathers?:readonly FeatherId[];seals?:Seals;counters?:Readonly<Partial<Record<FeatherId,number>>>;usedMeridians?:readonly number[];previousEcho?:LandEcho;talismanBonus?:Readonly<{passi?:number;flint?:boolean;key?:boolean;cloak?:boolean;salt?:string;shift?:number}>}>;
 export type Choice=Readonly<{id:string;kind:'gate'|'inn'|'prison'|'fork';options:readonly string[]}>;
 export type TurnEvent=Readonly<{type:string;position:number;detail?:string}>;
 export type TurnResult=Readonly<{kind:'done';position:number;score:bigint;passi:string;factor:string;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;movement:number;entered:boolean;exact:boolean;distance:number;secondary:number;gooseCount:number;recover:boolean;defeated?:boolean;usedMeridians:readonly number[];echo:LandEcho;events:readonly TurnEvent[]}>;
@@ -40,7 +40,7 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
   if(input.rule==='heavy'&&input.roll.length!==2)throw Error('heavy rule');
   const rule=input.rule??'none',rollNumber=input.rollNumber??1;
   const active=(key:Rule)=>rule===key&&!input.talismanBonus?.cloak;
-  if(active('blackWax'))input={...input,seals:Object.fromEntries(Object.entries(input.seals??{}).filter(([p])=>Number(p)%2===1))};
+  if(active('blackWax')||input.extraPrison!==undefined)input={...input,seals:Object.fromEntries(Object.entries(input.seals??{}).filter(([p])=>(!active('blackWax')||Number(p)%2===1)&&Number(p)!==input.extraPrison))};
   const frontier=threat(rule,rollNumber);
   let defeated=false,firstCoin=true,firstGoose=true,negativeSteps=0,repeatPenalty=0;
   const seenSigns=new Set<string>();
@@ -86,16 +86,16 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
     }else{ev('contract','failure');if(!input.galeotto)zero=true;}
   }
   const modifiers=(p:number)=>featherEffects(input,events,p,movement,gooseCount);
-  const calculate=(p:number)=>{const f=modifiers(p);const v=active('chimes')&&rollNumber%3===0?0:Math.max(0,tileValue(p)-(active('wetPaper')&&p>0&&tileAt(p).kind==='standard'&&!(input.becchino&&p===35)?5:0));return score({position:p,distance,intrinsicValue:v,bonusPassi:bonusP+f.bonusP-BigInt((active('highWater')?negativeSteps:0)+repeatPenalty),bossMultiplier:active('judge')&&movement>9?rat(3n,4n):rat(1n),valueMultiplier:finalLand===p&&input.seals?.[p]==='S04'?mul(f.valueMultiplier,rat(2n)):f.valueMultiplier,roundBase:rat(BigInt(1+input.roundBonus)),nonFeather:effects,feathers:f.effects,zero:zero||defeated});};
+  const calculate=(p:number)=>{const f=modifiers(p);const v=active('chimes')&&rollNumber%3===0?0:Math.max(0,tileValue(p)-(active('wetPaper')&&p>0&&tileAt(p).kind==='standard'&&!(input.becchino&&p===35)&&p!==input.extraPrison?5:0));return score({position:p,distance,intrinsicValue:v,bonusPassi:bonusP+f.bonusP-BigInt((active('highWater')?negativeSteps:0)+repeatPenalty),bossMultiplier:active('judge')&&movement>9?rat(3n,4n):rat(1n),valueMultiplier:finalLand===p&&input.seals?.[p]==='S04'?mul(f.valueMultiplier,rat(2n)):f.valueMultiplier,roundBase:rat(BigInt(1+input.roundBonus)),nonFeather:effects,feathers:f.effects,zero:zero||defeated});};
   function landBonus(n:number){bonusP+=BigInt(n);echo={...echo,bonusP:echo.bonusP+n};}
   function landFactor(op:'add'|'multiply',n:number,d:number,source:string){
     const e:FactorEffect={op,amount:rat(BigInt(n),BigInt(d)),source};effects.push(e);echo={...echo,effects:[...echo.effects,e]};
   }
   function sealEffect(land:boolean){
-    const signs=input.becchino&&position===35?[]:signsAt(position,input.seals??{});
+    const signs=(input.becchino&&position===35)||position===input.extraPrison?[]:signsAt(position,input.seals??{});
     if(active('grainTax')&&signs.includes('grain')){if(coins>0)coins--;else bonusP-=20n;ev('tax');}
     if(active('lastPrint')&&land)for(const sign of signs){if(seenSigns.has(sign))repeatPenalty=Math.min(90,repeatPenalty+15);seenSigns.add(sign);}
-    if(input.becchino&&position===35)return;
+    if((input.becchino&&position===35)||position===input.extraPrison)return;
     switch(input.seals?.[position]){
       case 'S03':grant(land?4:2);break;
       case 'S04':if(land)ev('anvil');break;
@@ -149,14 +149,14 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
     if(position===0){echo={bonusP:0,effects:[]};finalLand=null;ev('land','start');break;}
     if(events.at(-1)?.type==='cap')break;
     // Attraction precedes LAND. The originally intended endpoint becomes PASS.
-    if(!magneticSegment&&incoming!==0&&tileAt(position).kind==='standard'&&!(input.becchino&&position===35)&&input.seals?.[position]!=='S05'){
-      const magnet=[position-1,position+1].find(p=>p>=1&&p<=62&&tileAt(p).kind==='standard'&&!(input.becchino&&p===35)&&input.seals?.[p]==='S05');
+    if(!magneticSegment&&incoming!==0&&tileAt(position).kind==='standard'&&!(input.becchino&&position===35)&&position!==input.extraPrison&&input.seals?.[position]!=='S05'){
+      const magnet=[position-1,position+1].find(p=>p>=1&&p<=62&&tileAt(p).kind==='standard'&&!(input.becchino&&p===35)&&p!==input.extraPrison&&input.seals?.[p]==='S05');
       if(magnet!==undefined&&secondary<MAX_SECONDARY&&distance<MAX_DISTANCE){
         reserve();ev('pass');sealEffect(false);ev('magnet',String(magnet));segment=magnet-position;skipMagnet=true;continue;
       }
     }
     const tile=tileAt(position);
-    const kind=input.becchino&&position===35?'skeleton':tile.kind;
+    const kind=position===input.extraPrison?'prison':input.becchino&&position===35?'skeleton':tile.kind;
     finalLand=position;echo={bonusP:0,effects:[]};ev('land',kind);sealEffect(true);
     const asleep=input.rule==='silence'&&!input.talismanBonus?.cloak&&[5,14,23,32,41,50,59].includes(position);
     const virtualGoose=kind==='standard'&&virtual;

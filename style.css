@@ -2,3 +2,5 @@
 .pawnlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:10px}.pawnlist .offer{min-width:0}.pawnlist .offer button{font-size:12px}
 
 .tile.threatened{fill:#8c4940}.tile.dormant{stroke:#776f61;stroke-dasharray:3 2}.rule{max-height:3.4em;overflow:auto}
+
+.asc-select{width:100%;min-height:44px;background:#fff6e3;border:1px solid #bea782;border-radius:5px;font:12px system-ui;color:#33251c}
