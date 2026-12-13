@@ -1,4 +1,7 @@
 import {BOARD,tileAt} from '../engine/board.ts';
+import {Soundscape,readAudio,normalizeAudio,DEFAULT_AUDIO,AUDIO_KEY} from '../audio/sound.ts';
+import type {AudioPrefs,Sound} from '../audio/sound.ts';
+import type {Theme} from '../audio/music.ts';
 import {turnFeedback,countAt,traceOf} from './feedback.ts';
 import {LESSONS,newTutorial,selectDie,ready,perform,advanceLesson} from '../tutorial/lesson.ts';
 import type {Tutorial} from '../tutorial/lesson.ts';
@@ -17,6 +20,12 @@ import {PAWNS,pawn,featherSlots,talismanSlots,sealPrice} from '../engine/pawns.t
 import type {PawnId} from '../engine/pawns.ts';
 import {newProfile,loadProfile,saveProfile,credit,unlocked,maxAscension,challengesUnlocked,dailyAvailable,markDaily} from '../persist/profile.ts';
 const app=document.querySelector<HTMLElement>('#app')!;
+let audioPrefs:AudioPrefs=DEFAULT_AUDIO,audioOpen=false;
+try{audioPrefs=readAudio(localStorage);}catch{}
+const soundscape=new Soundscape(audioPrefs);
+const sound=(cue:Sound)=>soundscape.play(cue);
+function storeAudio(){soundscape.update(audioPrefs);try{localStorage.setItem(AUDIO_KEY,JSON.stringify(audioPrefs));}catch{}}
+document.addEventListener('visibilitychange',()=>soundscape.setHidden(document.hidden));
 let run:Run|null=null,saved:Run|null=null,selected:string[]=[],error='',help=false,showHome=true,sealPick:SealId|null=null,talPick:TalismanId|null=null;
 let profile=newProfile(),choosePawn=false,showChallenges=false,dailyBusy=false;
 let activePawn:PawnId='P01';let portraitIds=new Set<string>();
@@ -72,10 +81,23 @@ function storyModal(){
  return '<div class="modal story-modal"><section class="story-panel" role="dialog" aria-modal="true" aria-label="Libro delle Spirali"><div class="story-head"><div class="eyebrow">MEMORIE DEL VIANDANTE</div><h2>Il Libro delle Spirali</h2><p>'+total+' / '+PASSAGES.length+' frammenti · '+unread(story).length+' da leggere</p></div><div class="story-select">'+(total?'<label class="mini" for="story-entry">Frammento</label><select id="story-entry">'+story.unlocked.map(id=>'<option value="'+esc(id)+'" '+(id===storyId?'selected':'')+'>'+(!story.read.includes(id)?'• ':'')+esc(passage(id)?.title??id)+'</option>').join('')+'</select>':'')+'</div><div class="story-page">'+(p?'<div class="story-page-heading">'+(p.pawn?portrait(p.pawn,'story-portrait'):'<span class="story-emblem" aria-hidden="true">✦</span>')+'<div><div class="eyebrow">'+esc(p.kind)+'</div><h3>'+esc(p.title)+'</h3></div></div>':'')+lines+'</div><div class="story-nav">'+btn('←','story-prev',index<=0)+btn('→','story-next',index<0||index>=total-1)+btn(story.quiet?'Mostra battute':'Nascondi battute','story-quiet')+'</div>'+btn('Chiudi il Libro','story-close',false,'primary')+'</section></div>';
 }
 function storyTeaser(r:Run){const p=contextual(story,r);return p?'<button class="story-teaser" data-action="story:'+p.id+'"><span>'+esc(p.title)+'</span><span>Leggi il ricordo</span></button>':'';}
+function audioTheme():Theme{
+ if(tutorial||tutorialFinished)return 'journey';
+ if(showHome||!run||run.phase==='won'||run.phase==='lost')return 'home';
+ if(run.phase==='roundWon')return 'shop';
+ const info=ruleInfo(run.rule);return info&&info.tier!=='Lieve'?'boss':'journey';
+}
+function audioModal(){
+ return modal('Suono e musica','<p>Quattro temi originali e suoni delle azioni. L’audio parte soltanto con il tuo consenso.</p><div class="audio-controls">'+btn(audioPrefs.enabled?'Disattiva audio':'Attiva audio','audio-toggle',!soundscape.available,'primary')+'<label for="music-volume">Musica <output id="music-output">'+audioPrefs.music+'%</output></label><input id="music-volume" type="range" min="0" max="100" value="'+audioPrefs.music+'"><label for="effects-volume">Effetti <output id="effects-output">'+audioPrefs.effects+'%</output></label><input id="effects-volume" type="range" min="0" max="100" value="'+audioPrefs.effects+'">'+btn('Prova un suono','audio-preview',!audioPrefs.enabled||!audioPrefs.effects)+(soundscape.available?'':'<p class="mini">Audio non supportato da questo browser.</p>')+'</div>'+btn('Chiudi','audio-close',false,'primary'));
+}
 function apply(fn:()=>Run){
  if(motionBusy)return;
  try{
   const before=run,after=fn();run=after;error='';selected=[];persist();
+  if(before?.phase==='prep'&&after.phase==='adjust')sound('dice');
+  else if(before&&before.blows>after.blows&&before.round===after.round)sound('blow');
+  else if(before&&before.phase==='roundWon'&&after.phase==='roundWon'&&before.coins!==after.coins)sound(before.shop?.forged!==after.shop?.forged?'forge':'coin');
+  if(before&&after.round!==before.round&&ruleInfo(after.rule)?.tier!=='Lieve'&&after.rule!=='none')sound('boss');
   const info=ruleInfo(after.rule);
   if(after.phase==='prep'&&(!before||before.seed!==after.seed||before.round!==after.round))encounterOpen=!!info&&info.tier!=='Lieve';
   if(before&&before.seed===after.seed&&before.round===after.round&&after.last&&after.last!==before.last&&!showHome&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&animateTurn(before,after))return;
@@ -118,7 +140,7 @@ function animateTurn(before:Run,after:Run):boolean{
   const t=b.jump?(p<.55?0:1):p,hop=b.jump?0:Math.sin(Math.PI*t)*2.8;
   token.setAttribute('transform','translate('+(a.x+(b.x-a.x)*t)+' '+(a.y+(b.y-a.y)*t-hop)+')');
   token.setAttribute('opacity',b.jump?String(.4+.6*Math.abs(2*p-1)):'1');
-  if(i!==previous){if(previous>=0)svg.querySelector('[data-position="'+steps[previous].cell+'"]')?.classList.remove('motion-visit');svg.querySelector('[data-position="'+b.cell+'"]')?.classList.add('motion-visit');previous=i;}
+  if(i!==previous){if(steps.length<=18||i%3===0){const e=last.events.find(e=>e.position===b.cell&&['goose','bounce','teleport'].includes(e.type));sound(e?.type==='goose'?'goose':e?.type==='bounce'?'bounce':b.jump?'portal':'step');}if(previous>=0)svg.querySelector('[data-position="'+steps[previous].cell+'"]')?.classList.remove('motion-visit');svg.querySelector('[data-position="'+b.cell+'"]')?.classList.add('motion-visit');previous=i;}
   if(fraction>=1){finish();return;}raf=requestAnimationFrame(frame);
  }
  raf=requestAnimationFrame(frame);return true;
@@ -150,6 +172,7 @@ function sourceLabel(source:string){
 }
 function showTurnFeedback(before:Run,after:Run){
  const f=turnFeedback(before,after),shell=app.querySelector('.shell');if(!f||!shell||showHome)return;
+ sound(f.tier==='victory'?'victory':f.tier==='clear'?'clear':f.tier==='lost'?'loss':f.tier==='grand'||f.tier==='combo'?'combo':'score');
  const node=document.createElement('div');node.className='turn-feedback feedback-'+f.tier;node.setAttribute('role','status');
  const dramatic=['grand','clear','victory','combo'].includes(f.tier);
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -167,7 +190,7 @@ function showTurnFeedback(before:Run,after:Run){
 function turnBreakdown(r:Run){
  const l=r.last;if(!l)return '';
  const trace=traceOf(l);
- return modal('Il conto del lancio','<div class="turn-equation"><div><small>PASSI</small><strong>'+esc(formatFactor(l.passi))+'</strong></div><span>×</span><div><small>FATTORE FINALE</small><strong>'+esc(formatFactor(l.factor))+'</strong></div><span>=</span><div><small>PUNTI</small><strong>'+num(l.score)+'</strong></div></div><p class="mini">Valori visualizzati a due decimali; il calcolo usa frazioni esatte e arrotonda solo il punteggio finale. Un effetto di azzeramento può annullarlo.</p><div class="factor-trace">'+(trace.length?trace.map(x=>'<div class="factor-row">'+(/^F\\d{3}$/.test(x.source)&&featherArt.has(x.source)?featherImage(x.source as FeatherId,'factor-icon'):'')+'<span>'+esc(sourceLabel(x.source))+'</span><strong>×'+esc(formatFactor(x.factor))+'</strong></div>').join(''):'<p class="mini">Nessun incremento registrato (o turno precedente all’aggiornamento).</p>')+'</div><p class="mini">Il Fattore finale comprende eventuali modificatori del Boss.</p>'+btn('Chiudi','close-turn-detail',false,'primary'));
+ return modal('Il conto del lancio','<div class="turn-equation"><div><small>PASSI</small><strong>'+esc(formatFactor(l.passi))+'</strong></div><span>×</span><div><small>FATTORE FINALE</small><strong>'+esc(formatFactor(l.factor))+'</strong></div><span>=</span><div><small>PUNTI</small><strong>'+num(l.score)+'</strong></div></div><p class="mini">Valori visualizzati a due decimali; il calcolo usa frazioni esatte e arrotonda solo il punteggio finale. Un effetto di azzeramento può annullarlo.</p><div class="factor-trace">'+(trace.length?trace.map(x=>'<div class="factor-row">'+(/^F\d{3}$/.test(x.source)&&featherArt.has(x.source)?featherImage(x.source as FeatherId,'factor-icon'):'')+'<span>'+esc(sourceLabel(x.source))+'</span><strong>×'+esc(formatFactor(x.factor))+'</strong></div>').join(''):'<p class="mini">Nessun incremento registrato (o turno precedente all’aggiornamento).</p>')+'</div><p class="mini">Il Fattore finale comprende eventuali modificatori del Boss.</p>'+btn('Chiudi','close-turn-detail',false,'primary'));
 }
 function stats(r:Run){
  const pct=Number((r.score>=r.target?100n:r.score*100n/r.target));
@@ -184,7 +207,7 @@ function featherModal(r:Run,id:FeatherId){
  return '<div class="modal"><section class="panel relic-detail rarity-'+f.rarity+'" role="dialog" aria-modal="true" aria-label="'+esc(f.name)+'">'+featherImage(id,'relic-hero')+'<div class="rarity">'+rarityName[f.rarity]+'</div><h2>'+esc(f.name)+'</h2><p>'+esc(featherDescription(id))+'</p>'+(i>=0?'<p class="mini">Slot '+(i+1)+' · Le Piume si applicano in ordine da sinistra a destra.</p><div class="relic-move">'+btn('← Sposta','relic-left:'+id,!canMove||i===0)+btn('Sposta →','relic-right:'+id,!canMove||i===r.feathers.length-1)+'</div>':'')+btn('Chiudi','close-feather',false,'primary')+'</section></div>';
 }
 function modal(title:string,html:string){return '<div class="modal"><section class="panel" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><h2>'+esc(title)+'</h2>'+html+'</section></div>';}
-function helpModal(){return modal('Come si gioca','<p>Seleziona uno o due dadi. Raggiungi la soglia punti e poi il Giardino (63) prima di esaurire i lanci. Le Oche ripetono il movimento; al cancello chiuso rimbalzi. Un dado dà +2 Fattore, due uguali +3. Le trappole possono diventare opportunità. Tra i Giri acquista Piume e Sigilli o forgia i dadi.</p><p><strong>Legenda:</strong> Le incisioni rappresentano Oche, Ponte, Locanda, Pozzo, Labirinto, Prigione, Scheletro e Giardino. Il rombo blu indica un Sigillo. I contorni dorati indicano primi arrivi possibili, non catene complete.</p>'+btn('Tutorial interattivo','tutorial-start')+btn('Torna al gioco','help',false,'primary'));}
+function helpModal(){return modal('Come si gioca','<p>Seleziona uno o due dadi. Raggiungi la soglia punti e poi il Giardino (63) prima di esaurire i lanci. Le Oche ripetono il movimento; al cancello chiuso rimbalzi. Un dado dà +2 Fattore, due uguali +3. Le trappole possono diventare opportunità. Tra i Giri acquista Piume e Sigilli o forgia i dadi.</p><p><strong>Legenda:</strong> Le incisioni rappresentano Oche, Ponte, Locanda, Pozzo, Labirinto, Prigione, Scheletro e Giardino. Il rombo blu indica un Sigillo. I contorni dorati indicano primi arrivi possibili, non catene complete.</p>'+btn('Suono e musica','audio-settings')+btn('Tutorial interattivo','tutorial-start')+btn('Torna al gioco','help',false,'primary'));}
 const sealDescriptions=["Quando ti fermi qui: ×1,25 Fattore e ripeti metà del movimento entrante (arrotondata per eccesso), nella stessa direzione. Con movimento zero non riparti.","Quando ti fermi qui: torna indietro di 3 caselle e ottieni +2 Fattore; conta come rimbalzo.","Attraversamento: +2 Ducati. Atterraggio: +4 Ducati. Una sola ricompensa per evento.","Se è l'ultima casella del turno, raddoppia il suo valore. A fine turno, potenzia di +1 una faccia numerica casuale di un dado permanente lanciato (massimo 9), una volta per Sigillo.","Attira la pedina da una casella standard adiacente prima dell'atterraggio.","Ripete i bonus Passi e Fattore intrinseci dell'ultimo atterraggio del turno precedente, esclusi movimento, valore della casella, contatori e copie ricorsive.","Attraversandolo o fermandoti qui, attivi tutti e quattro i Segni, senza duplicare lo stesso effetto.","Atterraggio: +70 Passi. Attraversamento: +15 Passi.","Atterraggio: +6 Fattore. Attraversamento: +1 Fattore.","Atterraggio: +1 lancio, una sola volta per Giro per ciascuna Meridiana.","Atterraggio: scegli se fermarti o avanzare di 2 caselle, entro i limiti di movimento.","Atterraggio: ×1,5 Fattore se hai lanciato un solo dado (Mira); altrimenti +25 Passi."];
 function sealDescription(id:SealId){return sealDescriptions[Number(id.slice(1))-1]??seal(id).description;}
 function sealImage(id:SealId,cls:string){return sealArt.has(id)?'<img class="'+cls+'" src="./assets/seals/'+id+'.webp" alt="" draggable="false">':'<span class="'+cls+' seal-fallback" aria-hidden="true">◆</span>';}
@@ -222,6 +245,7 @@ function talismanBar(r:Run,phase:'PREP'|'ADJUST'){
  }).join('')+'</div>':'';
 }
 function talismanFeedback(id:TalismanId){
+ sound('talisman');
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const node=document.createElement('div');node.className='talisman-feedback';node.setAttribute('role','status');
  node.innerHTML=talismanImage(id,'talisman-flash-art')+'<span><strong>'+esc(talisman(id).name)+'</strong><small>Attivato</small></span>';
@@ -255,11 +279,12 @@ function tutorialView(){
  return '<div class="shell game-shell tutorial-shell"><header><div><div class="eyebrow">ALLENAMENTO · '+(t.lesson+1)+' / '+LESSONS.length+'</div><div class="brand">Scuola del viandante</div></div>'+btn('Esci','tutorial-exit',false,'iconbtn')+'</header><div class="tutorial-title"><h2>'+esc(l.title)+'</h2><div class="tutorial-dots">'+LESSONS.map((_,i)=>'<span class="'+(i===t.lesson?'current':i<t.lesson?'complete':'')+'"></span>').join('')+'</div><p>Dadi predisposti · nessun effetto sulla partita vera</p></div>'+stats(r)+result+(t.lesson===5?shop:'<div class="board-wrap">'+board(r,targets)+'</div>')+(!t.done&&r.phase==='prep'&&t.lesson!==5?'<div class="tray" style="grid-template-columns:repeat('+r.bag.tray.length+',minmax(0,1fr))">'+dice+'</div>':'')+'<div class="tutorial-controls">'+controls+'</div></div>';
 }
 function render(){
+ soundscape.setTheme(audioTheme());
  if(tutorial||tutorialFinished){app.innerHTML=tutorialView();return;}
- let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell')+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.22</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
+ let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell')+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.23</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
  if(error)body+='<div class="error" role="alert">'+esc(error)+'</div>';
  if(showHome||!run){
-  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.22</span></footer></section>';
+  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.23</span></footer></section>';
  }else{
   const r=run;body+='<div class="mini pawn-run-label">'+(portraitIds.has(pawnOf(r))?portrait(pawnOf(r),'pawn-hud'):'')+esc(pawn(pawnOf(r)).name)+' · '+(r.mode==='daily'?'Giornaliera locale, non classificata':r.mode==='challenge'?'Sfida '+r.challengeId:r.mode==='endless'?'Endless':'Piumaggio '+levelOf(r))+'</div>'+stats(r)+feathers(r);
   if(r.phase==='roundWon')body+=shopView(r);
@@ -290,9 +315,18 @@ function render(){
  if(help)body+=helpModal();
  if(storyOpen)body+=storyModal();
  if(turnDetail&&run&&!showHome&&run.last)body+=turnBreakdown(run);
+ if(audioOpen)body+=audioModal();
  app.innerHTML=body+'</div>';
 }
 const val=(id:string)=>(document.getElementById(id) as HTMLSelectElement).value;
+app.addEventListener('input',e=>{
+ const target=e.target;
+ if(!audioOpen||!(target instanceof HTMLInputElement)||!['music-volume','effects-volume'].includes(target.id))return;
+ const key=target.id==='music-volume'?'music':'effects';
+ audioPrefs=normalizeAudio({...audioPrefs,[key]:Number(target.value)});storeAudio();
+ const output=app.querySelector('#'+key+'-output');if(output)output.textContent=audioPrefs[key]+'%';
+ const preview=app.querySelector<HTMLButtonElement>('[data-action="audio-preview"]');if(preview)preview.disabled=!audioPrefs.enabled||!audioPrefs.effects;
+});
 app.addEventListener('change',e=>{
  const target=e.target;
  if(target instanceof HTMLSelectElement&&target.id==='story-entry'&&storyOpen){openStory(target.value);return;}
@@ -305,6 +339,15 @@ app.addEventListener('change',e=>{
 app.addEventListener('click',e=>{
  const target=(e.target as HTMLElement).closest<HTMLButtonElement>('button[data-action]');if(!target||target.disabled)return;
  const [action,a,b]=target.dataset.action!.split(':');
+ if(audioOpen){
+  if(action==='audio-close'){audioOpen=false;render();}
+  else if(action==='audio-toggle'){audioPrefs={...audioPrefs,enabled:!audioPrefs.enabled};storeAudio();if(audioPrefs.enabled)void soundscape.unlock().then(ok=>{if(ok)sound('tap');});render();}
+  else if(action==='audio-preview'){void soundscape.unlock().then(ok=>{if(ok)sound('combo');});}
+  return;
+ }
+ if(audioPrefs.enabled&&soundscape.state!=='running')void soundscape.unlock();
+ if(action==='audio-settings'&&!motionBusy){help=false;audioOpen=true;render();return;}
+ if(action==='die'||action==='tutorial-die'||action==='shop-tab'||action==='inspect-pawn')sound('tap');
  if(tutorial||tutorialFinished){
   if(action==='tutorial-exit'){tutorial=null;tutorialFinished=false;render();return;}
   if(!tutorial)return;
@@ -313,7 +356,7 @@ app.addEventListener('click',e=>{
    const next=advanceLesson(tutorial);
    if(!next){tutorial=null;tutorialFinished=true;tutorialComplete=true;try{localStorage.setItem('spirale63.tutorial.v1','done');}catch{}}
    else tutorial=next;
-  }else if(['tutorial-roll','tutorial-confirm','tutorial-enter','tutorial-blow','tutorial-buy'].includes(action))tutorial=perform(tutorial,action.slice(9) as Parameters<typeof perform>[1]);
+  }else if(['tutorial-roll','tutorial-confirm','tutorial-enter','tutorial-blow','tutorial-buy'].includes(action)){const before=tutorial;tutorial=perform(tutorial,action.slice(9) as Parameters<typeof perform>[1]);if(tutorial!==before)sound(action==='tutorial-roll'?'dice':action==='tutorial-blow'?'blow':action==='tutorial-buy'?'coin':action==='tutorial-enter'?'clear':'score');}
   render();return;
  }
  if(action==='tutorial-start'&&!motionBusy&&!encounterOpen&&!storyOpen){tutorial=newTutorial();tutorialFinished=false;help=false;render();return;}

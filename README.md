@@ -41,3 +41,5 @@ Narrative codex: 31 original passages, classic-run chapter progression, characte
 Interactive six-lesson tutorial, available from home and help. Independent in-memory practice state, predetermined demonstration dice, real engine actions, completion flag only.
 
 Score feedback, exact BigInt count-up, actual factor trace and optional last-turn breakdown. No gameplay or balance changes.
+
+Original procedural Web Audio score (four eight-bar themes), 16 event sound cues, independent music/effects volume and opt-in playback. No external audio assets.

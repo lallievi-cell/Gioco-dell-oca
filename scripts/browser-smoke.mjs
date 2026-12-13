@@ -18,6 +18,25 @@ try{
   assert.equal(await page.locator('.painted-home').count(),art.cover==='cover.webp'?1:0);
   const home=await page.locator('.home-actions').boundingBox();assert.ok(home&&home.y+home.height<=height+1,'home controls clipped');
   await page.screenshot({path:'reports/screenshots/home-'+width+'x'+height+'.png'});
+  // Audio preferences are independent and require a user gesture.
+  await page.locator('[data-action="help"]').click();
+  await page.locator('[data-action="audio-settings"]').click();
+  assert.equal(await page.locator('[data-action="audio-toggle"]').textContent(),'Attiva audio');
+  await page.locator('[data-action="audio-toggle"]').click();
+  assert.equal(await page.locator('[data-action="audio-toggle"]').textContent(),'Disattiva audio');
+  await page.locator('#music-volume').fill('20');
+  await page.locator('#effects-volume').fill('40');
+  await page.locator('[data-action="audio-preview"]').click();
+  assert.equal(await page.locator('#music-output').textContent(),'20%');
+  await page.screenshot({path:'reports/screenshots/audio-'+width+'x'+height+'.png'});
+  await page.locator('[data-action="audio-toggle"]').click();
+  await page.locator('[data-action="audio-close"]').click();
+  await page.reload();
+  await page.locator('[data-action="help"]').click();
+  await page.locator('[data-action="audio-settings"]').click();
+  assert.equal(await page.locator('[data-action="audio-toggle"]').textContent(),'Attiva audio');
+  assert.equal(await page.locator('#effects-volume').inputValue(),'40');
+  await page.locator('[data-action="audio-close"]').click();
   // Tutorial must not write a real run/profile/story. Only its completion flag may change.
   const realBefore=await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k!=='spirale63.tutorial.v1').map(k=>[k,localStorage.getItem(k)])));
   await page.locator('[data-action="tutorial-start"]').click();
