@@ -30,7 +30,7 @@ test('challenge special movement and exact two requirement',()=>{
 });
 test('endless opens shop, preserves classic score, round nine save',()=>{
  const r=newRun('end');const win={...r,phase:'won' as const,round:8,position:63,completed:Array(8).fill(100n)};
- const e=continueEndless(win);assert.equal(e.mode,'endless');assert.ok(e.shop);const n=nextRound(e);assert.equal(n.round,9);assert.equal(n.target,390000n);assert.deepEqual(n.completed,win.completed);assert.deepEqual(decode(encode(n)),n);
+ const e=continueEndless(win);assert.equal(e.mode,'endless');assert.ok(e.shop);const n=nextRound(e);assert.equal(n.round,9);assert.equal(n.target,46800n);assert.deepEqual(n.completed,win.completed);assert.deepEqual(decode(encode(n)),n);
  assert.equal(endlessRule('x',9),'none');
 });
 test('mode records separate and daily attempt locked',async()=>{

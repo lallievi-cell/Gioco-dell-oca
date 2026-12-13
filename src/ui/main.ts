@@ -85,7 +85,7 @@ function talismanModal(r:Run,id:TalismanId){
  return modal(f.name,'<p>'+esc(f.description)+'</p><div class="choices">'+fields+btn('Usa Talismano','confirm-tal',!valid,'primary')+btn('Annulla','cancel-tal')+'</div>');
 }
 function render(){
- let body='<div class="shell"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.9</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
+ let body='<div class="shell"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.10</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
  if(error)body+='<div class="error" role="alert">'+esc(error)+'</div>';
  if(showHome||!run){
   body+='<section class="landing"><div class="ornament">✦</div><div class="eyebrow">Un viaggio in otto tavole</div><h1>Spirale<br>63</h1><p>Piega la fortuna. Forgiati i dadi, incidi il tabellone e raggiungi il Giardino d’Oro.</p>'+btn('Nuova partita','new',false,'primary')+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida giornaliera · UTC','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+(saved?btn('Continua partita · Giro '+saved.round,'resume'):'')+'<p class="muted">Prototipo giocabile: 80 Piume, 12 Sigilli, 15 Talismani, 6 pedine. Grafica e bilanciamento provvisori.</p></section>';

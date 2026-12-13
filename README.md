@@ -1,6 +1,6 @@
 # SPIRALE 63
 
-Dice-builder / board-builder roguelike. **Alpha 0.9**: first browser prototype, not final artwork or balance.
+Dice-builder / board-builder roguelike. **Alpha 0.10**: first browser prototype, not final artwork or balance.
 
 ## Play
 The deployment workflow is configured for GitHub Pages (Settings → Pages → Source: GitHub Actions). Intended URL: https://lallievi-cell.github.io/Gioco-dell-oca/ — live only after a successful deploy.
@@ -18,3 +18,5 @@ Open http://localhost:8080. No external runtime dependencies.
 Eight Giri, six pawns, 80 feathers, twelve seals, 15 talismans, shop, forging, local saves, choice replay. Board graphics and UI are provisional. Full catalog, boss balance, original illustrations, audio, mobile browser verification and balance remain pending. The initial renderer uses native DOM and SVG without dependencies to minimize build and deployment friction; a framework migration is optional, not implemented.
 
 [Design](docs/01-game-design-master-v2.md) · [Catalog](docs/02-content-catalog.md) · [Implementation plan](docs/04-implementation-plan.md)
+
+Balance 0.10: new runs use gradual targets; existing saves without balanceVersion retain legacy targets through all future rounds. Daily seed ruleset 0.10. Experimental, pending large validation.

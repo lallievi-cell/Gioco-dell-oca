@@ -2,6 +2,7 @@ import {seedRng,bounded,shuffle} from './rng.ts';
 import {RULES} from './rules.ts';
 import type {Rule} from './rules.ts';
 import {roundTarget} from './score.ts';
+import type {BalanceVersion} from './score.ts';
 export const CHALLENGES=[
   {
     "id": "C01",
@@ -122,11 +123,11 @@ export function challengeRules(seed:string,id:ChallengeId):readonly Rule[]{
  }
  return out;
 }
-export function modeTarget(round:number,level:number,rule:Rule,id?:ChallengeId){
- const base=roundTarget(round,level,rule==='brokenSpiral');
+export function modeTarget(round:number,level:number,rule:Rule,id?:ChallengeId,version:BalanceVersion='legacy'){
+ const base=roundTarget(round,level,rule==='brokenSpiral',version);
  const ratio=id==='C03'||id==='C07'?[3n,2n]:id==='C11'?[13n,10n]:id==='C15'?[6n,5n]:[1n,1n];
  // Challenge multipliers combine with R18 before the sole ceiling.
- if(id){const raw=roundTarget(round,0,false);const n=ratio[0]*(rule==='brokenSpiral'?5n:1n),d=ratio[1]*(rule==='brokenSpiral'?4n:1n);return (raw*n+d-1n)/d;}
+ if(id){const raw=roundTarget(round,0,false,version);const n=ratio[0]*(rule==='brokenSpiral'?5n:1n),d=ratio[1]*(rule==='brokenSpiral'?4n:1n);return (raw*n+d-1n)/d;}
  return base;
 }
 export function endlessRule(seed:string,round:number):Rule{
@@ -135,4 +136,4 @@ export function endlessRule(seed:string,round:number):Rule{
  const pool=RULES.filter(r=>r.tier===tier);return pool[bounded(seedRng(seed,'endless:'+round),pool.length).value].key;
 }
 export function dailyPawn(seed:string){return (['P01','P02','P03','P04','P05','P06'] as const)[bounded(seedRng(seed,'daily'),6).value];}
-export async function dailySeed(date:string){if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('Data non valida');const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('spirale63/daily/'+date+'/0.9'));return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');}
+export async function dailySeed(date:string){if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('Data non valida');const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('spirale63/daily/'+date+'/0.10'));return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');}

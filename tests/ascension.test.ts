@@ -10,7 +10,7 @@ import {tileAt} from '../src/engine/board.ts';
 import {encode,decode} from '../src/persist/save.ts';
 test('all levels cumulative, exact target arithmetic',()=>{
  assert.equal(ASCENSIONS.length,11);assert.throws(()=>newRun('a','P01',11));
- const r=newRun('a','P01',10);assert.equal(r.target,483n);assert.equal(r.turns,12);assert.equal(r.blows,1);assert.equal(talismanCapacity(r),1);
+ const r=newRun('a','P01',10);assert.equal(r.target,828n);assert.equal(r.turns,12);assert.equal(r.blows,1);assert.equal(talismanCapacity(r),1);
  assert.equal(roundTarget(8,10,true),258750n);assert.equal(blowsAt('fog',6),0);assert.equal(blowsAt('emptyFair',6),2);
  assert.equal(talismanCapacity(newRun('a','P06',7)),2);
 });
@@ -38,5 +38,5 @@ test('per-pawn unlock only on victory at current maximum; repeat and loss do not
 test('reward tiers and new round preserve ascension',()=>{
  const a=reward(5,100,0,false,300n,100n,9);assert.equal(a.base,4);assert.equal(a.interest,4);assert.equal(a.overkill,2);
  const r=newRun('round','P01',10),s=stock(r.rng.shop,[],[]);
- const n=nextRound({...r,phase:'roundWon',shop:s.shop});assert.equal(n.ascension,10);assert.equal(n.extraPrison,r.extraPrison);assert.equal(n.turns,12);assert.equal(n.target,1104n);
+ const n=nextRound({...r,phase:'roundWon',shop:s.shop});assert.equal(n.ascension,10);assert.equal(n.extraPrison,r.extraPrison);assert.equal(n.turns,12);assert.equal(n.target,1311n);
 });

@@ -6,6 +6,7 @@ import {BOARD} from '../src/engine/board.ts';
 import {assertBag} from '../src/engine/bag.ts';
 const policies=['baseline','speed','precision','score','mixed'];
 const curves={
+ released:null,
  original:null,
  gradual:[600n,950n,1550n,2500n,4000n,6500n,10500n,18000n],
  moderate:[550n,900n,1650n,2800n,4800n,8500n,15000n,28000n]
@@ -70,7 +71,7 @@ function prep(r){
  }return r;
 }
 export function play(seed,policy){
- let r=withCurve(newRun(seed)),commands=0,rolls=0,selected=0;
+ let r=withCurve(newRun(seed,'P01',0,curveName==='released'?'gradual':'legacy')),commands=0,rolls=0,selected=0;
  const roundStats=[],equipped=new Set(),bosses=[];
  while(!['won','lost'].includes(r.phase)&&commands++<2500){
   if(r.phase==='prep'){r=prep(r);const ids=select(r,policy);rolls++;selected+=ids.length;r=startRoll(r,ids);}
@@ -87,7 +88,7 @@ export function play(seed,policy){
 function quantile(values,p){if(!values.length)return null;const a=[...values].sort((x,y)=>x<y?-1:x>y?1:0);return String(a[Math.floor((a.length-1)*p)]);}
 function interval(k,n){const p=k/n,z=1.96,d=1+z*z/n,m=(p+z*z/(2*n))/d,h=z*Math.sqrt((p*(1-p)+z*z/(4*n))/n)/d;return [Math.max(0,m-h),Math.min(1,m+h)].map(x=>Math.round(x*10000)/100);}
 export function audit(n){
- const report={version:'0.9',curve:curveName,targets:curves[curveName]?.map(String)??null,seedsPerPolicy:n,policies:{}};
+ const report={version:'0.10',curve:curveName,targets:curves[curveName]?.map(String)??null,seedsPerPolicy:n,policies:{}};
  for(const policy of policies){
   const reached=Array(8).fill(0),cleared=Array(8).fill(0),byRound=Array.from({length:8},()=>[]),failures={},builds={},errors=[];
   let wins=0,rolls=0,selected=0;

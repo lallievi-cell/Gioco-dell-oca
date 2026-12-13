@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        curve: [gradual, moderate]
+        curve: [released]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,7 +28,7 @@ jobs:
           node-version: '22.16.0'
       - name: Run seeded balance simulation
         env:
-          SEEDS: ${{ inputs.seeds || '250' }}
+          SEEDS: ${{ inputs.seeds || '10000' }}
           CURVE: ${{ matrix.curve }}
         run: node --experimental-strip-types scripts/balance.mjs "$SEEDS" "$CURVE"
       - uses: actions/upload-artifact@v4

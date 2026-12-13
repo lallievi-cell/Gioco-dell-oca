@@ -15,11 +15,13 @@ export function score(input:ScoreInput) {
   f=nonnegative(mul(f,input.bossMultiplier??rat(1n)));
   return {passi:p,factor:f,total:input.zero?0n:floor(mul(p,f)),stack};
 }
-const targets=[350n,800n,1800n,4200n,9500n,22000n,55000n,150000n];
-export function roundTarget(round:number,ascension=0,brokenGarden=false):bigint {
+export type BalanceVersion='legacy'|'gradual';
+export const TARGETS=Object.freeze({legacy:Object.freeze([350n,800n,1800n,4200n,9500n,22000n,55000n,150000n]),gradual:Object.freeze([600n,950n,1550n,2500n,4000n,6500n,10500n,18000n])});
+export function roundTarget(round:number,ascension=0,brokenGarden=false,version:BalanceVersion='legacy'):bigint {
   if(!Number.isInteger(round)||round<1||round>1000||!Number.isInteger(ascension)||ascension<0||ascension>10)throw new RangeError('round/ascension');
   const exp=BigInt(Math.max(0,round-8));
-  let base=rat(round<=8?targets[round-1]:floor(rat(150000n*13n**exp,5n**exp)));
+  const targets=TARGETS[version];if(!targets)throw Error('unknown balance version');
+  let base=rat(round<=8?targets[round-1]:floor(rat(targets[7]*13n**exp,5n**exp)));
   if(ascension>=1)base=mul(base,rat(115n,100n));
   if(ascension>=10)base=mul(base,rat(120n,100n));
   if(brokenGarden)base=mul(base,rat(125n,100n));

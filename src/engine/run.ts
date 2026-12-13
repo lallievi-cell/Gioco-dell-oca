@@ -15,13 +15,14 @@ import {pawn,baseTurns,featherSlots,talismanSlots,sealPrice,emptyMetrics} from '
 import type {PawnId,Metrics} from './pawns.ts';
 import type {Shop} from './shop.ts';
 import {roundTarget,reward} from './score.ts';
+import type {BalanceVersion} from './score.ts';
 import {resolveTurn} from './turn.ts';
 import type {TurnInput,TurnResult,TurnPending,RollFace,Contract,LandEcho} from './turn.ts';
 
 type Rule=NonNullable<TurnInput['rule']>;
 export type PrepBonus=NonNullable<TurnInput['talismanBonus']>&Readonly<{lock?:{id:string;index:number};used?:readonly TalismanId[];blew?:boolean}>;
 type Pending=Readonly<{adjusted?:boolean;input:TurnInput;choices:readonly string[];unresolved:readonly string[]}>;
-export type Run=Readonly<{seed:string;phase:'prep'|'adjust'|'choice'|'roundWon'|'won'|'lost';round:number;position:number;score:bigint;target:bigint;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;previousMovement:number|null;rule:Rule;bag:Bag;rng:Streams;completed:readonly bigint[];pending:Pending|null;choice:TurnPending['choice']|null;last:TurnResult|null;feathers:readonly FeatherId[];retired:readonly FeatherId[];seals:Seals;shop:Shop|null;blows:number;counters?:Readonly<Partial<Record<FeatherId,number>>>;usedMeridians?:readonly number[];previousEcho?:LandEcho;talismans?:readonly TalismanId[];prepBonus?:PrepBonus;pawn?:PawnId;metrics?:Metrics;baroUsed?:boolean;runResets?:number;ruleSchedule?:readonly Rule[];rollNumber?:number;ascension?:number;extraPrison?:number;mode?:Mode;challengeId?:ChallengeId;dailyDate?:string;extraGeese?:readonly number[];extraMazes?:readonly number[];baroCount?:number;forgeCount?:number}>;
+export type Run=Readonly<{seed:string;phase:'prep'|'adjust'|'choice'|'roundWon'|'won'|'lost';round:number;position:number;score:bigint;target:bigint;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;previousMovement:number|null;rule:Rule;bag:Bag;rng:Streams;completed:readonly bigint[];pending:Pending|null;choice:TurnPending['choice']|null;last:TurnResult|null;feathers:readonly FeatherId[];retired:readonly FeatherId[];seals:Seals;shop:Shop|null;blows:number;counters?:Readonly<Partial<Record<FeatherId,number>>>;usedMeridians?:readonly number[];previousEcho?:LandEcho;talismans?:readonly TalismanId[];prepBonus?:PrepBonus;pawn?:PawnId;metrics?:Metrics;baroUsed?:boolean;runResets?:number;ruleSchedule?:readonly Rule[];rollNumber?:number;ascension?:number;extraPrison?:number;mode?:Mode;challengeId?:ChallengeId;dailyDate?:string;extraGeese?:readonly number[];extraMazes?:readonly number[];baroCount?:number;forgeCount?:number;balanceVersion?:BalanceVersion}>;
 export const trayCapacity=(run:Run)=>run.feathers.includes('F020')?4:3;
 export const selectionLimit=(run:Run)=>run.challengeId==='C05'?1:run.rule==='heavy'||run.challengeId==='C06'?2:run.feathers.includes('F020')?3:2;
 export const requiredDice=(run:Run)=>run.rule==='heavy'||run.challengeId==='C06'?2:0;
@@ -35,7 +36,7 @@ export const merchandisePrice=(run:Run,base:number)=>priceAt(base,levelOf(run))+
 export const sealCost=(run:Run,base:number)=>sealPriceAt(pawnOf(run),base+(run.challengeId==='C11'?2:0),levelOf(run));
 export const talismanCapacity=(run:Run)=>slotsAt(pawnOf(run),levelOf(run));
 export const standardCell=(run:Run,p:number)=>Number.isInteger(p)&&p>=1&&p<=62&&tileAt(p).kind==='standard'&&!(pawnOf(run)==='P05'&&p===35)&&run.extraPrison!==p&&!run.extraGeese?.includes(p)&&!run.extraMazes?.includes(p);
-export function newRun(seed:string,pawnId:PawnId='P01',ascension=0):Run {
+export function newRun(seed:string,pawnId:PawnId='P01',ascension=0,balanceVersion:BalanceVersion='gradual'):Run {
   pawn(pawnId);validateAscension(ascension);
   let rng=createStreams(seed);const start=startingBag(rng.bag);
   const dice={...start.bag.dice},seals:Record<number,SealId>={};
@@ -48,7 +49,7 @@ export function newRun(seed:string,pawnId:PawnId='P01',ascension=0):Run {
     for(let i=0;i<3;i++){const a=bounded(rng.setup,cells.length),b=bounded(a.state,pool.length);rng={...rng,setup:b.state};seals[cells.splice(a.value,1)[0]]=pool.splice(b.value,1)[0];}
   }
   const d=draw({...start.bag,dice},start.state);
-  return {seed,ascension,...(extraPrison===undefined?{}:{extraPrison}),ruleSchedule:schedule(seed),rollNumber:0,pawn:pawnId,metrics:emptyMetrics(),baroUsed:false,runResets:0,phase:'prep',round:1,position:0,score:0n,target:roundTarget(1,ascension),turns:turnsAt(pawnId,ascension),coins:4,roundBonus:0,resets:0,contract:null,previousMovement:null,rule:'none',bag:d.bag,rng:{...rng,bag:d.state},completed:[],pending:null,choice:null,last:null,feathers:[],retired:[],seals,shop:null,blows:blowsAt('none',ascension),counters:{},usedMeridians:[],previousEcho:{bonusP:0,effects:[]}};
+  return {seed,ascension,balanceVersion,...(extraPrison===undefined?{}:{extraPrison}),ruleSchedule:schedule(seed),rollNumber:0,pawn:pawnId,metrics:emptyMetrics(),baroUsed:false,runResets:0,phase:'prep',round:1,position:0,score:0n,target:roundTarget(1,ascension,false,balanceVersion),turns:turnsAt(pawnId,ascension),coins:4,roundBonus:0,resets:0,contract:null,previousMovement:null,rule:'none',bag:d.bag,rng:{...rng,bag:d.state},completed:[],pending:null,choice:null,last:null,feathers:[],retired:[],seals,shop:null,blows:blowsAt('none',ascension),counters:{},usedMeridians:[],previousEcho:{bonusP:0,effects:[]}};
 }
 export function startRoll(run:Run,ids:readonly string[]):Run {
   if(run.phase!=='prep'||run.turns<=0)throw Error('not ready');
@@ -140,7 +141,7 @@ export function choose(run:Run,id:string,option:string):Run {
 export function nextRound(run:Run):Run {
   if(run.phase!=='roundWon'||run.round>=maxRounds(run))throw Error('round not complete');
   const round=run.round+1,rule=upcomingRule(run),reset=resetBag(run.bag,run.rng.bag),d=draw(reset.bag,reset.state,trayCapacity(run));
-  return {...run,phase:'prep',round,position:0,score:0n,target:modeTarget(round,levelOf(run),rule,run.challengeId),rollNumber:0,turns:runTurns(run),baroUsed:false,baroCount:0,roundBonus:0,resets:0,contract:null,previousMovement:null,rule,bag:d.bag,rng:{...run.rng,bag:d.state},pending:null,choice:null,last:null,shop:null,blows:blowsAt(rule,levelOf(run)),usedMeridians:[],previousEcho:{bonusP:0,effects:[]}};
+  return {...run,phase:'prep',round,position:0,score:0n,target:modeTarget(round,levelOf(run),rule,run.challengeId,run.balanceVersion??'legacy'),rollNumber:0,turns:runTurns(run),baroUsed:false,baroCount:0,roundBonus:0,resets:0,contract:null,previousMovement:null,rule,bag:d.bag,rng:{...run.rng,bag:d.state},pending:null,choice:null,last:null,shop:null,blows:blowsAt(rule,levelOf(run)),usedMeridians:[],previousEcho:{bonusP:0,effects:[]}};
 }
 
 export function useBlow(run:Run,ids:readonly string[]):Run {
@@ -283,7 +284,7 @@ export function startChallenge(seed:string,id:ChallengeId):Run{
  if(id==='C14')talismans=['T03'];
  if(id==='C15')r={...r,coins:8};
  bag={...bag,dice};assertBag(bag);
- return {...r,bag,rng,seals,feathers,talismans,turns:runTurns(r),target:modeTarget(1,0,'none',id)};
+ return {...r,bag,rng,seals,feathers,talismans,turns:runTurns(r),target:modeTarget(1,0,'none',id,r.balanceVersion??'legacy')};
 }
 export function startDaily(seed:string,date:string):Run{return {...newRun(seed,dailyPawn(seed)),mode:'daily',dailyDate:date};}
 export function continueEndless(run:Run):Run{
