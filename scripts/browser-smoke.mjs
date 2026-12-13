@@ -287,6 +287,12 @@ try{
   assert.ok(await page.locator('[data-action="confirm"]').isDisabled());
   await page.screenshot({path:'reports/screenshots/dice-three-'+width+'x'+height+'.png'});
   // Reload preserves the same roll; force the non-WebGL presentation.
+  await page.goto('http://127.0.0.1:4173/?renderer=svg&dice=canvas');
+  await page.locator('[data-action="resume"]').click();
+  await page.waitForFunction(()=>document.querySelector('.dice-stage')?.getAttribute('data-dice-settled')==='true');
+  assert.equal(await page.locator('.dice-stage').getAttribute('data-dice-renderer'),'canvas-3d');
+  assert.equal(await page.locator('.dice-stage').getAttribute('data-top-indices'),special.map(x=>x.index).join(','));
+  await page.screenshot({path:'reports/screenshots/dice-compatible-'+width+'x'+height+'.png'});
   await page.goto('http://127.0.0.1:4173/?renderer=svg&dice=flat');
   await page.locator('[data-action="resume"]').click();
   assert.equal(await page.locator('.dice-stage').getAttribute('data-dice-renderer'),'fallback');

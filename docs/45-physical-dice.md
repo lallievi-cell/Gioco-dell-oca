@@ -4,3 +4,5 @@ Three.js 0.180.0 and cannon-es 0.20.0 lazy bundled separately. Rounded cube geom
 Follow-up: automatic eased close-up frames all landed dice; explicit ?dice=flat fallback for diagnostics; browser fixture tests three dice with repeated wild, negative and 2x faces, saved indices and recovery without reroll.
 
 Suspend Pixi board while the Three.js roll dialog is open, retry an alternate deterministic cosmetic trajectory if a die does not settle, and surface setup/frame/import errors in browser diagnostics. No gameplay RNG changes.
+
+Alpha 0.35.1: normal 3D and triple special-face tests reached the correct saved top indices; previous browser failure was the absent confirm button while a Wild was unresolved. Confirm is now present and disabled. Shared tutorial tray uses same renderer. Canvas compatibility renderer projects the same rigid-body trajectory and fixed face geometry with depth sorting, without WebGL. Versioned HTML script, stylesheet and dice bundle URL to avoid stale cache. Browser tests check the software renderer and exact persisted indices. The device itself still requires verification.

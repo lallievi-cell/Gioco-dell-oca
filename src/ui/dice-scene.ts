@@ -22,7 +22,7 @@ function makeDie(d:VisualDie){
   plate.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),n);plate.position.copy(n.multiplyScalar(.501));group.add(plate);
  }return group;
 }
-export function mountDice(host:HTMLElement,dice:readonly VisualDie[],animate:boolean,onDone:()=>void,onImpact:()=>void){
+function mountWebGL(host:HTMLElement,dice:readonly VisualDie[],animate:boolean,onDone:()=>void,onImpact:()=>void){
  let renderer:THREE.WebGLRenderer|null=null,scene:THREE.Scene|null=null,raf=0,ended=false,disposed=false;
  function dispose(){if(disposed)return;disposed=true;cancelAnimationFrame(raf);scene?.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms){if('map' in m&&m.map instanceof THREE.Texture)m.map.dispose();m.dispose();}}});renderer?.dispose();renderer?.forceContextLoss();renderer?.domElement.remove();}
  function finish(){if(ended||disposed)return;ended=true;cancelAnimationFrame(raf);onDone();}
@@ -79,4 +79,59 @@ export function mountDice(host:HTMLElement,dice:readonly VisualDie[],animate:boo
    }catch(e){host.dataset.diceError=e instanceof Error?(e.stack??e.message):String(e);console.warn('Dice frame fallback',e);host.dataset.diceRenderer='fallback';dispose();onDone();}
   };raf=requestAnimationFrame(tick);return {dispose,skip:final};
  }catch(e){host.dataset.diceError=e instanceof Error?(e.stack??e.message):String(e);console.warn('Dice setup fallback',e);host.dataset.diceRenderer='fallback';dispose();onDone();return {dispose,skip:()=>{}};}
+}
+
+/** Software projection of the SAME rigid-body trajectories; no WebGL required. */
+export function mountDiceCanvas(host:HTMLElement,dice:readonly VisualDie[],animate:boolean,onDone:()=>void,onImpact:()=>void){
+ let raf=0,ended=false,disposed=false;
+ const canvas=document.createElement('canvas');canvas.className='dice-3d-canvas';canvas.setAttribute('aria-hidden','true');
+ const w=Math.max(220,host.clientWidth),h=Math.max(150,host.clientHeight),dpr=Math.min(2,window.devicePixelRatio||1);
+ canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);const ctx=canvas.getContext('2d');
+ function dispose(){disposed=true;cancelAnimationFrame(raf);canvas.remove();}
+ if(!ctx){host.dataset.diceRenderer='fallback';onDone();return {dispose,skip:()=>{}};}
+ const c=ctx;host.append(canvas);host.dataset.diceRenderer='canvas-3d';delete host.dataset.diceError;
+ const sim=animate?simulateThrow(dice.map(d=>d.index),9137):null;
+ const pos=dice.map((_,i)=>new THREE.Vector3((i-(dice.length-1)/2)*1.6,.5,0));
+ const rot=dice.map(d=>restingQuaternion(d.index));
+ const view=new THREE.Vector3(0,.84,.54).normalize(),light=new THREE.Vector3(-.5,1,.6).normalize();
+ const base=dice.map(d=>new THREE.Color(palettes[d.material].body));
+ const end=sim?sim.frames.at(-1)!.map(p=>p.position):pos.map(p=>[p.x,p.y,p.z]);
+ const centerX=(Math.min(...end.map(p=>p[0]))+Math.max(...end.map(p=>p[0])))/2;
+ const centerZ=(Math.min(...end.map(p=>p[2]))+Math.max(...end.map(p=>p[2])))/2;
+ const spanX=Math.max(...end.map(p=>p[0]))-Math.min(...end.map(p=>p[0]));
+ const spanZ=Math.max(...end.map(p=>p[2]))-Math.min(...end.map(p=>p[2]));
+ const unit=Math.min(w/8.4,h/5.5),zoom=Math.max(1,Math.min(2.2,w/(unit*(spanX+2.2)),h/(unit*(spanZ+2.2))));
+ function draw(focus:number){
+  const k=unit*(1+(zoom-1)*focus),cx=centerX*focus,cz=centerZ*focus;
+  const project=(v:THREE.Vector3)=>[w/2+(v.x-cx)*k,h*.53+((v.z-cz)*.84-v.y*.54)*k] as const;
+  const poly=(points:readonly (readonly number[])[],fill:string,stroke?:string)=>{c.beginPath();points.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath();c.fillStyle=fill;c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=1;c.stroke();}};
+  c.setTransform(dpr,0,0,dpr,0,0);const bg=c.createLinearGradient(0,0,w,h);bg.addColorStop(0,'#42665a');bg.addColorStop(1,'#152c26');c.fillStyle=bg;c.fillRect(0,0,w,h);
+  const corners=[[-3.8,0,-2.4],[3.8,0,-2.4],[3.8,0,2.4],[-3.8,0,2.4]].map(v=>project(new THREE.Vector3(...v)));
+  poly(corners,'#25453e','#bd9254');c.save();c.lineWidth=3;c.strokeStyle='#98713b';c.stroke();c.restore();
+  pos.forEach(p=>{const [x,y]=project(new THREE.Vector3(p.x,0,p.z));c.beginPath();c.ellipse(x,y,k*.61,k*.30,0,0,Math.PI*2);c.fillStyle='#07130c66';c.fill();});
+  const faces:{depth:number;corners:readonly (readonly number[])[];center:readonly number[];right:readonly number[];up:readonly number[];ink:string;fill:string;mark:string}[]=[];
+  dice.forEach((d,i)=>{for(let j=0;j<6;j++){
+   const n=new THREE.Vector3(...NORMALS[j]),orientation=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),n);
+   const right=new THREE.Vector3(1,0,0).applyQuaternion(orientation).applyQuaternion(rot[i]),up=new THREE.Vector3(0,1,0).applyQuaternion(orientation).applyQuaternion(rot[i]);n.applyQuaternion(rot[i]);
+   if(n.dot(view)<=.001)continue;
+   const center=pos[i].clone().addScaledVector(n,.5),p=project(center),r=project(center.clone().add(right)),v=project(center.clone().add(up));
+   const quad=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]].map(([x,y])=>project(center.clone().addScaledVector(right,x).addScaledVector(up,y)));
+   const shade=.48+.52*Math.max(0,n.dot(light)),color=base[i].clone().multiplyScalar(shade);
+   faces.push({depth:center.dot(view),corners:quad,center:p,right:[r[0]-p[0],r[1]-p[1]],up:[v[0]-p[0],v[1]-p[1]],ink:palettes[d.material].ink,fill:'#'+color.getHexString(),mark:mark(d.faces[j])});
+  }});
+  faces.sort((a,b)=>a.depth-b.depth).forEach(f=>{poly(f.corners,f.fill,'#2b241c');c.save();c.transform(f.right[0],f.right[1],-f.up[0],-f.up[1],f.center[0],f.center[1]);c.lineWidth=.016;c.strokeStyle=f.ink;c.globalAlpha=.6;c.strokeRect(-.41,-.41,.82,.82);c.globalAlpha=1;c.fillStyle=f.ink;c.textAlign='center';c.textBaseline='middle';c.font='bold '+(f.mark.length>2?.28:.49)+'px Georgia, serif';c.fillText(f.mark,0,.015);c.restore();});
+ }
+ function setFrame(frac:number){if(!sim)return;const n=frac*(sim.frames.length-1),i=Math.floor(n),a=sim.frames[i],b=sim.frames[Math.min(i+1,sim.frames.length-1)],t=n-i;pos.forEach((p,j)=>{p.set(...a[j].position).lerp(new THREE.Vector3(...b[j].position),t);rot[j].set(...a[j].quaternion).slerp(new THREE.Quaternion(...b[j].quaternion),t).multiply(sim.offsets[j]);});}
+ function finish(){if(ended||disposed)return;ended=true;cancelAnimationFrame(raf);setFrame(1);draw(1);host.dataset.topIndices=rot.map(q=>topIndex(q)).join(',');host.dataset.diceSettled='true';onDone();}
+ if(!animate||!sim){finish();return {dispose,skip:finish};}
+ const start=performance.now();let lastHit=0;const prev=pos.map(()=>2);
+ const tick=(now:number)=>{if(ended||disposed)return;if(!host.isConnected){dispose();return;}const f=playbackFraction(now,start,1900);setFrame(f);pos.forEach((p,i)=>{if(p.y<.73&&prev[i]>.78&&now-lastHit>110){lastHit=now;onImpact();}prev[i]=p.y;});draw(Math.max(0,Math.min(1,(f-.7)/.3)));if(f>=1)finish();else raf=requestAnimationFrame(tick);};
+ setFrame(0);draw(0);raf=requestAnimationFrame(tick);return {dispose,skip:finish};
+}
+export function mountDice(host:HTMLElement,dice:readonly VisualDie[],animate:boolean,onDone:()=>void,onImpact:()=>void){
+ if(new URLSearchParams(location.search).get('dice')==='canvas')return mountDiceCanvas(host,dice,animate,onDone,onImpact);
+ let inner:ReturnType<typeof mountWebGL>|null=null,disposed=false;
+ const done=()=>{if(disposed)return;if(host.dataset.diceRenderer!=='fallback'){onDone();return;}queueMicrotask(()=>{if(disposed||!host.isConnected)return;inner?.dispose();inner=mountDiceCanvas(host,dice,animate,onDone,onImpact);});};
+ inner=mountWebGL(host,dice,animate,done,onImpact);
+ return {dispose(){disposed=true;inner?.dispose();},skip(){inner?.skip();}};
 }
