@@ -35,9 +35,14 @@ try{
   assert.equal(await page.locator('.tile-number-plate').count(),expected);
   for(const key of art.tiles)await page.evaluate(async k=>{const img=new Image();img.src='./assets/tiles/'+k+'.webp';await img.decode();if(img.naturalWidth!==256||img.naturalHeight!==256)throw Error('wrong tile dimensions '+k);},key);
   await page.screenshot({path:'reports/screenshots/board-'+width+'x'+height+'.png'});
+  for(const key of art.dice)await page.evaluate(async k=>{const img=new Image();img.src='./assets/dice/'+k+'.webp';await img.decode();if(img.naturalWidth!==256||img.naturalHeight!==256)throw Error('wrong die dimensions '+k);},key);
   await page.locator('[data-action^="die:"]').first().click();
-  await page.locator('[data-action="roll"]').click();await page.locator('[data-action="confirm"]').click();
-  for(let i=0;i<8;i++){const choice=page.locator('[data-action^="choice:"]').first();if(!await choice.count())break;await choice.click();}
+  await page.locator('[data-action="roll"]').click();
+  assert.equal(await page.locator('.rolled-value').count(),1);
+  await page.screenshot({path:'reports/screenshots/roll-'+width+'x'+height+'.png'});
+  await page.locator('[data-action="confirm"]').click();
+  await page.waitForFunction(()=>!document.querySelector('.motion-stage'));
+  for(let i=0;i<8;i++){const choice=page.locator('[data-action^="choice:"]').first();if(!await choice.count())break;await choice.click();await page.waitForFunction(()=>!document.querySelector('.motion-stage'));}
   await page.screenshot({path:'reports/screenshots/game-'+width+'x'+height+'.png'});
   if(await page.locator('.rollbar').count()){const b=await page.locator('.rollbar').boundingBox();assert.ok(b&&b.y+b.height<=height+1,'roll controls clipped');}
   assert.deepEqual(errors,[]);await page.close();

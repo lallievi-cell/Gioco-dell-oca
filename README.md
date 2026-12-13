@@ -26,3 +26,5 @@ Art pass 01: illustrated vector cover, engraved board glyphs, material dice and 
 Art pass: optional illustrated cover at `assets/cover.webp`. Build discovers the raster cover and enables painted home automatically. The original SVG remains a fallback.
 
 Board raster atlas: place 12 named 256×256 WebP assets in `assets/tiles/`; build detects them individually. Board geometry, numbers and state overlays remain independent of art.
+
+Illustrated dice (assets/dice/*.webp), roll reveal and event-driven pawn travel. Visual effects never use engine RNG or alter saved state.
