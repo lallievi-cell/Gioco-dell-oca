@@ -79,6 +79,10 @@ try{
   assert.equal(await page.locator('.atlas-pawn').count(),1);
   await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-renderer')==='pixi-webgl',{},{timeout:20000});
   assert.equal(await page.locator('.pixi-board-canvas').count(),1);
+  const miniCount=await page.locator('.landmark-miniature').count();
+  assert.equal(Number(await page.locator('.playable-board').getAttribute('data-miniatures')),miniCount);
+  if(art.miniatures.length===8)assert.equal(miniCount,20);
+  for(const key of art.miniatures)await page.evaluate(async k=>{const img=new Image();img.src='./assets/miniatures/'+k+'.webp';await img.decode();if(img.naturalWidth!==384||img.naturalHeight!==384)throw Error('wrong miniature dimensions '+k);},key);
   assert.equal(await page.locator('.playable-board').getAttribute('data-scenery'),art.landscapes.includes('R01')?'painted':'engraved');
   if(art.landscapes.includes('R01'))assert.equal(await page.locator('.atlas-landscape').getAttribute('href'),'./assets/landscapes/R01.webp');
   for(const key of art.landscapes)await page.evaluate(async k=>{const img=new Image();img.src='./assets/landscapes/'+k+'.webp';await img.decode();if(img.naturalWidth!==1398||img.naturalHeight!==1095)throw Error('wrong landscape dimensions '+k);},key);

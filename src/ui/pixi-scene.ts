@@ -76,7 +76,16 @@ function stageFrom(svg:SVGSVGElement){
  for(const cell of cells){
   const t=cell.querySelector<SVGRectElement>('.tile')!,p=Number(cell.dataset.position??cell.getAttribute('data-position')),size=number(t,'width'),x=number(t,'x'),y=number(t,'y'),cx=x+size/2,cy=y+size/2,r=number(t,'rx'),special=cell.classList.contains('landmark');
   const g=new Container(),sign=cell.getAttribute('data-glyph')??'',edge=signColors[sign]??0xe2bf78;
-  g.addChild(shape(new Graphics(),cx,cy+2,size,r).fill(0x0e0b09),shape(new Graphics(),cx,cy,size,r).fill(0x33281e).stroke({color:edge,width:special?2:1.4}));
+  const mini=cell.querySelector('.landmark-miniature'),miniSprite=mini?sprite(imagePath(mini),number(mini,'width'),number(mini,'height'),number(mini,'x'),number(mini,'y')):null;
+  if(miniSprite){
+   const mx=miniSprite.width*.48,my=cy+7;
+   g.addChild(new Graphics().ellipse(cx,my,mx,5).fill({color:0x100c08,alpha:.75}),miniSprite);
+   const color=t.classList.contains('threatened')?0xf27a5e:t.classList.contains('active')?0xd5ffff:t.classList.contains('possible')?0xffe6a1:t.classList.contains('sealed')?0x76ceca:0xb79459;
+   const emphasis=t.classList.contains('threatened')||t.classList.contains('active')||t.classList.contains('possible')||t.classList.contains('sealed');
+   if(t.classList.contains('threatened'))miniSprite.tint=0xf49b8b;
+   g.addChild(new Graphics().ellipse(cx,my,mx,6).stroke({color,width:emphasis?2:1,alpha:emphasis?1:.6}));
+  }else{
+   g.addChild(shape(new Graphics(),cx,cy+2,size,r).fill(0x0e0b09),shape(new Graphics(),cx,cy,size,r).fill(0x33281e).stroke({color:edge,width:special?2:1.4}));
   const art=sprite(imagePath(cell.querySelector('.tile-art')),size-4,size-4,x+2,y+2);
   if(art){const mask=shape(new Graphics(),cx,cy,size-4,Math.max(3,r-2)).fill(0xffffff);g.addChild(mask,art);art.mask=mask;if(!special)art.tint=scenicMode?0xc2b8a6:0xddd4c6;}
   else{const mark=label(sign.slice(0,1).toUpperCase(),15);mark.anchor.set(.5);mark.position.set(cx,cy-2);g.addChild(mark);}
@@ -84,6 +93,7 @@ function stageFrom(svg:SVGSVGElement){
   else if(t.classList.contains('possible')||t.classList.contains('active')||t.classList.contains('sealed')){
    const color=t.classList.contains('active')?0xc7fff3:t.classList.contains('possible')?0xffe8a0:t.classList.contains('dormant')?0xaaa19b:0x75cfcb;
    g.addChild(shape(new Graphics(),cx,cy,size+2,r).stroke({color,width:2.4}));
+  }
   }
   g.addChild(new Graphics().roundRect(cx-11.5,cy+7,23,16,4).fill(special?0x624528:0x241c17).stroke({color:edge,width:.7}));
   const n=label(String(p),14);n.anchor.set(.5);n.position.set(cx,cy+15);g.addChild(n);
@@ -104,11 +114,11 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
  if(failed||new URLSearchParams(location.search).get('renderer')==='svg'){wrap.dataset.renderer='svg';return;}
  try{
   const a=await boot();
-  const urls=[...new Set([...svg.querySelectorAll('.atlas-landscape,.tile-art,.seal-medallion,.pawn-art')].map(imagePath).filter(Boolean))];
+  const urls=[...new Set([...svg.querySelectorAll('.atlas-landscape,.tile-art,.landmark-miniature,.seal-medallion,.pawn-art')].map(imagePath).filter(Boolean))];
   await Promise.all(urls.map(texture));
   if(stamp!==revision||!wrap.isConnected||!svg.isConnected)return;
   host?.classList.remove('gpu-ready');host=wrap;source=svg;wrap.prepend(a.canvas);
-  stageFrom(svg);a.render();wrap.classList.add('gpu-ready');wrap.dataset.renderer='pixi-webgl';wrap.dataset.scenery=svg.querySelector('.atlas-landscape')?'painted':'engraved';startAmbient();
+  stageFrom(svg);a.render();wrap.classList.add('gpu-ready');wrap.dataset.renderer='pixi-webgl';wrap.dataset.scenery=svg.querySelector('.atlas-landscape')?'painted':'engraved';wrap.dataset.miniatures=String(svg.querySelectorAll('.landmark-miniature').length);startAmbient();
  }catch(e){if(stamp===revision){failed=true;disable();wrap.dataset.renderer='svg';console.warn('Atlas: WebGL fallback',e);}}
 }
 export function active(svg:SVGSVGElement){return !failed&&source===svg&&!!host?.classList.contains('gpu-ready')&&!!pawn;}

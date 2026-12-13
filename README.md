@@ -53,3 +53,5 @@ Atlas board renderer: connected engraved spiral, visual hierarchy, raster medall
 GPU renderer using bundled PixiJS 8.15 and GSAP 3.13; install npm dependencies before building. SVG fallback: ?renderer=svg. Spine integration excluded pending license and rigged assets.
 
 Painted terrain texture manifest, bounded ambient particles and pulsing GPU garden illumination; optional landscapes R01–R08.
+
+Isometric landmark sprite layer with eight transparent raster assets, shadows, state rings, and fallback to original illustrations.
