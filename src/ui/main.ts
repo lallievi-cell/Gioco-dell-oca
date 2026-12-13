@@ -1,4 +1,5 @@
 import {BOARD,tileAt} from '../engine/board.ts';
+import {turnFeedback,countAt,traceOf} from './feedback.ts';
 import {LESSONS,newTutorial,selectDie,ready,perform,advanceLesson} from '../tutorial/lesson.ts';
 import type {Tutorial} from '../tutorial/lesson.ts';
 import {PASSAGES,newStory,loadStory,saveStory,discover,unread,readPassage,passage,contextual} from '../story/story.ts';
@@ -28,7 +29,7 @@ let tutorial:Tutorial|null=null,tutorialFinished=false,tutorialComplete=false;
 try{tutorialComplete=localStorage.getItem('spirale63.tutorial.v1')==='done';}catch{}
 let featherPick:FeatherId|null=null,shopTab:'feathers'|'seals'|'talismans'|'forge'='feathers';
 const diceKeys=["wood","brass","glass","lead","ivory","jade"];
-let motionBusy=false,revealRoll=false,skipMotion:(()=>void)|null=null;
+let motionBusy=false,revealRoll=false,skipMotion:(()=>void)|null=null,turnDetail=false;
 try{const response=await fetch('./assets/art.json');if(response.ok){const art=await response.json();if(art.cover==='cover.webp'){coverPath='./assets/cover.webp';paintedCover=true;}if(Array.isArray(art.tiles))tileArt=new Set(art.tiles.filter((id:unknown)=>typeof id==='string'&&tileKeys.includes(id)));if(Array.isArray(art.dice))diceArt=new Set(art.dice.filter((id:unknown)=>typeof id==='string'&&diceKeys.includes(id)));if(Array.isArray(art.feathers))featherArt=new Set(art.feathers.filter((id:unknown)=>typeof id==='string'&&/^F(?:00[1-9]|0[1-7][0-9]|080)$/.test(id)));if(Array.isArray(art.seals))sealArt=new Set(art.seals.filter((id:unknown)=>typeof id==='string'&&/^S(?:0[1-9]|1[0-2])$/.test(id)));if(Array.isArray(art.talismans))talismanArt=new Set(art.talismans.filter((id:unknown)=>typeof id==='string'&&/^T(?:0[1-9]|1[0-5])$/.test(id)));if(Array.isArray(art.rules))ruleArt=new Set(art.rules.filter((id:unknown)=>typeof id==='string'&&/^R(?:0[1-9]|1[0-9]|20)$/.test(id)));}}catch{}
 try{const response=await fetch('./assets/pawns.json');if(response.ok){const ids=await response.json();if(Array.isArray(ids))portraitIds=new Set(ids.filter(id=>typeof id==='string'&&/^P0[1-6]$/.test(id)));}}catch{}
 function portrait(id:PawnId,cls=''){return portraitIds.has(id)?'<img class="'+cls+'" src="./assets/pawns/'+id+'.webp" alt="" draggable="false">':'<span class="portrait-placeholder '+cls+'" aria-hidden="true">'+id.slice(1)+'</span>';}
@@ -79,6 +80,7 @@ function apply(fn:()=>Run){
   if(after.phase==='prep'&&(!before||before.seed!==after.seed||before.round!==after.round))encounterOpen=!!info&&info.tier!=='Lieve';
   if(before&&before.seed===after.seed&&before.round===after.round&&after.last&&after.last!==before.last&&!showHome&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&animateTurn(before,after))return;
   revealRoll=before?.phase==='prep'&&after.phase==='adjust';render();revealRoll=false;
+  if(before)showTurnFeedback(before,after);
  }catch(e){motionBusy=false;skipMotion=null;error=e instanceof Error?e.message:'Azione non valida';render();}
 }
 function animateTurn(before:Run,after:Run):boolean{
@@ -107,8 +109,8 @@ function animateTurn(before:Run,after:Run):boolean{
  overlay.innerHTML='<span class="motion-label">'+(last.gooseCount>0?'Catena · '+last.gooseCount+' Oche':'In viaggio')+'</span>'+btn('Salta','skip-motion',false,'motion-skip');
  wrap.append(overlay);
  const duration=Math.max(300,Math.min(1900,steps.length*83)),started=performance.now();let raf=0,ended=false,previous=-1;
- const finish=()=>{if(ended)return;ended=true;cancelAnimationFrame(raf);skipMotion=null;motionBusy=false;render();};
- skipMotion=finish;
+ const finish=(skip=false)=>{if(ended)return;ended=true;cancelAnimationFrame(raf);skipMotion=null;motionBusy=false;render();if(!skip)showTurnFeedback(before,after);};
+ skipMotion=()=>finish(true);
  function frame(now:number){
   if(ended)return;
   const fraction=Math.min(1,Math.max(0,(now-started)/duration)),n=fraction*steps.length,i=Math.min(steps.length-1,Math.floor(n)),p=n-i;
@@ -141,9 +143,35 @@ function currentPreview(r:Run){if(!selected.length)return {text:'Scegli fino a '
  const top=[...p.outcomes].sort((a,b)=>b.count-a.count).slice(0,3);
  return {text:'Movimenti iniziali: '+top.map(x=>x.movement+' ('+Math.round(x.count*100/x.total)+'%)').join(' · ')+(p.conditionalCount?' · Jolly: scelta dopo il tiro':''),targets:p.outcomes.map(x=>r.position+x.movement).filter(x=>x>=1&&x<=63)};
 }
+function sourceLabel(source:string){
+ if(/^F(?:00[1-9]|0[1-7][0-9]|080)$/.test(source))return feather(source as FeatherId).name;
+ if(/^S(?:0[1-9]|1[0-2])$/.test(source))return seal(source as SealId).name;
+ return ({goose:'Oca',bounce:'Rimbalzo',maze:'Labirinto',single:'Mira',double:'Doppio',mira:'Mira',glass:'Vetro',contract:'Contratto',zero:'Faccia zero',lead:'Piombo'} as Record<string,string>)[source]??source;
+}
+function showTurnFeedback(before:Run,after:Run){
+ const f=turnFeedback(before,after),shell=app.querySelector('.shell');if(!f||!shell||showHome)return;
+ const node=document.createElement('div');node.className='turn-feedback feedback-'+f.tier;node.setAttribute('role','status');
+ const dramatic=['grand','clear','victory','combo'].includes(f.tier);
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ node.innerHTML='<div class="feedback-caption">'+esc(f.title)+'</div><strong>+'+num(f.points)+'</strong><div class="feedback-tags">'+f.tags.map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>'+(!reduced&&dramatic?'<div class="feedback-sparks" aria-hidden="true">'+Array.from({length:12},(_,i)=>'<i style="--angle:'+i*30+'deg;--delay:'+(i%3)*45+'ms"></i>').join('')+'</div>':'');
+ shell.append(node);
+ const counter=shell.querySelector<HTMLElement>('[data-round-score]'),progress=shell.querySelector<HTMLElement>('.stats .progress span');
+ const started=performance.now(),duration=dramatic?550:280;
+ if(counter&&!reduced){
+  counter.textContent=num(f.from);
+  const tick=(now:number)=>{if(!counter.isConnected)return;const p=Math.min(1,Math.max(0,(now-started)/duration));const value=countAt(f.from,f.to,1-(1-p)**3);counter.textContent=num(value);if(progress)progress.style.width=Number(value>=after.target?100n:value*100n/after.target)+'%';if(p<1)requestAnimationFrame(tick);};
+  requestAnimationFrame(tick);
+ }
+ setTimeout(()=>node.remove(),dramatic?1500:1000);
+}
+function turnBreakdown(r:Run){
+ const l=r.last;if(!l)return '';
+ const trace=traceOf(l);
+ return modal('Il conto del lancio','<div class="turn-equation"><div><small>PASSI</small><strong>'+esc(formatFactor(l.passi))+'</strong></div><span>×</span><div><small>FATTORE FINALE</small><strong>'+esc(formatFactor(l.factor))+'</strong></div><span>=</span><div><small>PUNTI</small><strong>'+num(l.score)+'</strong></div></div><p class="mini">Valori visualizzati a due decimali; il calcolo usa frazioni esatte e arrotonda solo il punteggio finale. Un effetto di azzeramento può annullarlo.</p><div class="factor-trace">'+(trace.length?trace.map(x=>'<div class="factor-row">'+(/^F\\d{3}$/.test(x.source)&&featherArt.has(x.source)?featherImage(x.source as FeatherId,'factor-icon'):'')+'<span>'+esc(sourceLabel(x.source))+'</span><strong>×'+esc(formatFactor(x.factor))+'</strong></div>').join(''):'<p class="mini">Nessun incremento registrato (o turno precedente all’aggiornamento).</p>')+'</div><p class="mini">Il Fattore finale comprende eventuali modificatori del Boss.</p>'+btn('Chiudi','close-turn-detail',false,'primary'));
+}
 function stats(r:Run){
  const pct=Number((r.score>=r.target?100n:r.score*100n/r.target));
- return '<div class="stats"><div class="stat"><small>Punti · Giro '+r.round+(r.mode==='endless'?' · Endless':'/'+maxRounds(r))+'</small><strong>'+num(r.score)+'</strong><span class="mini"> / '+num(r.target)+'</span><div class="progress"><span style="width:'+pct+'%"></span></div></div><div class="stat"><small>Lanci</small><strong>'+r.turns+'</strong></div><div class="stat"><small>Ducati</small><strong>'+r.coins+'</strong></div></div>';
+ return '<div class="stats"><div class="stat"><small>Punti · Giro '+r.round+(r.mode==='endless'?' · Endless':'/'+maxRounds(r))+'</small><strong data-round-score>'+num(r.score)+'</strong><span class="mini"> / '+num(r.target)+'</span><div class="progress"><span style="width:'+pct+'%"></span></div></div><div class="stat"><small>Lanci</small><strong>'+r.turns+'</strong></div><div class="stat"><small>Ducati</small><strong>'+r.coins+'</strong></div></div>';
 }
 const rarityName={C:'Comune',U:'Non comune',R:'Rara',L:'Leggendaria'};
 function featherImage(id:FeatherId,cls:string){return featherArt.has(id)?'<img class="'+cls+'" src="./assets/feathers/'+id+'.webp" alt="" draggable="false">':'<span class="'+cls+' relic-fallback" aria-hidden="true">✦</span>';}
@@ -228,18 +256,18 @@ function tutorialView(){
 }
 function render(){
  if(tutorial||tutorialFinished){app.innerHTML=tutorialView();return;}
- let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell')+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.21</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
+ let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell')+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.22</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
  if(error)body+='<div class="error" role="alert">'+esc(error)+'</div>';
  if(showHome||!run){
-  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.21</span></footer></section>';
+  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.22</span></footer></section>';
  }else{
   const r=run;body+='<div class="mini pawn-run-label">'+(portraitIds.has(pawnOf(r))?portrait(pawnOf(r),'pawn-hud'):'')+esc(pawn(pawnOf(r)).name)+' · '+(r.mode==='daily'?'Giornaliera locale, non classificata':r.mode==='challenge'?'Sfida '+r.challengeId:r.mode==='endless'?'Endless':'Piumaggio '+levelOf(r))+'</div>'+stats(r)+feathers(r);
   if(r.phase==='roundWon')body+=shopView(r);
-  else if(r.phase==='won'||r.phase==='lost')body+='<section class="landing"><div class="ornament">'+(r.phase==='won'?'✦':'✧')+'</div><h1>'+(r.phase==='won'?'Giardino raggiunto':'Il viaggio finisce')+'</h1><p>Giri completati: '+r.completed.length+(r.mode==='endless'?' · Endless':'/'+maxRounds(r))+' · Punti complessivi: '+num(r.completed.reduce((a,b)=>a+b,0n))+'</p>'+storyTeaser(r)+((r.mode??'classic')==='classic'&&r.phase==='won'&&r.round===8?btn('Prosegui in Endless','endless',false,'primary'):'')+btn('Nuova partita','new',false,'primary')+'</section>';
+  else if(r.phase==='won'||r.phase==='lost')body+='<section class="landing run-ending '+(r.phase==='won'?'ending-win':'ending-loss')+'"><div class="ending-art">'+portrait(pawnOf(r),'ending-portrait')+'</div><h1>'+(r.phase==='won'?'Giardino raggiunto':'Il viaggio finisce')+'</h1><p>Giri completati: '+r.completed.length+(r.mode==='endless'?' · Endless':'/'+maxRounds(r))+' · Punti complessivi: '+num(r.completed.reduce((a,b)=>a+b,0n))+'</p>'+(r.last?btn('Ultimo lancio · +'+num(r.last.score),'turn-detail'): '')+storyTeaser(r)+((r.mode??'classic')==='classic'&&r.phase==='won'&&r.round===8?btn('Prosegui in Endless','endless',false,'primary'):'')+btn('Nuova partita','new',false,'primary')+'</section>';
   else{
    const p=currentPreview(r);
    const last=r.last?'Ultimo tiro: +'+num(r.last.score)+' punti · '+r.last.gooseCount+' Oche · '+r.last.distance+' passi · F ×'+formatFactor(r.last.factor):'Partenza: raggiungi il giardino.';
-   body+='<div class="rule-strip">'+(r.rule!=='none'?'<button class="rule-open" data-action="show-encounter" aria-label="Dettagli della regola del Giro">'+(ruleInfo(r.rule)&&ruleArt.has(ruleInfo(r.rule)!.id)?ruleImage(r.rule,'rule-thumb'):'')+'<span>'+esc(ruleInfo(r.rule)?.name??'Regola')+'</span><span aria-hidden="true">ⓘ</span></button>':'<span class="mini">Nessuna regola speciale</span>')+(r.contract?' · Contratto: '+esc(({single:'un dado',even:'movimento pari',seven:'somma 7',double:'doppio'})[r.contract]):'')+'</div><div class="board-wrap">'+board(r,p.targets)+'</div>'+talismanBar(r,'PREP')+'<div class="status">'+esc(last)+'<br><span class="selected-label">'+esc(p.text)+'</span></div><div class="tray" style="grid-template-columns:repeat('+r.bag.tray.length+',minmax(0,1fr))">'+r.bag.tray.map(id=>{const d=r.bag.dice[id];return '<button class="die material-'+d.material+' '+(selected.includes(id)?'selected':'')+'" data-action="die:'+id+'" aria-pressed="'+selected.includes(id)+'" '+(r.phase!=='prep'?'disabled':'')+'><span class="die-display">'+dieArt(d.material,'die-illustration')+'<span class="faces">'+d.faces.map(f=>'<span class="face-chip">'+esc(face(f))+'</span>').join('')+'</span></span><span class="material">'+mats[d.material]+'</span></button>';}).join('')+'</div><div class="rollbar">'+btn('Soffio · '+r.blows,'blow',r.phase!=='prep'||!selected.length||r.blows<=0||!!r.prepBonus?.flint||selected.includes(r.prepBonus?.lock?.id??''))+btn('Lancia '+selected.length+' dadi','roll',r.phase!=='prep'||!selected.length||(!!requiredDice(r)&&selected.length!==requiredDice(r))||!!(r.prepBonus?.lock&&!selected.includes(r.prepBonus.lock.id)),'primary')+'</div>';
+   body+='<div class="rule-strip">'+(r.rule!=='none'?'<button class="rule-open" data-action="show-encounter" aria-label="Dettagli della regola del Giro">'+(ruleInfo(r.rule)&&ruleArt.has(ruleInfo(r.rule)!.id)?ruleImage(r.rule,'rule-thumb'):'')+'<span>'+esc(ruleInfo(r.rule)?.name??'Regola')+'</span><span aria-hidden="true">ⓘ</span></button>':'<span class="mini">Nessuna regola speciale</span>')+(r.contract?' · Contratto: '+esc(({single:'un dado',even:'movimento pari',seven:'somma 7',double:'doppio'})[r.contract]):'')+'</div><div class="board-wrap">'+board(r,p.targets)+'</div>'+talismanBar(r,'PREP')+'<div class="status">'+(r.last?'<button class="last-turn-button" data-action="turn-detail">'+esc(last)+' <span aria-hidden="true">ⓘ</span></button>':esc(last))+'<br><span class="selected-label">'+esc(p.text)+'</span></div><div class="tray" style="grid-template-columns:repeat('+r.bag.tray.length+',minmax(0,1fr))">'+r.bag.tray.map(id=>{const d=r.bag.dice[id];return '<button class="die material-'+d.material+' '+(selected.includes(id)?'selected':'')+'" data-action="die:'+id+'" aria-pressed="'+selected.includes(id)+'" '+(r.phase!=='prep'?'disabled':'')+'><span class="die-display">'+dieArt(d.material,'die-illustration')+'<span class="faces">'+d.faces.map(f=>'<span class="face-chip">'+esc(face(f))+'</span>').join('')+'</span></span><span class="material">'+mats[d.material]+'</span></button>';}).join('')+'</div><div class="rollbar">'+btn('Soffio · '+r.blows,'blow',r.phase!=='prep'||!selected.length||r.blows<=0||!!r.prepBonus?.flint||selected.includes(r.prepBonus?.lock?.id??''))+btn('Lancia '+selected.length+' dadi','roll',r.phase!=='prep'||!selected.length||(!!requiredDice(r)&&selected.length!==requiredDice(r))||!!(r.prepBonus?.lock&&!selected.includes(r.prepBonus.lock.id)),'primary')+'</div>';
    if(r.phase==='adjust'){
     const p=r.pending!;const wild=p.unresolved[0];
     body+=modal('Il lancio','<div class="rolled-dice '+(revealRoll?'reveal-roll':'')+'">'+p.input.roll.map((x,i)=>'<div class="rolled-die" style="--die-index:'+i+'">'+dieArt(x.material,'rolled-art')+'<strong class="rolled-value">'+esc(face(x.face==='wild'&&!p.unresolved.includes(x.id)?x.resolved:x.face))+'</strong><span class="rolled-material">'+mats[x.material]+' · '+esc(x.id)+'</span></div>').join('')+'</div><div class="choices">'+(wild?'<p>Scegli il valore del Jolly</p>'+Array.from({length:6},(_,i)=>btn(String(i+1),'wild:'+wild+':'+(i+1))).join(''):talismanBar(r,'ADJUST')+(baroAvailable(r)&&!p.adjusted?p.input.roll.map(d=>btn('Baro: capovolgi '+d.id,'baro:'+d.id)).join(''):'')+btn('Avanza','confirm',false,'primary'))+'</div>');
@@ -261,6 +289,7 @@ function render(){
  }
  if(help)body+=helpModal();
  if(storyOpen)body+=storyModal();
+ if(turnDetail&&run&&!showHome&&run.last)body+=turnBreakdown(run);
  app.innerHTML=body+'</div>';
 }
 const val=(id:string)=>(document.getElementById(id) as HTMLSelectElement).value;
@@ -289,6 +318,8 @@ app.addEventListener('click',e=>{
  }
  if(action==='tutorial-start'&&!motionBusy&&!encounterOpen&&!storyOpen){tutorial=newTutorial();tutorialFinished=false;help=false;render();return;}
  if(motionBusy){if(action==='skip-motion')skipMotion?.();return;}
+ if(turnDetail){if(action==='close-turn-detail'){turnDetail=false;render();}return;}
+ if(action==='turn-detail'&&run?.last){turnDetail=true;render();return;}
  if(encounterOpen){if(action==='close-encounter'){encounterOpen=false;render();}return;}
  if(storyOpen){
   if(action==='story-close'){storyOpen=false;render();}

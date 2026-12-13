@@ -15,7 +15,7 @@ export type LandEcho=Readonly<{bonusP:number;effects:readonly FactorEffect[]}>;
 export type TurnInput=Readonly<{position:number;score:bigint;target:bigint;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;roll:readonly RollFace[];rule?:Rule;rollNumber?:number;extraPrison?:number;extraGeese?:readonly number[];extraMazes?:readonly number[];resetTurns?:number;exactTwo?:boolean;previousMovement?:number|null;galeotto?:boolean;becchino?:boolean;runResets?:number;feathers?:readonly FeatherId[];seals?:Seals;counters?:Readonly<Partial<Record<FeatherId,number>>>;usedMeridians?:readonly number[];previousEcho?:LandEcho;talismanBonus?:Readonly<{passi?:number;flint?:boolean;key?:boolean;cloak?:boolean;salt?:string;shift?:number}>}>;
 export type Choice=Readonly<{id:string;kind:'gate'|'inn'|'prison'|'fork';options:readonly string[]}>;
 export type TurnEvent=Readonly<{type:string;position:number;detail?:string}>;
-export type TurnResult=Readonly<{kind:'done';position:number;score:bigint;passi:string;factor:string;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;movement:number;entered:boolean;exact:boolean;distance:number;secondary:number;gooseCount:number;recover:boolean;defeated?:boolean;usedMeridians:readonly number[];echo:LandEcho;events:readonly TurnEvent[]}>;
+export type TurnResult=Readonly<{kind:'done';position:number;score:bigint;passi:string;factor:string;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;movement:number;entered:boolean;exact:boolean;distance:number;secondary:number;gooseCount:number;recover:boolean;defeated?:boolean;usedMeridians:readonly number[];echo:LandEcho;events:readonly TurnEvent[];factorTrace?:readonly {source:string;factor:string}[]}>;
 export type TurnPending=Readonly<{kind:'choice';choice:Choice;events:readonly TurnEvent[]}>;
 export type TurnResolution=TurnResult|TurnPending;
 const MAX_SECONDARY=8;
@@ -218,5 +218,5 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
   const out=calculate(position);
   const f=modifiers(position);if(!defeated){grant(f.coins);roundBonus+=f.roundBonus;}
   ev('score',out.total.toString());
-  return {kind:'done',position,score:out.total,passi:out.passi.n+'/'+out.passi.d,factor:out.factor.n+'/'+out.factor.d,turns,coins,roundBonus,resets,contract,movement,entered,exact,distance,secondary,gooseCount,recover:!defeated&&f.recover,defeated,usedMeridians:[...usedMeridians],echo:finalLand===position?echo:{bonusP:0,effects:[]},events};
+  return {kind:'done',position,score:out.total,passi:out.passi.n+'/'+out.passi.d,factor:out.factor.n+'/'+out.factor.d,factorTrace:out.stack.map(x=>({source:x.source,factor:x.factor.n+'/'+x.factor.d})),turns,coins,roundBonus,resets,contract,movement,entered,exact,distance,secondary,gooseCount,recover:!defeated&&f.recover,defeated,usedMeridians:[...usedMeridians],echo:finalLand===position?echo:{bonusP:0,effects:[]},events};
 }

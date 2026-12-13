@@ -39,3 +39,5 @@ Encounter theatre: 20 readable rule descriptions, automatic boss introduction on
 Narrative codex: 31 original passages, classic-run chapter progression, character motivations and returns, event memories, loss and victory revelations. Separate local story storage, no gameplay advantages.
 
 Interactive six-lesson tutorial, available from home and help. Independent in-memory practice state, predetermined demonstration dice, real engine actions, completion flag only.
+
+Score feedback, exact BigInt count-up, actual factor trace and optional last-turn breakdown. No gameplay or balance changes.

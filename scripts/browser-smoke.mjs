@@ -71,6 +71,16 @@ try{
   await page.waitForFunction(()=>!document.querySelector('.motion-stage'));
   for(let i=0;i<8;i++){const choice=page.locator('[data-action^="choice:"]').first();if(!await choice.count())break;await choice.click();await page.waitForFunction(()=>!document.querySelector('.motion-stage'));}
   await page.screenshot({path:'reports/screenshots/game-'+width+'x'+height+'.png'});
+  // Wait for cosmetic count-up, then compare the DOM to the persisted real score.
+  await page.waitForFunction(()=>!document.querySelector('.turn-feedback'));
+  const actualScore=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');return load(localStorage).score.toLocaleString('it-IT');});
+  assert.equal(await page.locator('[data-round-score]').textContent(),actualScore);
+  if(await page.locator('[data-action="turn-detail"]').count()){
+   await page.locator('[data-action="turn-detail"]').click();
+   assert.ok(await page.locator('.turn-equation').isVisible());
+   await page.screenshot({path:'reports/screenshots/turn-breakdown-'+width+'x'+height+'.png'});
+   await page.locator('[data-action="close-turn-detail"]').click();
+  }
   if(await page.locator('.rollbar').count()){const b=await page.locator('.rollbar').boundingBox();assert.ok(b&&b.y+b.height<=height+1,'roll controls clipped');}
   // A deterministic shop fixture uses real engine creation and save functions.
   // Never touches a player's real storage: this page has an isolated browser context.
