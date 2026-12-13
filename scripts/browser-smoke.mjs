@@ -307,6 +307,19 @@ try{
   await page.locator('[data-action="resume"]').click();
   assert.equal(await page.locator('.pixi-board-canvas').count(),0);
   assert.equal(await page.locator('.playable-board').getAttribute('data-renderer'),'svg');
+  await page.evaluate(async()=>{const {newRun}=await import('./src/engine/run.js');const {save}=await import('./src/persist/save.js');save(localStorage,newRun('three-board-browser'));});
+  await page.goto('http://127.0.0.1:4173/?renderer=three');await page.locator('[data-action="resume"]').click();
+  await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-renderer')==='three-webgl',{},{timeout:20000});
+  assert.equal(await page.locator('.playable-board').getAttribute('data-mesh-cells'),'63');
+  assert.equal(await page.locator('.three-board-canvas').count(),1);
+  assert.ok(await page.locator('.three-board-canvas').evaluate(c=>!!c.getContext('webgl2')));
+  await page.screenshot({path:'reports/screenshots/three-board-'+width+'x'+height+'.png'});
+  await page.locator('[data-action="board-focus"]').click();await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-renderer')==='three-webgl');
+  assert.equal(await page.locator('.playable-board').getAttribute('data-camera'),'focus');
+  await page.locator('[data-action="inspect-cell"]').click();await page.locator('#inspect-position').selectOption('6');assert.ok(await page.locator('.cell-inspect').isVisible());await page.locator('[data-action="close-cell"]').click();
+  await page.locator('[data-action="board-focus"]').click();await page.locator('[data-action^="die:"]').first().click();await page.locator('[data-action="roll"]').click();await page.locator('[data-action="accessible-throw"]').click();await page.locator('[data-action="confirm"]').click();await page.waitForFunction(()=>!document.querySelector('.motion-stage'));
+  for(let i=0;i<8;i++){const choice=page.locator('[data-action^="choice:"]').first();if(!await choice.count())break;await choice.click();await page.waitForFunction(()=>!document.querySelector('.motion-stage'));}
+  await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-renderer')==='three-webgl');
   assert.deepEqual(errors,[]);await page.close();
  }
 }finally{await browser?.close();server.kill();}

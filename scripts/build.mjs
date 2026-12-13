@@ -41,5 +41,6 @@ await writeFile('dist/assets/art.json',JSON.stringify({landscapes,miniatures,cov
 await walk('src');
 await build({entryPoints:['src/ui/pixi-scene.ts'],outfile:'dist/src/ui/pixi-scene.js',bundle:true,format:'esm',platform:'browser',target:'es2022',minify:true,legalComments:'linked'});
 await build({entryPoints:['src/ui/dice-scene.ts'],outfile:'dist/src/ui/dice-scene.js',bundle:true,format:'esm',platform:'browser',target:'es2022',minify:true,legalComments:'linked'});
+await build({entryPoints:['src/ui/three-board.ts'],outfile:'dist/src/ui/three-board.js',bundle:true,format:'esm',platform:'browser',target:'es2022',minify:true,legalComments:'linked'});
 await writeFile('dist/.nojekyll','');
 console.log('Static browser build ready in dist/');
