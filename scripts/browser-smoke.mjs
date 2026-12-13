@@ -73,7 +73,7 @@ try{
   await page.locator('[data-action="pawn:P01"]').click();
   assert.equal(await page.locator('.tile').count(),63);
   assert.equal(await page.locator('.atlas-route .route-bed').count(),1);
-  assert.equal(await page.locator('.atlas-arrow').count(),63);
+  assert.equal(await page.locator('.atlas-arrow').count(),11);
   assert.equal(await page.locator('.atlas-cell.landmark').count(),20);
   assert.equal(await page.locator('.atlas-cell.waypoint').count(),43);
   assert.equal(await page.locator('.atlas-pawn').count(),1);
@@ -87,13 +87,14 @@ try{
   if(art.landscapes.includes('R01'))assert.equal(await page.locator('.atlas-landscape').getAttribute('href'),'./assets/landscapes/R01.webp');
   for(const key of art.landscapes)await page.evaluate(async k=>{const img=new Image();img.src='./assets/landscapes/'+k+'.webp';await img.decode();if(img.naturalWidth!==1398||img.naturalHeight!==1095)throw Error('wrong landscape dimensions '+k);},key);
   const gpuInfo=await page.locator('.pixi-board-canvas').evaluate(c=>({width:c.width,height:c.height,webgl:!!(c.getContext('webgl2')||c.getContext('webgl'))}));
-  assert.ok(gpuInfo.webgl&&gpuInfo.width>=466&&gpuInfo.height>=365,'expected real GPU renderer');
+  assert.ok(gpuInfo.webgl&&gpuInfo.width>=520&&gpuInfo.height>=420,'expected real GPU renderer');
   assert.equal(await page.locator('[data-anchor="0"]').count(),1);
   const atlas=await page.locator('.atlas-board').boundingBox();
   assert.ok(atlas&&atlas.width>=280&&atlas.height>=170&&atlas.y+atlas.height<=height+1,'atlas too small or clipped');
-  const expected=await page.locator('.cell').evaluateAll((nodes,keys)=>nodes.filter(n=>keys.includes(n.getAttribute('data-glyph'))).length,art.tiles);
+  const expected=await page.locator('.cell').evaluateAll((nodes,keys)=>nodes.filter(n=>!n.classList.contains('miniature-cell')&&keys.includes(n.getAttribute('data-glyph'))).length,art.tiles);
   assert.equal(await page.locator('.tile-art').count(),expected);
-  assert.equal(await page.locator('.tile-number-plate').count(),expected);
+  assert.equal(await page.locator('.atlas-cell .num').count(),63);
+  assert.equal(await page.locator('.tile-number-plate,.atlas-number-plate').count(),63);
   for(const key of art.tiles)await page.evaluate(async k=>{const img=new Image();img.src='./assets/tiles/'+k+'.webp';await img.decode();if(img.naturalWidth!==256||img.naturalHeight!==256)throw Error('wrong tile dimensions '+k);},key);
   await page.screenshot({path:'reports/screenshots/board-'+width+'x'+height+'.png'});
   for(const key of art.feathers)await page.evaluate(async k=>{const img=new Image();img.src='./assets/feathers/'+k+'.webp';await img.decode();if(img.naturalWidth!==384||img.naturalHeight!==320)throw Error('wrong feather dimensions '+k);},key);

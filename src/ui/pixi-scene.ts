@@ -1,6 +1,6 @@
 import {Application,Assets,Container,Graphics,Sprite,Text,Texture,BlurFilter} from 'pixi.js';
 import {gsap} from 'gsap';
-import {BOARD_WIDTH as W,BOARD_HEIGHT as H,routePoints} from './board-layout.ts';
+import {BOARD_WIDTH as W,BOARD_HEIGHT as H,routePoints,routeSamples} from './board-layout.ts';
 let app:Application|null=null,initializing:Promise<Application>|null=null,failed=false,revision=0;
 let host:HTMLElement|null=null,source:SVGSVGElement|null=null,pawn:Container|null=null,fx:Graphics|null=null,glow:Container|null=null;
 let moveTween:gsap.core.Tween|null=null;
@@ -66,10 +66,10 @@ function stageFrom(svg:SVGSVGElement){
   bg.addChild(new Graphics().roundRect(5,5,W-10,H-10,9).stroke({color:0xc2a16b,width:2}));}
  const scenicMode=!!scenic;
  const cells=[...svg.querySelectorAll<SVGGElement>('.atlas-cell')];
- const mirror=Number(cells[0]?.getAttribute('data-x'))>100,points=routePoints(mirror);
+ const mirror=svg.getAttribute('data-mirror')==='true',points=routePoints(mirror);
  const position=Number(svg.getAttribute('data-current-position')??0);
- const route=new Graphics();path(route,points,0x0d0b09,scenicMode?16:18,.8);path(route,points,scenicMode?0xbfa46b:0x9b7447,scenicMode?11:13,.95);path(route,points,scenicMode?0x74634a:0x54402e,scenicMode?7:10,.95);path(route,points.slice(0,position+1),0xf3cb74,5);
- for(let i=1;i<points.length;i++){const p=points[i],q=points[i-1],x=(p.x+q.x)/2,y=(p.y+q.y)/2,angle=Math.atan2(p.y-q.y,p.x-q.x);const arr=new Graphics().moveTo(-3,-3).lineTo(3,0).lineTo(-3,3).stroke({color:0xf0cd91,width:1.6});arr.position.set(x,y);arr.rotation=angle;track.addChild(arr);}
+ const route=new Graphics();const smooth=routeSamples(points);path(route,smooth,0x10100c,12,.8);path(route,smooth,0x927c50,8,.95);path(route,smooth,0x494237,5,.95);path(route,routeSamples(points.slice(0,position+1)),0xe6bf70,3.4);
+ for(let i=1;i<points.length;i+=6){const p=points[i],q=points[i-1],x=(p.x+q.x)/2,y=(p.y+q.y)/2,angle=Math.atan2(p.y-q.y,p.x-q.x);const arr=new Graphics().moveTo(-3,-3).lineTo(3,0).lineTo(-3,3).stroke({color:0xf0cd91,width:1.6});arr.position.set(x,y);arr.rotation=angle;track.addChild(arr);}
  track.addChildAt(route,0);
  const entry=points[0];track.addChild(new Graphics().circle(entry.x,entry.y,7).fill(0xc9a66a).stroke({color:0xffe6a3,width:1}));
  const garden=points[63];glow=new Container();const lamp=new Graphics().circle(garden.x,garden.y-2,24).fill({color:0xffd66a,alpha:.30});glow.addChild(lamp);glow.filters=[new BlurFilter({strength:6,quality:2})];lighting.addChild(glow);ambientLights=glow;
@@ -78,16 +78,16 @@ function stageFrom(svg:SVGSVGElement){
   const g=new Container(),sign=cell.getAttribute('data-glyph')??'',edge=signColors[sign]??0xe2bf78;
   const mini=cell.querySelector('.landmark-miniature'),miniSprite=mini?sprite(imagePath(mini),number(mini,'width'),number(mini,'height'),number(mini,'x'),number(mini,'y')):null;
   if(miniSprite){
-   const mx=miniSprite.width*.48,my=cy+7;
-   g.addChild(new Graphics().ellipse(cx,my,mx,5).fill({color:0x100c08,alpha:.75}),miniSprite);
+   const mx=miniSprite.width*.43,my=cy+5;
+   g.addChild(new Graphics().ellipse(cx,my,mx,4).fill({color:0x100c08,alpha:.75}),miniSprite);
    const color=t.classList.contains('threatened')?0xf27a5e:t.classList.contains('active')?0xd5ffff:t.classList.contains('possible')?0xffe6a1:t.classList.contains('sealed')?0x76ceca:0xb79459;
    const emphasis=t.classList.contains('threatened')||t.classList.contains('active')||t.classList.contains('possible')||t.classList.contains('sealed');
    if(t.classList.contains('threatened'))miniSprite.tint=0xf49b8b;
-   g.addChild(new Graphics().ellipse(cx,my,mx,6).stroke({color,width:emphasis?2:1,alpha:emphasis?1:.6}));
+   g.addChild(new Graphics().ellipse(cx,my,mx,4).stroke({color,width:emphasis?2:1,alpha:emphasis?1:.6}));
   }else{
    g.addChild(shape(new Graphics(),cx,cy+2,size,r).fill(0x0e0b09),shape(new Graphics(),cx,cy,size,r).fill(0x33281e).stroke({color:edge,width:special?2:1.4}));
-  const art=sprite(imagePath(cell.querySelector('.tile-art')),size-4,size-4,x+2,y+2);
-  if(art){const mask=shape(new Graphics(),cx,cy,size-4,Math.max(3,r-2)).fill(0xffffff);g.addChild(mask,art);art.mask=mask;if(!special)art.tint=scenicMode?0xc2b8a6:0xddd4c6;}
+  const art=sprite(imagePath(cell.querySelector('.tile-art')),size-3,size-3,x+1.5,y+1.5);
+  if(art){const mask=shape(new Graphics(),cx,cy,size-3,Math.max(3,r-1.5)).fill(0xffffff);g.addChild(mask,art);art.mask=mask;if(!special)art.tint=scenicMode?0xc2b8a6:0xddd4c6;}
   else{const mark=label(sign.slice(0,1).toUpperCase(),15);mark.anchor.set(.5);mark.position.set(cx,cy-2);g.addChild(mark);}
   if(t.classList.contains('threatened'))g.addChild(shape(new Graphics(),cx,cy,size,r).fill({color:0xa63826,alpha:.54}).stroke({color:0xed785a,width:2}));
   else if(t.classList.contains('possible')||t.classList.contains('active')||t.classList.contains('sealed')){
@@ -95,14 +95,14 @@ function stageFrom(svg:SVGSVGElement){
    g.addChild(shape(new Graphics(),cx,cy,size+2,r).stroke({color,width:2.4}));
   }
   }
-  g.addChild(new Graphics().roundRect(cx-11.5,cy+7,23,16,4).fill(special?0x624528:0x241c17).stroke({color:edge,width:.7}));
-  const n=label(String(p),14);n.anchor.set(.5);n.position.set(cx,cy+15);g.addChild(n);
+  g.addChild(new Graphics().roundRect(cx-9,cy+2,18,12,6).fill(0x191b17).stroke({color:edge,width:.65}));
+  const n=label(String(p),10.8);n.anchor.set(.5);n.position.set(cx,cy+8);g.addChild(n);
   const seal=sprite(imagePath(cell.querySelector('.seal-medallion')),14,14,cx+8,cy+6);if(seal){if(cell.querySelector('.dormant-medallion'))seal.alpha=.55;g.addChild(seal);}
   else if(t.classList.contains('sealed'))g.addChild(new Graphics().circle(cx+13,cy+12,5).fill(0x286a83).stroke({color:0xb9f4ed,width:1}));
   tiles.addChild(g);
  }
- pawn=new Container();pawn.addChild(new Graphics().ellipse(0,12,16,5).fill({color:0x050403,alpha:.65}),new Graphics().circle(0,0,14).fill(0x234f5b).stroke({color:0xffe9ad,width:2.4}));
- const pawnArt=sprite(imagePath(svg.querySelector('.atlas-pawn .pawn-art')),28,28,-14,-15);
+ pawn=new Container();pawn.addChild(new Graphics().ellipse(0,10,12,4).fill({color:0x050403,alpha:.65}),new Graphics().circle(0,0,12).fill(0x234f5b).stroke({color:0xffe9ad,width:2.4}));
+ const pawnArt=sprite(imagePath(svg.querySelector('.atlas-pawn .pawn-art')),24,24,-12,-13);
  if(pawnArt)pawn.addChild(pawnArt);else{const t=label('✦',17);t.anchor.set(.5);pawn.addChild(t);}
  const anchor=svg.querySelector('[data-anchor="'+position+'"]');if(anchor)pawn.position.set(number(anchor,'data-x'),number(anchor,'data-y'));
  tokenLayer.addChild(pawn);fx=new Graphics();ambient=new Graphics();effects.addChild(ambient,fx);

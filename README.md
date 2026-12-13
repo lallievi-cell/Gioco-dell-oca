@@ -55,3 +55,5 @@ GPU renderer using bundled PixiJS 8.15 and GSAP 3.13; install npm dependencies b
 Painted terrain texture manifest, bounded ambient particles and pulsing GPU garden illumination; optional landscapes R01–R08.
 
 Isometric landmark sprite layer with eight transparent raster assets, shadows, state rings, and fallback to original illustrations.
+
+Organic elliptical spiral with arc-length sampled waypoints, smooth shared route geometry and compact numbering. Game engine board unchanged.
