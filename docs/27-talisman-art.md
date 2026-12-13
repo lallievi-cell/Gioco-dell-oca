@@ -1,0 +1,2 @@
+# Alpha 0.18 — illustrated talismans
+14 original generated artworks accepted and cropped; T04 Lima del Baro absent because generated sheets did not match the catalog. No unrelated substitute. Asset manifest detects all 15 IDs individually. Illustrated store, inventory slots and use modal; explicit before/after roll timing, concise descriptions and nonblocking activation flash respecting reduced motion. No engine changes. Browser fixture verifies T03 purchase, activation, saved turns and consumption. Upload required; CI results pending.
