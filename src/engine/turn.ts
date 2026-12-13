@@ -4,13 +4,15 @@ import type {FactorEffect} from './score.ts';
 import {rat} from './rational.ts';
 import {resolveMovement} from './preview.ts';
 import type {Face,Material} from './bag.ts';
+import type {FeatherId,Seals} from './content.ts';
+import {featherEffects} from './modifiers.ts';
 
 export type Contract='even'|'single'|'seven'|'double';
-export type RollFace=Readonly<{id:string;face:Face;resolved:number|'2x';material:Material;maximum:number|null;loan:boolean}>;
-export type TurnInput=Readonly<{position:number;score:bigint;target:bigint;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;roll:readonly RollFace[];rule?:'none'|'wind'|'silence'|'heavy'|'inquisitor';previousMovement?:number|null;galeotto?:boolean;becchino?:boolean}>;
+export type RollFace=Readonly<{id:string;index?:number;face:Face;resolved:number|'2x';material:Material;maximum:number|null;loan:boolean}>;
+export type TurnInput=Readonly<{position:number;score:bigint;target:bigint;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;roll:readonly RollFace[];rule?:'none'|'wind'|'silence'|'heavy'|'inquisitor';previousMovement?:number|null;galeotto?:boolean;becchino?:boolean;feathers?:readonly FeatherId[];seals?:Seals}>;
 export type Choice=Readonly<{id:string;kind:'gate'|'inn'|'prison';options:readonly string[]}>;
 export type TurnEvent=Readonly<{type:string;position:number;detail?:string}>;
-export type TurnResult=Readonly<{kind:'done';position:number;score:bigint;passi:string;factor:string;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;movement:number;entered:boolean;exact:boolean;distance:number;secondary:number;gooseCount:number;events:readonly TurnEvent[]}>;
+export type TurnResult=Readonly<{kind:'done';position:number;score:bigint;passi:string;factor:string;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;movement:number;entered:boolean;exact:boolean;distance:number;secondary:number;gooseCount:number;recover:boolean;events:readonly TurnEvent[]}>;
 export type TurnPending=Readonly<{kind:'choice';choice:Choice;events:readonly TurnEvent[]}>;
 export type TurnResolution=TurnResult|TurnPending;
 const MAX_SECONDARY=8;
@@ -67,7 +69,16 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
       else{times(3,1,'prison');grant(6);}
     }else{ev('contract','failure');if(!input.galeotto)zero=true;}
   }
-  const calculate=(p:number)=>score({position:p,distance,bonusPassi:bonusP,roundBase:rat(BigInt(1+input.roundBonus)),nonFeather:effects,zero});
+  const modifiers=(p:number)=>featherEffects(input,events,p,movement,gooseCount);
+  const calculate=(p:number)=>{const f=modifiers(p);return score({position:p,distance,bonusPassi:bonusP+f.bonusP,valueMultiplier:f.valueMultiplier,roundBase:rat(BigInt(1+input.roundBonus)),nonFeather:effects,feathers:f.effects,zero});};
+  function sealEffect(land:boolean){
+    switch(input.seals?.[position]){
+      case 'S03':grant(land?4:2);break;
+      case 'S08':bonusP+=land?70n:15n;break;
+      case 'S09':plus(land?6:1,'S09');break;
+      case 'S12':if(land){if(input.roll.length===1)times(3,2,'S12');else bonusP+=25n;}break;
+    }
+  }
   function reserve():boolean {
     if(secondary>=MAX_SECONDARY){ev('cap','secondary');return false;}
     secondary++;return true;
@@ -99,7 +110,7 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
         if(!reserve()){position=62;remaining=0;redirect=false;break;}
         segment=-back;redirect=true;break;
       }
-      if(remaining>0)ev('pass');
+      if(remaining>0){ev('pass');sealEffect(false);}
     }
     if(entered)break;
     if(redirect)continue;
@@ -107,7 +118,7 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
     if(events.at(-1)?.type==='cap')break;
     const tile=tileAt(position);
     const kind=input.becchino&&position===35?'skeleton':tile.kind;
-    ev('land',kind);
+    ev('land',kind);sealEffect(true);
     const asleep=input.rule==='silence'&&[5,14,23,32,41,50,59].includes(position);
     const virtualGoose=kind==='standard'&&virtual;
     if(virtualGoose)virtual=false;
@@ -118,7 +129,7 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
     }
     if(kind==='bridge'){
       bonusP+=30n;ev('bridge','free');
-      if(reserve()){position=12;ev('teleport','bridge');ev('land','standard');}
+      if(reserve()){position=12;ev('teleport','bridge');ev('land','standard');sealEffect(true);}
       break;
     }
     if(kind==='inn'){
@@ -151,6 +162,7 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
   }
   if(choiceIndex!==choices.length)throw Error('unused choices');
   const out=calculate(position);
+  const f=modifiers(position);grant(f.coins);
   ev('score',out.total.toString());
-  return {kind:'done',position,score:out.total,passi:out.passi.n+'/'+out.passi.d,factor:out.factor.n+'/'+out.factor.d,turns,coins,roundBonus,resets,contract,movement,entered,exact,distance,secondary,gooseCount,events};
+  return {kind:'done',position,score:out.total,passi:out.passi.n+'/'+out.passi.d,factor:out.factor.n+'/'+out.factor.d,turns,coins,roundBonus,resets,contract,movement,entered,exact,distance,secondary,gooseCount,recover:f.recover,events};
 }

@@ -1,0 +1,25 @@
+import {bounded} from './rng.ts';
+import type {RngState} from './rng.ts';
+import {FEATHERS,SEALS} from './content.ts';
+import type {FeatherId,SealId} from './content.ts';
+import type {Face,Material} from './bag.ts';
+export type Shop=Readonly<{feathers:readonly FeatherId[];seals:readonly SealId[];faceOffers:readonly Face[];materialOffers:readonly Material[];forged:boolean;rerolls:number}>;
+export function stock(rng:RngState,owned:readonly FeatherId[],retired:readonly FeatherId[],rerolls=0,forged=false){
+  let state=rng;
+  function pick<T>(pool:readonly T[],count:number):T[]{
+    const available=[...pool],out:T[]=[];
+    while(available.length&&out.length<count){const r=bounded(state,available.length);state=r.state;out.push(available.splice(r.value,1)[0]);}return out;
+  }
+  const pool=FEATHERS.filter(f=>!owned.includes(f.id)&&!retired.includes(f.id));
+  const weights={C:55,U:30,R:13,L:2};
+  const offers:FeatherId[]=[];
+  for(let i=0;i<2&&pool.length;i++){
+    const rarities=(['C','U','R','L'] as const).filter(k=>pool.some(f=>f.rarity===k));
+    const total=rarities.reduce((s,k)=>s+weights[k],0),r=bounded(state,total);state=r.state;
+    let v=r.value;let rarity=rarities[0];for(const k of rarities){rarity=k;if(v<weights[k])break;v-=weights[k];}
+    const matching=pool.filter(f=>f.rarity===rarity);
+    const chosen=pick(matching,1)[0];offers.push(chosen.id);pool.splice(pool.indexOf(chosen),1);
+  }
+  const shop:Shop={feathers:offers,seals:pick(SEALS.map(x=>x.id),2),faceOffers:pick<Face>([-4,-3,-2,0,1,2,3,4,5,6,8,9,'goose','wild','2x'],3),materialOffers:pick<Material>(['wood','brass','glass','lead','ivory','jade'],3),forged,rerolls};
+  return {shop,state};
+}

@@ -1,19 +1,25 @@
 import {createStreams,bounded} from './rng.ts';
 import type {Streams} from './rng.ts';
 import {startingBag,draw,rollDice,settle,ensureMinimum,resetBag,assertBag} from './bag.ts';
-import type {Bag,Face} from './bag.ts';
+import type {Bag,Face,Material} from './bag.ts';
+import {blow} from './bag.ts';
+import {tileAt} from './board.ts';
+import {feather,seal} from './content.ts';
+import type {FeatherId,SealId,Seals} from './content.ts';
+import {stock} from './shop.ts';
+import type {Shop} from './shop.ts';
 import {roundTarget,reward} from './score.ts';
 import {resolveTurn} from './turn.ts';
 import type {TurnInput,TurnResult,TurnPending,RollFace,Contract} from './turn.ts';
 
 type Rule=NonNullable<TurnInput['rule']>;
 type Pending=Readonly<{input:TurnInput;choices:readonly string[];unresolved:readonly string[]}>;
-export type Run=Readonly<{seed:string;phase:'prep'|'adjust'|'choice'|'roundWon'|'won'|'lost';round:number;position:number;score:bigint;target:bigint;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;previousMovement:number|null;rule:Rule;bag:Bag;rng:Streams;completed:readonly bigint[];pending:Pending|null;choice:TurnPending['choice']|null;last:TurnResult|null}>;
+export type Run=Readonly<{seed:string;phase:'prep'|'adjust'|'choice'|'roundWon'|'won'|'lost';round:number;position:number;score:bigint;target:bigint;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;previousMovement:number|null;rule:Rule;bag:Bag;rng:Streams;completed:readonly bigint[];pending:Pending|null;choice:TurnPending['choice']|null;last:TurnResult|null;feathers:readonly FeatherId[];retired:readonly FeatherId[];seals:Seals;shop:Shop|null;blows:number}>;
 const rules:Rule[]=['none','wind','none','silence','wind','heavy','inquisitor','silence'];
 function ruleFor(round:number):Rule{return rules[round-1]??'none';}
 export function newRun(seed:string):Run {
   const rng=createStreams(seed),start=startingBag(rng.bag),d=draw(start.bag,start.state);
-  return {seed,phase:'prep',round:1,position:0,score:0n,target:roundTarget(1),turns:13,coins:4,roundBonus:0,resets:0,contract:null,previousMovement:null,rule:'none',bag:d.bag,rng:{...rng,bag:d.state},completed:[],pending:null,choice:null,last:null};
+  return {seed,phase:'prep',round:1,position:0,score:0n,target:roundTarget(1),turns:13,coins:4,roundBonus:0,resets:0,contract:null,previousMovement:null,rule:'none',bag:d.bag,rng:{...rng,bag:d.state},completed:[],pending:null,choice:null,last:null,feathers:[],retired:[],seals:{},shop:null,blows:2};
 }
 export function startRoll(run:Run,ids:readonly string[]):Run {
   if(run.phase!=='prep'||run.turns<=0)throw Error('not ready');
@@ -21,9 +27,9 @@ export function startRoll(run:Run,ids:readonly string[]):Run {
   const roll=rollDice(run.bag,run.rng.roll,ids);
   const faces:RollFace[]=roll.results.map(r=>{
     const die=run.bag.dice[r.id],nums=die.faces.filter((f):f is number=>typeof f==='number');
-    return {id:r.id,face:r.face,resolved:r.face==='wild'?1:r.face==='goose'?3:r.face,material:r.material,maximum:nums.length?Math.max(...nums):null,loan:die.loan};
+    return {id:r.id,index:r.index,face:r.face,resolved:r.face==='wild'?1:r.face==='goose'?3:r.face,material:r.material,maximum:nums.length?Math.max(...nums):null,loan:die.loan};
   });
-  const input:TurnInput={position:run.position,score:run.score,target:run.target,turns:run.turns-1,coins:run.coins,roundBonus:run.roundBonus,resets:run.resets,contract:run.contract,roll:faces,rule:run.rule,previousMovement:run.previousMovement};
+  const input:TurnInput={position:run.position,score:run.score,target:run.target,turns:run.turns-1,coins:run.coins,roundBonus:run.roundBonus,resets:run.resets,contract:run.contract,roll:faces,rule:run.rule,previousMovement:run.previousMovement,feathers:run.feathers,seals:run.seals};
   const pending={input,choices:[],unresolved:faces.filter(f=>f.face==='wild').map(f=>f.id)};
   return {...run,phase:'adjust',turns:run.turns-1,pending,rng:{...run.rng,roll:roll.state}};
 }
@@ -41,12 +47,10 @@ function advance(run:Run,p:Pending):Run {
   for(const r of p.input.roll){
     if(r.material==='glass'){const x=bounded(effects,4);effects=x.state;if(x.value===0)broken.push(r.id);}
     if(r.material==='jade'&&result.gooseCount>0&&typeof r.face==='number'&&r.face<9){
-      // Current slice has no face inversion; identify the rolled index by storing
-      // matching face only. Exact rolled-face index is required for jade forging.
-      // Jade mutation is deliberately deferred rather than modifying wrong face.
+      if(r.index!==undefined){const die=dice[r.id];dice[r.id]={...die,faces:die.faces.map((f,i)=>i===r.index&&typeof f==='number'?Math.min(9,f+1):f)};}
     }
   }
-  const b=ensureMinimum(settle({...run.bag,dice},p.input.roll.map(r=>r.id),broken));
+  const b=ensureMinimum(settle({...run.bag,dice},p.input.roll.map(r=>r.id),broken,result.recover?p.input.roll[0].id:undefined));
   const nextScore=run.score+result.score;
   const completed=result.entered?[...run.completed,nextScore]:run.completed;
   const bases=[5,6,7,8,9,10,12,0];
@@ -55,8 +59,10 @@ function advance(run:Run,p:Pending):Run {
   let rng={...run.rng,effects};
   let bag=b;
   if(phase==='prep'){const d=draw(b,rng.bag);bag=d.bag;rng={...rng,bag:d.state};}
+  let shop:Shop|null=null;
+  if(phase==='roundWon'){const s=stock(rng.shop,run.feathers,run.retired);shop=s.shop;rng={...rng,shop:s.state};}
   assertBag(bag);
-  return {...run,phase,position:result.position,score:nextScore,turns:result.turns,coins:result.coins+payout,roundBonus:result.roundBonus,resets:result.resets,contract:result.contract,previousMovement:result.movement,completed,bag,rng,pending:null,choice:null,last:result};
+  return {...run,shop,phase,position:result.position,score:nextScore,turns:result.turns,coins:result.coins+payout,roundBonus:result.roundBonus,resets:result.resets,contract:result.contract,previousMovement:result.movement,completed,bag,rng,pending:null,choice:null,last:result};
 }
 export function confirmRoll(run:Run):Run {
   if(run.phase!=='adjust'||!run.pending||run.pending.unresolved.length)throw Error('roll not ready');
@@ -69,5 +75,60 @@ export function choose(run:Run,id:string,option:string):Run {
 export function nextRound(run:Run):Run {
   if(run.phase!=='roundWon'||run.round>=8)throw Error('round not complete');
   const round=run.round+1,reset=resetBag(run.bag,run.rng.bag),d=draw(reset.bag,reset.state);
-  return {...run,phase:'prep',round,position:0,score:0n,target:roundTarget(round),turns:13,roundBonus:0,resets:0,contract:null,previousMovement:null,rule:ruleFor(round),bag:d.bag,rng:{...run.rng,bag:d.state},pending:null,choice:null,last:null};
+  return {...run,phase:'prep',round,position:0,score:0n,target:roundTarget(round),turns:13,roundBonus:0,resets:0,contract:null,previousMovement:null,rule:ruleFor(round),bag:d.bag,rng:{...run.rng,bag:d.state},pending:null,choice:null,last:null,shop:null,blows:2};
+}
+
+export function useBlow(run:Run,ids:readonly string[]):Run {
+  if(run.phase!=='prep'||run.blows<=0)throw Error('no blow');
+  const b=blow(run.bag,run.rng.bag,ids);
+  return {...run,blows:run.blows-1,bag:b.bag,rng:{...run.rng,bag:b.state}};
+}
+function shopOf(run:Run):Shop{if(run.phase!=='roundWon'||!run.shop)throw Error('shop closed');return run.shop;}
+export function buyFeather(run:Run,id:FeatherId):Run{
+  const s=shopOf(run),f=feather(id);
+  if(!s.feathers.includes(id)||run.feathers.includes(id)||run.retired.includes(id)||run.feathers.length>=5||run.coins<f.price)throw Error('invalid purchase');
+  return {...run,coins:run.coins-f.price,feathers:[...run.feathers,id],shop:{...s,feathers:s.feathers.filter(x=>x!==id)}};
+}
+export function sellFeather(run:Run,id:FeatherId):Run{
+  shopOf(run);if(!run.feathers.includes(id))throw Error('not equipped');
+  return {...run,coins:run.coins+Math.floor(feather(id).price/2),feathers:run.feathers.filter(x=>x!==id),retired:[...run.retired,id]};
+}
+export function reorderFeathers(run:Run,ids:readonly FeatherId[]):Run{
+  if(!['prep','roundWon'].includes(run.phase)||ids.length!==run.feathers.length||new Set(ids).size!==ids.length||ids.some(x=>!run.feathers.includes(x)))throw Error('invalid order');
+  return {...run,feathers:[...ids]};
+}
+export function buySeal(run:Run,id:SealId,position:number):Run{
+  const s=shopOf(run),f=seal(id);
+  if(!s.seals.includes(id)||run.coins<f.price||tileAt(position).kind!=='standard'||run.seals[position])throw Error('invalid seal');
+  return {...run,coins:run.coins-f.price,seals:{...run.seals,[position]:id},shop:{...s,seals:s.seals.filter(x=>x!==id)}};
+}
+export function rerollShop(run:Run):Run{
+  const s=shopOf(run),cost=3+s.rerolls;if(run.coins<cost)throw Error('insufficient coins');
+  const n=stock(run.rng.shop,run.feathers,run.retired,s.rerolls+1,s.forged);
+  return {...run,coins:run.coins-cost,shop:n.shop,rng:{...run.rng,shop:n.state}};
+}
+export type ForgeAction={kind:'face';id:string;index:number;face:Face}|{kind:'material';id:string;material:Material}|{kind:'buy';style:'classic'|'short'|'long'}|{kind:'destroy';id:string};
+export function forge(run:Run,action:ForgeAction):Run{
+  const s=shopOf(run);if(s.forged||run.coins<5)throw Error('forge unavailable');
+  let b=run.bag;const live=[...b.bag,...b.tray,...b.discard].filter(id=>!b.dice[id].loan);
+  if(action.kind==='buy'){
+    if(live.length>=12||!['classic','short','long'].includes(action.style))throw Error('invalid new die');
+    let nextId=b.nextId,id:string;do{id='d'+nextId++;}while(Object.hasOwn(b.dice,id));
+    const faces=action.style==='short'?[1,1,2,2,3,3]:action.style==='long'?[4,4,5,5,6,6]:[1,2,3,4,5,6];
+    b={...b,nextId,dice:{...b.dice,[id]:{id,faces,material:'wood',loan:false}},bag:[...b.bag,id]};
+  }else{
+    if(!live.includes(action.id))throw Error('invalid die');
+    const die=b.dice[action.id];
+    if(action.kind==='destroy'){
+      if(live.length<=2)throw Error('minimum dice');
+      b={...b,bag:b.bag.filter(x=>x!==die.id),tray:b.tray.filter(x=>x!==die.id),discard:b.discard.filter(x=>x!==die.id),destroyed:[...b.destroyed,die.id]};
+    }else if(action.kind==='face'){
+      if(!Number.isInteger(action.index)||action.index<0||action.index>5||!s.faceOffers.includes(action.face)||die.faces[action.index]===action.face)throw Error('invalid face');
+      b={...b,dice:{...b.dice,[die.id]:{...die,faces:die.faces.map((f,i)=>i===action.index?action.face:f)}}};
+    }else{
+      if(!s.materialOffers.includes(action.material)||die.material===action.material)throw Error('invalid material');
+      b={...b,dice:{...b.dice,[die.id]:{...die,material:action.material}}};
+    }
+  }
+  assertBag(b);return {...run,bag:b,coins:run.coins-5,shop:{...s,forged:true}};
 }
