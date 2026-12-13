@@ -18,6 +18,9 @@ const pawnFiles=await readdir('assets/pawns').catch(e=>{if(e.code==='ENOENT')ret
 const pawnIds=pawnFiles.filter(f=>/^P0[1-6]\.webp$/.test(f)).map(f=>f.slice(0,3)).sort();
 await writeFile('dist/assets/pawns.json',JSON.stringify(pawnIds));
 const artFiles=await readdir('assets');
-await writeFile('dist/assets/art.json',JSON.stringify({cover:artFiles.includes('cover.webp')?'cover.webp':'cover.svg'}));
+const tileKeys=["grain","water","fire","stone","goose","bridge","inn","well","maze","prison","skeleton","garden"];
+const tileFiles=await readdir('assets/tiles').catch(e=>{if(e.code==='ENOENT')return [];throw e;});
+const tiles=tileKeys.filter(k=>tileFiles.includes(k+'.webp'));
+await writeFile('dist/assets/art.json',JSON.stringify({cover:artFiles.includes('cover.webp')?'cover.webp':'cover.svg',tiles}));
 await walk('src');await writeFile('dist/.nojekyll','');
 console.log('Static browser build ready in dist/');

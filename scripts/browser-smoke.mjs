@@ -29,7 +29,13 @@ try{
   for(const image of await page.locator('.pawn-panel img').all())await image.evaluate(i=>i.decode());
   await page.screenshot({path:'reports/screenshots/pawns-'+width+'x'+height+'.png'});
   await page.locator('[data-action="pawn:P01"]').click();
-  assert.equal(await page.locator('.tile').count(),63);await page.locator('[data-action^="die:"]').first().click();
+  assert.equal(await page.locator('.tile').count(),63);
+  const expected=await page.locator('.cell').evaluateAll((nodes,keys)=>nodes.filter(n=>keys.includes(n.getAttribute('data-glyph'))).length,art.tiles);
+  assert.equal(await page.locator('.tile-art').count(),expected);
+  assert.equal(await page.locator('.tile-number-plate').count(),expected);
+  for(const key of art.tiles)await page.evaluate(async k=>{const img=new Image();img.src='./assets/tiles/'+k+'.webp';await img.decode();if(img.naturalWidth!==256||img.naturalHeight!==256)throw Error('wrong tile dimensions '+k);},key);
+  await page.screenshot({path:'reports/screenshots/board-'+width+'x'+height+'.png'});
+  await page.locator('[data-action^="die:"]').first().click();
   await page.locator('[data-action="roll"]').click();await page.locator('[data-action="confirm"]').click();
   for(let i=0;i<8;i++){const choice=page.locator('[data-action^="choice:"]').first();if(!await choice.count())break;await choice.click();}
   await page.screenshot({path:'reports/screenshots/game-'+width+'x'+height+'.png'});

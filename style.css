@@ -78,3 +78,18 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 .painted-home .home-modes button,.painted-home .home-actions .secondary{background:linear-gradient(#3f3326,#282119);border-color:#9c8051;color:#f0ddba}
 @media(max-height:700px){.painted-home .cover{padding-top:12px}.painted-home .cover h1{font-size:clamp(32px,10vw,50px)}.painted-home .cover-caption{padding:3px}.painted-home .home-actions{gap:5px}}
 @media(orientation:landscape) and (max-height:500px){.painted-home .cover{padding-top:10px}.painted-home .cover-art{max-height:none;object-position:50% 48%}.painted-home .cover h1{font-size:35px}}
+
+/* Raster tile atlas. Numbers and gameplay states are not baked into illustrations. */
+.board .tile-art,.board .pawn-art,.board .tile-outline,.board .tile-number-plate{pointer-events:none}
+.board .tile-art{image-rendering:auto}
+.board .tile-outline{fill:none;stroke:#59452c;stroke-width:.7}
+.board .tile-outline.possible{stroke:#f5cf54;stroke-width:2.2}
+.board .tile-outline.sealed{stroke:#79cad7;stroke-width:1.9}
+.board .tile-outline.dormant{stroke:#b7aba1;stroke-dasharray:3 2}
+.board .tile-outline.threatened{fill:#8c241b88;stroke:#dd6c53;stroke-width:1.6}
+.board .tile-outline.active{stroke:#f6edc4;stroke-width:2.8;filter:drop-shadow(0 0 1px #163c51)}
+.board .tile-number-plate{fill:#f4e4ba;stroke:#674828;stroke-width:.6}
+.board .painted .num{fill:#251c15;font-size:12px;paint-order:stroke;stroke:#f6e8c8;stroke-width:.35}
+.board .seal-badge{fill:#245773;stroke:#f5df99;stroke-width:1.2}
+.board .pawn-halo{fill:#233d4d;stroke:#fff1ba;stroke-width:1.5}
+.board .pawn-art{filter:drop-shadow(0 1px 1px #000)}

@@ -24,3 +24,5 @@ Balance 0.10: new runs use gradual targets; existing saves without balanceVersio
 Art pass 01: illustrated vector cover, engraved board glyphs, material dice and browser smoke workflow. Final raster art and animation remain pending.
 
 Art pass: optional illustrated cover at `assets/cover.webp`. Build discovers the raster cover and enables painted home automatically. The original SVG remains a fallback.
+
+Board raster atlas: place 12 named 256×256 WebP assets in `assets/tiles/`; build detects them individually. Board geometry, numbers and state overlays remain independent of art.
