@@ -26,6 +26,8 @@ const diceFiles=await readdir('assets/dice').catch(e=>{if(e.code==='ENOENT')retu
 const dice=diceKeys.filter(k=>diceFiles.includes(k+'.webp'));
 const featherFiles=await readdir('assets/feathers').catch(e=>{if(e.code==='ENOENT')return [];throw e;});
 const feathers=featherFiles.filter(k=>/^F(?:00[1-9]|0[1-7][0-9]|080)\.webp$/.test(k)).map(k=>k.slice(0,4)).sort();
-await writeFile('dist/assets/art.json',JSON.stringify({cover:artFiles.includes('cover.webp')?'cover.webp':'cover.svg',tiles,dice,feathers}));
+const sealFiles=await readdir('assets/seals').catch(e=>{if(e.code==='ENOENT')return [];throw e;});
+const seals=sealFiles.filter(k=>/^S(?:0[1-9]|1[0-2])\.webp$/.test(k)).map(k=>k.slice(0,3)).sort();
+await writeFile('dist/assets/art.json',JSON.stringify({cover:artFiles.includes('cover.webp')?'cover.webp':'cover.svg',tiles,dice,feathers,seals}));
 await walk('src');await writeFile('dist/.nojekyll','');
 console.log('Static browser build ready in dist/');

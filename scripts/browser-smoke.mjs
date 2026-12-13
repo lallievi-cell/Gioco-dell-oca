@@ -36,6 +36,7 @@ try{
   for(const key of art.tiles)await page.evaluate(async k=>{const img=new Image();img.src='./assets/tiles/'+k+'.webp';await img.decode();if(img.naturalWidth!==256||img.naturalHeight!==256)throw Error('wrong tile dimensions '+k);},key);
   await page.screenshot({path:'reports/screenshots/board-'+width+'x'+height+'.png'});
   for(const key of art.feathers)await page.evaluate(async k=>{const img=new Image();img.src='./assets/feathers/'+k+'.webp';await img.decode();if(img.naturalWidth!==384||img.naturalHeight!==320)throw Error('wrong feather dimensions '+k);},key);
+  for(const key of art.seals)await page.evaluate(async k=>{const img=new Image();img.src='./assets/seals/'+k+'.webp';await img.decode();if(img.naturalWidth!==256||img.naturalHeight!==256)throw Error('wrong seal dimensions '+k);},key);
   for(const key of art.dice)await page.evaluate(async k=>{const img=new Image();img.src='./assets/dice/'+k+'.webp';await img.decode();if(img.naturalWidth!==256||img.naturalHeight!==256)throw Error('wrong die dimensions '+k);},key);
   await page.locator('[data-action^="die:"]').first().click();
   await page.locator('[data-action="roll"]').click();
@@ -83,6 +84,19 @@ try{
   assert.deepEqual(saved,{coins:96,feathers:['F002','F001','F011']});
   await page.reload();await page.locator('[data-action="resume"]').click();
   assert.equal(await page.locator('.relic-equipped').count(),3);
+  await page.locator('[data-action="shop-tab:seals"]').click();
+  await page.locator('[data-action="seal:S08"]').click();
+  assert.equal(await page.locator('.seal-map-cell').count(),63);
+  assert.ok(await page.locator('[data-action="seal-cell:5"]').isDisabled());
+  await page.locator('[data-action="seal-cell:3"]').click();
+  assert.equal(await page.locator('#seal-target').inputValue(),'3');
+  assert.equal(await page.locator('.seal-map-cell.chosen').getAttribute('data-action'),'seal-cell:3');
+  await page.screenshot({path:'reports/screenshots/seal-install-'+width+'x'+height+'.png'});
+  await page.locator('[data-action="confirm-seal"]').click();
+  const sealSaved=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');const r=load(localStorage);return {coins:r.coins,seal:r.seals[3]};});
+  assert.deepEqual(sealSaved,{coins:93,seal:'S08'});
+  await page.locator('[data-action="next"]').click();
+  assert.equal(await page.locator('[data-position="3"] '+(art.seals.includes('S08')?'.seal-medallion':'.seal-badge')).count(),1);
   assert.deepEqual(errors,[]);await page.close();
  }
 }finally{await browser?.close();server.kill();}

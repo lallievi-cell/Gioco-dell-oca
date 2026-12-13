@@ -143,3 +143,19 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 .shop-page h3{margin:0}.equipped-list{display:grid;gap:4px}
 .relic-equipped{display:flex;align-items:center;gap:5px;min-width:0}.relic-equipped .mini{flex:1;min-width:0}.relic-equipped button{font:11px system-ui;min-height:44px;padding:4px 7px}
 @media(max-height:700px){.relic-card .relic-art-button{aspect-ratio:1.8}.shop-page{gap:4px}.shop-tab{min-height:44px}.relic-hero{max-height:29vh}}
+
+/* Illustrated seals: actual raster medallions, no changes to scoring. */
+.board .seal-medallion{pointer-events:none;filter:drop-shadow(0 1px 1px #000b)}
+.board .dormant-medallion{opacity:.52;filter:grayscale(.85)}
+.seal-card{grid-column:1/-1;display:grid;grid-template-columns:clamp(82px,26vw,135px) minmax(0,1fr);gap:10px;align-items:center;padding:8px;border-color:#a98b59}
+.seal-card-art,.seal-install-art{display:block;width:100%;aspect-ratio:1;object-fit:contain;border-radius:4px;background:#1a1717;box-shadow:0 2px 6px #35241555}
+.seal-fallback{display:grid;place-items:center;color:#e3ba69;font-size:30px}
+.seal-card-copy{display:grid;gap:4px;min-width:0}.seal-card-copy p{margin:0;line-height:1.35}.seal-card-copy strong{font-size:16px}
+.seal-install{width:min(100%,470px);display:flex;flex-direction:column;gap:7px;max-height:calc(100dvh - 24px);overflow:auto}
+.seal-install-head{display:grid;grid-template-columns:76px minmax(0,1fr);gap:8px;align-items:center}
+.seal-install-head h2{margin:0 0 4px;font-size:19px;padding:0 0 4px}.seal-install-head p{margin:0;font:12px/1.35 system-ui}
+.seal-install>.mini{margin:0}.seal-map{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));grid-template-rows:repeat(7,minmax(0,1fr));gap:2px;max-width:400px;width:100%;margin:auto;aspect-ratio:9/7;flex-shrink:0}
+.seal-map-cell{padding:0;min-width:0;min-height:0;box-shadow:none;border:1px solid #a68a58;border-radius:2px;font:700 12px Georgia;line-height:1;background:#e8d5aa;color:#4f3924}
+.seal-map-cell.unavailable{background:#b4a694;color:#746b5f;opacity:.65}.seal-map-cell.chosen{color:#fff3d3;background:#285564;border-color:#17333d;box-shadow:inset 0 0 0 1px #dfbe78}
+.seal-install select{width:100%;min-height:44px}.seal-install-actions{display:grid;grid-template-columns:1fr 1.3fr;gap:6px;flex-shrink:0}
+@media(max-height:700px){.seal-install{gap:4px;padding:10px}.seal-install-head{grid-template-columns:56px minmax(0,1fr)}.seal-map{max-width:300px}.seal-install-head p{font-size:11px}}

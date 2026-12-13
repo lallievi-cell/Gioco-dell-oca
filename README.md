@@ -30,3 +30,5 @@ Board raster atlas: place 12 named 256×256 WebP assets in `assets/tiles/`; buil
 Illustrated dice (assets/dice/*.webp), roll reveal and event-driven pawn travel. Visual effects never use engine RNG or alter saved state.
 
 First feather art batch F001–F010; manifest supports all 80. Shop categories and detail/reorder panel.
+
+Illustrated seals: `assets/seals/S01.webp` through `S12.webp`, 256×256. Visual installer map and accessible select; new browser tests cover purchase and board rendering.
