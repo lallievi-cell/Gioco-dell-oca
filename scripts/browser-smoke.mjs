@@ -15,7 +15,17 @@ try{
   await page.locator('.cover-art').evaluate(i=>i.decode());
   const home=await page.locator('.home-actions').boundingBox();assert.ok(home&&home.y+home.height<=height+1,'home controls clipped');
   await page.screenshot({path:'reports/screenshots/home-'+width+'x'+height+'.png'});
-  await page.locator('[data-action="new"]').click();await page.locator('[data-action="pawn:P01"]').click();
+  await page.locator('[data-action="new"]').click();
+  assert.equal(await page.locator('.pawn-tab').count(),6);
+  await page.locator('[data-action="inspect-pawn:P02"]').click();assert.ok(await page.locator('[data-action="pawn:P02"]').isDisabled());
+  await page.locator('[data-action="inspect-pawn:P01"]').click();
+  const panel=await page.locator('.pawn-panel').boundingBox(),play=await page.locator('.pawn-play').boundingBox();
+  assert.ok(panel&&play&&play.y+play.height<=height+1,'pawn controls clipped');
+  const ids=await page.evaluate(async()=>await (await fetch('./assets/pawns.json')).json());
+  assert.equal(await page.locator('.pawn-thumb:not(.portrait-placeholder)').count(),ids.length);
+  for(const image of await page.locator('.pawn-panel img').all())await image.evaluate(i=>i.decode());
+  await page.screenshot({path:'reports/screenshots/pawns-'+width+'x'+height+'.png'});
+  await page.locator('[data-action="pawn:P01"]').click();
   assert.equal(await page.locator('.tile').count(),63);await page.locator('[data-action^="die:"]').first().click();
   await page.locator('[data-action="roll"]').click();await page.locator('[data-action="confirm"]').click();
   for(let i=0;i<8;i++){const choice=page.locator('[data-action^="choice:"]').first();if(!await choice.count())break;await choice.click();}
