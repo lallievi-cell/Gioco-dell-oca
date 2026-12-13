@@ -1,5 +1,6 @@
 import {Quaternion,Vector3} from 'three';
 import {World,Body,Box,Vec3} from 'cannon-es';
+import type {ThrowGesture} from './throw-gesture.ts';
 // The engine uses opposite(index) = 5-index. This is the permanent face layout.
 export const NORMALS=[[0,1,0],[1,0,0],[0,0,1],[0,0,-1],[-1,0,0],[0,-1,0]] as const;
 export type Pose={position:[number,number,number];quaternion:[number,number,number,number]};
@@ -23,7 +24,7 @@ export function faceOffset(final:Quaternion,wanted:number):Quaternion{
  return best;
 }
 function capture(bodies:Body[]):Pose[]{return bodies.map(b=>({position:[b.position.x,b.position.y,b.position.z],quaternion:[b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w]}));}
-function attempt(count:number,seed:number){
+function attempt(count:number,seed:number,gesture?:ThrowGesture){
  const world=new World({gravity:new Vec3(0,-18,0),allowSleep:true});
  world.defaultContactMaterial.friction=.48;world.defaultContactMaterial.restitution=.31;
  world.solver.iterations=18;
@@ -35,7 +36,8 @@ function attempt(count:number,seed:number){
  const rnd=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
  const bodies=Array.from({length:count},(_,i)=>{
   const x=(i-(count-1)/2)*1.32;
-  const body=new Body({mass:1,shape:new Box(new Vec3(.5,.5,.5)),position:new Vec3(x,1.85+i*.12,-1.2),velocity:new Vec3(-x*.45+(rnd()-.5)*1.6,1.1+rnd(),3.4+rnd()*1.1),angularVelocity:new Vec3(8+rnd()*6,3+rnd()*9,5+rnd()*7),linearDamping:.28,angularDamping:.30,allowSleep:true,sleepSpeedLimit:.18,sleepTimeLimit:.22});
+  const g=gesture,force=g?2.3+g.strength*3.4:0,spin=g?.spin??.5;
+  const body=new Body({mass:1,shape:new Box(new Vec3(.5,.5,.5)),position:new Vec3(x-(g?.x??0)*.65,1.45+i*.12,g?-.9*g.z:-1.2),velocity:g?new Vec3(g.x*force-x*.2+(rnd()-.5)*.4,.65+g.strength*1.6,g.z*force+(rnd()-.5)*.4):new Vec3(-x*.45+(rnd()-.5)*1.6,1.1+rnd(),3.4+rnd()*1.1),angularVelocity:g?new Vec3(g.z*(7+spin*9)+(rnd()-.5)*3,(rnd()-.5)*(7+spin*8),-g.x*(7+spin*9)+(rnd()-.5)*3):new Vec3(8+rnd()*6,3+rnd()*9,5+rnd()*7),linearDamping:.28,angularDamping:.30,allowSleep:true,sleepSpeedLimit:.18,sleepTimeLimit:.22});
   body.quaternion.setFromEuler(rnd()*6.28,rnd()*6.28,rnd()*6.28);
   world.addBody(body);return body;
  });
@@ -46,10 +48,10 @@ function attempt(count:number,seed:number){
  }
  return null;
 }
-export function simulateThrow(indices:readonly number[],seed=9137):Throw|null{
+export function simulateThrow(indices:readonly number[],seed=9137,gesture?:ThrowGesture):Throw|null{
  if(indices.length<1||indices.length>3||indices.some(i=>!Number.isInteger(i)||i<0||i>5))throw RangeError('dice');
  let frames:Pose[][]|null=null;
- for(let i=0;i<4&&!frames;i++)frames=attempt(indices.length,seed+Math.imul(i,7919));
+ for(let i=0;i<4&&!frames;i++)frames=attempt(indices.length,seed+Math.imul(i,7919),gesture);
  if(!frames)return null;
  const last=frames.at(-1)!;
  const offsets=last.map((p,i)=>faceOffset(new Quaternion(...p.quaternion),indices[i]));

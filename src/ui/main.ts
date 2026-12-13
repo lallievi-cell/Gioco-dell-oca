@@ -1,4 +1,6 @@
 import {BOARD,tileAt} from '../engine/board.ts';
+import {gestureFromSwipe,DEFAULT_THROW} from './throw-gesture.ts';
+import type {ThrowGesture} from './throw-gesture.ts';
 import {FEATHER_COPY,RULE_COPY,PAWN_COPY,CHALLENGE_COPY,DIFFICULTY_COPY,MATERIAL_COPY,SPECIAL_FACE_COPY,CONTRACT_COPY,rollBlock,blowBlock,featherDescription,sealDescription,talismanDescription,featherProgress} from './player-copy.ts';
 import {BOARD_WIDTH,BOARD_HEIGHT,boardPoint,pawnPoint,routePoints,routePath,cameraPose,pavingJoints} from './board-layout.ts';
 import {Soundscape,readAudio,normalizeAudio,DEFAULT_AUDIO,AUDIO_KEY} from '../audio/sound.ts';
@@ -52,17 +54,19 @@ let featherPick:FeatherId|null=null,shopTab:'feathers'|'seals'|'talismans'|'forg
 let forgeMode:'face'|'material'|'buy'|'destroy'='face',forgeDie='',forgeIndex=0,forgeOffer=0,forgeMat=0;
 const diceKeys=["wood","brass","glass","lead","ivory","jade"];
 let motionBusy=false,revealRoll=false,skipMotion:(()=>void)|null=null,turnDetail=false;
+let throwOpen=false,throwGesture:ThrowGesture|undefined;
 let diceScene:ReturnType<typeof import('./dice-scene.js').mountDice>|null=null,diceEpoch=0,diceRolling=false,diceTimeout=0;
 function clearDiceScene(){++diceEpoch;clearTimeout(diceTimeout);diceScene?.dispose();diceScene=null;diceRolling=false;}
 function showDiceScene(){
  const active=tutorial?.run??run,host=app.querySelector<HTMLElement>('.dice-stage'),p=active?.pending;if(!host||!p||(!tutorial&&showHome)||active?.phase!=='adjust')return;
+ const gesture=throwGesture;throwGesture=undefined;
  const stamp=diceEpoch,animate=revealRoll&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&new URLSearchParams(location.search).get('dice')!=='flat';
  const finish=()=>{if(stamp!==diceEpoch||!host.isConnected)return;clearTimeout(diceTimeout);diceRolling=false;host.closest('.panel')?.classList.remove('dice-is-rolling');const controls=host.parentElement?.querySelector<HTMLElement>('.choices');if(controls)controls.inert=false;host.parentElement?.querySelector('[data-action="skip-dice"]')?.remove();const status=host.parentElement?.querySelector('.dice-stage-status');if(status)status.textContent='Risultato del lancio · '+(host.dataset.diceRenderer==='three-webgl'?'3D':host.dataset.diceRenderer==='canvas-3d'?'3D compatibile':'modalità di emergenza');};
  diceRolling=animate;if(animate){host.closest('.panel')?.classList.add('dice-is-rolling');const controls=host.parentElement?.querySelector<HTMLElement>('.choices');if(controls)controls.inert=true;}
  const data=p.input.roll.map(x=>({id:x.id,faces:x.faces??active!.bag.dice[x.id].faces,index:x.index??(x.faces??active!.bag.dice[x.id].faces).indexOf(x.face),material:x.material}));
  if(new URLSearchParams(location.search).get('dice')==='flat'){host.dataset.diceRenderer='fallback';finish();return;}
  diceTimeout=window.setTimeout(()=>{if(stamp!==diceEpoch)return;host.dataset.diceError='Animation timeout';host.dataset.diceRenderer='fallback';diceScene?.dispose();diceScene=null;finish();},10000);
- void import('./dice-scene.js?v=0353').then(m=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback')return;diceScene=m.mountDice(host,data,animate,finish,()=>sound('step'));}).catch(e=>{host.dataset.diceError=String(e);console.warn('Dice import fallback',e);host.dataset.diceRenderer='fallback';finish();});
+ void import('./dice-scene.js?v=0360').then(m=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback')return;diceScene=m.mountDice(host,data,animate,finish,()=>sound('step'),gesture);}).catch(e=>{host.dataset.diceError=String(e);console.warn('Dice import fallback',e);host.dataset.diceRenderer='fallback';finish();});
 }
 let inspectCell:number|null=null,oddsOpen=false,nextRuleOpen=false,diceGuideOpen=false,contractOpen=false;
 try{const response=await fetch('./assets/art.json');if(response.ok){const art=await response.json();if(art.cover==='cover.webp'){coverPath='./assets/cover.webp';paintedCover=true;}if(Array.isArray(art.miniatures))miniatureArt=new Set(art.miniatures.filter((id:unknown)=>typeof id==='string'&&['goose','bridge','inn','well','maze','prison','skeleton','garden'].includes(id)));if(Array.isArray(art.landscapes))landscapeArt=new Set(art.landscapes.filter((id:unknown)=>typeof id==='string'&&/^R0[1-8]$/.test(id)));if(Array.isArray(art.tiles))tileArt=new Set(art.tiles.filter((id:unknown)=>typeof id==='string'&&tileKeys.includes(id)));if(Array.isArray(art.dice))diceArt=new Set(art.dice.filter((id:unknown)=>typeof id==='string'&&diceKeys.includes(id)));if(Array.isArray(art.feathers))featherArt=new Set(art.feathers.filter((id:unknown)=>typeof id==='string'&&/^F(?:00[1-9]|0[1-7][0-9]|080)$/.test(id)));if(Array.isArray(art.seals))sealArt=new Set(art.seals.filter((id:unknown)=>typeof id==='string'&&/^S(?:0[1-9]|1[0-2])$/.test(id)));if(Array.isArray(art.talismans))talismanArt=new Set(art.talismans.filter((id:unknown)=>typeof id==='string'&&/^T(?:0[1-9]|1[0-5])$/.test(id)));if(Array.isArray(art.rules))ruleArt=new Set(art.rules.filter((id:unknown)=>typeof id==='string'&&/^R(?:0[1-9]|1[0-9]|20)$/.test(id)));}}catch{}
@@ -381,13 +385,33 @@ function tutorialView(){
  let controls=t.done?btn(t.lesson===LESSONS.length-1?'Concludi il tutorial':'Prossima lezione','tutorial-next',false,'primary'):t.lesson===5?btn('Compra · '+merchandisePrice(r,feather('F001').price)+' Ducati','tutorial-buy',false,'primary'):r.phase==='prep'?btn(t.lesson===2?'Usa il Soffio':'Lancia '+t.selected.length+(t.selected.length===1?' dado':' dadi'),t.lesson===2?'tutorial-blow':'tutorial-roll',!ready(t),'primary'):roll;
  return '<div class="shell game-shell tutorial-shell"><header><div><div class="eyebrow">ALLENAMENTO · '+(t.lesson+1)+' / '+LESSONS.length+'</div><div class="brand">Scuola del viandante</div></div>'+btn('Esci','tutorial-exit',false,'iconbtn')+'</header><div class="tutorial-title"><h2>'+esc(l.title)+'</h2><div class="tutorial-dots">'+LESSONS.map((_,i)=>'<span class="'+(i===t.lesson?'current':i<t.lesson?'complete':'')+'"></span>').join('')+'</div><p>Dadi predisposti · nessun effetto sulla partita vera</p></div>'+stats(r)+result+(t.lesson===5?shop:'<div class="board-wrap">'+board(r,targets)+'</div>')+(!t.done&&r.phase==='prep'&&t.lesson!==5?'<div class="tray" style="grid-template-columns:repeat('+r.bag.tray.length+',minmax(0,1fr))">'+dice+'</div>':'')+'<div class="tutorial-controls">'+controls+'</div>'+(r.phase==='adjust'?modal('Il lancio','<div class="dice-stage" aria-label="Vassoio dei dadi tridimensionali"></div><div class="dice-stage-status" role="status">'+(revealRoll?'I dadi rotolano…':'Risultato del lancio')+'</div>'+(revealRoll?btn('Salta animazione','skip-dice',false,'dice-skip'):'')+'<div class="choices"><p class="mini">Risultato: '+r.pending!.input.roll.map(x=>esc(face(x.face))).join(' + ')+'</p>'+btn('Avanza','tutorial-confirm',false,'primary')+'</div>'):'')+'</div>';
 }
+function throwDialog(){
+ const active=tutorial?.run??run,ids=tutorial?.selected??selected;if(!active||!ids.length)return '';
+ return modal('Lancia i dadi','<p class="throw-instruction">Fai scorrere il dito sul vassoio e rilascialo. Direzione e velocità cambiano il lancio.</p><div class="throw-pad" role="img" aria-label="Vassoio: trascina e rilascia per lanciare"><div class="throw-preview"></div><div class="throw-arrow" aria-hidden="true"></div><div class="throw-label">TRASCINA E RILASCIA</div></div><div class="throw-actions">'+btn('Indietro','cancel-throw')+btn('Lancia senza gesto','accessible-throw',false,'primary')+'</div>');
+}
+function commitGesture(g:ThrowGesture){
+ if(!throwOpen)return;throwOpen=false;throwGesture=g;
+ if(tutorial){const before=tutorial;tutorial=perform(tutorial,'roll');revealRoll=before!==tutorial&&tutorial.run.phase==='adjust';if(revealRoll)sound('dice');render();revealRoll=false;return;}
+ if(run?.phase==='prep'&&!rollBlock(run,selected)){const r=run;apply(()=>startRoll(r,selected));}else render();
+}
+function bindThrowPad(){
+ const pad=app.querySelector<HTMLElement>('.throw-pad'),host=pad?.querySelector<HTMLElement>('.throw-preview'),active=tutorial?.run??run,ids=tutorial?.selected??selected;if(!pad||!host||!active)return;
+ const stamp=diceEpoch;const data=ids.map(id=>({id,faces:active.bag.dice[id].faces,index:0,material:active.bag.dice[id].material}));
+ void import('./dice-scene.js?v=0360').then(m=>{if(stamp===diceEpoch&&host.isConnected)diceScene=m.mountDice(host,data,false,()=>{},()=>{});}).catch(()=>{});
+ let pointer=-1,x=0,y=0,start=0;const arrow=pad.querySelector<HTMLElement>('.throw-arrow')!;
+ pad.addEventListener('pointerdown',e=>{if(pointer!==-1||!e.isPrimary||e.button!==0)return;e.preventDefault();pointer=e.pointerId;x=e.clientX;y=e.clientY;start=performance.now();pad.setPointerCapture(pointer);pad.classList.add('aiming');});
+ pad.addEventListener('pointermove',e=>{if(e.pointerId!==pointer)return;const dx=e.clientX-x,dy=e.clientY-y,rect=pad.getBoundingClientRect();arrow.style.left=(x-rect.left)+'px';arrow.style.top=(y-rect.top)+'px';arrow.style.width=Math.min(180,Math.hypot(dx,dy))+'px';arrow.style.transform='rotate('+Math.atan2(dy,dx)+'rad)';host.style.transform='translate('+Math.max(-18,Math.min(18,dx*.12))+'px,'+Math.max(-18,Math.min(18,dy*.12))+'px)';});
+ const reset=()=>{pointer=-1;pad.classList.remove('aiming');host.style.transform='';arrow.style.width='0';};
+ pad.addEventListener('pointercancel',reset);pad.addEventListener('lostpointercapture',reset);
+ pad.addEventListener('pointerup',e=>{if(e.pointerId!==pointer)return;const g=gestureFromSwipe(e.clientX-x,e.clientY-y,performance.now()-start,pad.clientWidth);reset();if(g)commitGesture(g);});
+}
 function render(){
  clearDiceScene();soundscape.setTheme(audioTheme());
- if(tutorial||tutorialFinished){app.innerHTML=tutorialView();syncBoard();showDiceScene();return;}
- let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell')+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.35.1</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
+ if(tutorial||tutorialFinished){app.innerHTML=tutorialView();if(throwOpen)app.querySelector('.shell')?.insertAdjacentHTML('beforeend',throwDialog());syncBoard();showDiceScene();bindThrowPad();return;}
+ let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell')+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.36</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
  if(error)body+='<div class="error" role="alert">'+esc(error)+'</div>';
  if(showHome||!run){
-  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.35.1</span></footer></section>';
+  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.36</span></footer></section>';
  }else{
   const r=run;body+='<div class="mini pawn-run-label">'+(portraitIds.has(pawnOf(r))?portrait(pawnOf(r),'pawn-hud'):'')+esc(pawn(pawnOf(r)).name)+' · '+(r.mode==='daily'?'Giornaliera locale, non classificata':r.mode==='challenge'?'Sfida '+r.challengeId:r.mode==='endless'?'Endless':'Piumaggio '+levelOf(r))+'</div>'+stats(r)+feathers(r);
   if(r.phase==='roundWon')body+=shopView(r);
@@ -424,7 +448,7 @@ function render(){
  if(contractOpen&&run?.contract&&!showHome)body+=contractGuide(run);
  if(nextRuleOpen&&run?.phase==='roundWon'){const next=upcomingRule(run),info=ruleInfo(next);if(info)body+=modal(info.name,ruleImage(next,'next-rule-hero')+'<p>'+esc(ruleDescription(next))+'</p>'+btn('Chiudi','close-next-rule',false,'primary'));}
  if(audioOpen)body+=audioModal();
- app.innerHTML=body+'</div>';syncBoard();showDiceScene();
+ app.innerHTML=body+(throwOpen?throwDialog():'')+'</div>';syncBoard();showDiceScene();bindThrowPad();
 }
 const val=(id:string)=>(document.getElementById(id) as HTMLSelectElement).value;
 app.addEventListener('input',e=>{
@@ -455,6 +479,7 @@ app.addEventListener('click',e=>{
  if(!target){const cell=origin.closest('.playable-board .cell');if(cell&&run&&!showHome&&run.phase==='prep'&&!motionBusy&&!app.querySelector('.modal')){inspectCell=Number(cell.getAttribute('data-position'));render();}return;}
  if(target.disabled)return;
  const [action,a,b]=target.dataset.action!.split(':');
+ if(throwOpen){if(action==='cancel-throw'){throwOpen=false;render();}else if(action==='accessible-throw')commitGesture(DEFAULT_THROW);return;}
  if(diceRolling){if(action==='skip-dice'){if(diceScene)diceScene.skip();else{clearDiceScene();render();}}return;}
  if(audioOpen){
   if(action==='audio-close'){audioOpen=false;render();}
@@ -468,6 +493,7 @@ app.addEventListener('click',e=>{
  if(tutorial||tutorialFinished){
   if(action==='tutorial-exit'){tutorial=null;tutorialFinished=false;render();return;}
   if(!tutorial)return;
+  if(action==='tutorial-roll'){if(ready(tutorial)){throwOpen=true;render();}return;}
   if(action==='tutorial-die')tutorial=selectDie(tutorial,a);
   else if(action==='tutorial-next'){
    const next=advanceLesson(tutorial);
@@ -515,7 +541,7 @@ app.addEventListener('click',e=>{
  switch(action){
  case 'die':if(r.phase!=='prep')return;if(selected.includes(a))selected=selected.filter(x=>x!==a);else if(selected.length<selectionLimit(r))selected.push(a);else selected=[...selected.slice(1),a];render();break;
  case 'baro':apply(()=>baroFlip(r,a));break;
- case 'roll':apply(()=>startRoll(r,selected));break;
+ case 'roll':if(!rollBlock(r,selected)){throwOpen=true;render();}break;
  case 'blow':apply(()=>useBlow(r,selected));break;
  case 'wild':apply(()=>chooseWild(r,a,Number(b)));break;
  case 'confirm':apply(()=>confirmRoll(r));break;

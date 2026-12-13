@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {NORMALS,simulateThrow,restingQuaternion,topIndex,playbackFraction} from './dice-physics.ts';
 import type {Face,Material} from '../engine/bag.ts';
+import type {ThrowGesture} from './throw-gesture.ts';
 export type VisualDie={id:string;faces:readonly Face[];index:number;material:Material};
 const palettes:Record<Material,{body:number;ink:string;metal:number;rough:number}>={
  wood:{body:0xa16a38,ink:'#ffedc8',metal:0,rough:.62},brass:{body:0xc9a34f,ink:'#322412',metal:.64,rough:.34},glass:{body:0x79c6d6,ink:'#102c39',metal:.12,rough:.18},lead:{body:0x777e87,ink:'#fff0cc',metal:.5,rough:.46},ivory:{body:0xf0dfbb,ink:'#493221',metal:0,rough:.38},jade:{body:0x287a61,ink:'#fff1bc',metal:.1,rough:.26}};
@@ -22,14 +23,14 @@ function makeDie(d:VisualDie){
   plate.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),n);plate.position.copy(n.multiplyScalar(.501));group.add(plate);
  }return group;
 }
-function mountWebGL(host:HTMLElement,dice:readonly VisualDie[],animate:boolean,onDone:()=>void,onImpact:()=>void){
+function mountWebGL(host:HTMLElement,dice:readonly VisualDie[],animate:boolean,onDone:()=>void,onImpact:()=>void,gesture?:ThrowGesture){
  let renderer:THREE.WebGLRenderer|null=null,scene:THREE.Scene|null=null,raf=0,ended=false,disposed=false;
  function dispose(){if(disposed)return;disposed=true;cancelAnimationFrame(raf);scene?.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms){if('map' in m&&m.map instanceof THREE.Texture)m.map.dispose();m.dispose();}}});renderer?.dispose();renderer?.forceContextLoss();renderer?.domElement.remove();}
  function finish(){if(ended||disposed)return;ended=true;cancelAnimationFrame(raf);onDone();}
  try{
   if(!dice.length||dice.length>3||dice.some(d=>d.faces.length!==6||d.index<0||d.index>5))throw Error('invalid dice visual');
   const indices=dice.map(d=>d.index);
-  const sim=animate?(simulateThrow(indices,dice.reduce((s,d)=>s+d.id.split('').reduce((n,c)=>n+c.charCodeAt(0),0)*17+d.index*113,9137))??simulateThrow(indices,9137)):null;
+  const sim=animate?(simulateThrow(indices,dice.reduce((s,d)=>s+d.id.split('').reduce((n,c)=>n+c.charCodeAt(0),0)*17+d.index*113,9137),gesture)??simulateThrow(indices,9137,gesture)??simulateThrow(indices,9137)):null;
   if(animate&&!sim)throw Error('dice did not settle');
   renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});
   renderer.setPixelRatio(Math.min(1.5,window.devicePixelRatio||1));renderer.setSize(Math.max(240,host.clientWidth),Math.max(150,host.clientHeight),false);
@@ -82,7 +83,7 @@ function mountWebGL(host:HTMLElement,dice:readonly VisualDie[],animate:boolean,o
 }
 
 /** Software projection of the SAME rigid-body trajectories; no WebGL required. */
-export function mountDiceCanvas(host:HTMLElement,dice:readonly VisualDie[],animate:boolean,onDone:()=>void,onImpact:()=>void){
+export function mountDiceCanvas(host:HTMLElement,dice:readonly VisualDie[],animate:boolean,onDone:()=>void,onImpact:()=>void,gesture?:ThrowGesture){
  let raf=0,ended=false,disposed=false;
  const canvas=document.createElement('canvas');canvas.className='dice-3d-canvas';canvas.setAttribute('aria-hidden','true');
  const w=Math.max(220,host.clientWidth),h=Math.max(150,host.clientHeight),dpr=Math.min(2,window.devicePixelRatio||1);
@@ -90,7 +91,7 @@ export function mountDiceCanvas(host:HTMLElement,dice:readonly VisualDie[],anima
  function dispose(){disposed=true;cancelAnimationFrame(raf);canvas.remove();}
  if(!ctx){host.dataset.diceRenderer='fallback';onDone();return {dispose,skip:()=>{}};}
  const c=ctx;host.append(canvas);host.dataset.diceRenderer='canvas-3d';delete host.dataset.diceError;
- const sim=animate?simulateThrow(dice.map(d=>d.index),9137):null;
+ const sim=animate?(simulateThrow(dice.map(d=>d.index),9137,gesture)??simulateThrow(dice.map(d=>d.index),9137)):null;
  const pos=dice.map((_,i)=>new THREE.Vector3((i-(dice.length-1)/2)*1.6,.5,0));
  const rot=dice.map(d=>restingQuaternion(d.index));
  const view=new THREE.Vector3(0,.84,.54).normalize(),light=new THREE.Vector3(-.5,1,.6).normalize();
@@ -128,10 +129,10 @@ export function mountDiceCanvas(host:HTMLElement,dice:readonly VisualDie[],anima
  const tick=(now:number)=>{if(ended||disposed)return;if(!host.isConnected){dispose();return;}const f=playbackFraction(now,start,1900);setFrame(f);pos.forEach((p,i)=>{if(p.y<.73&&prev[i]>.78&&now-lastHit>110){lastHit=now;onImpact();}prev[i]=p.y;});draw(Math.max(0,Math.min(1,(f-.7)/.3)));if(f>=1)finish();else raf=requestAnimationFrame(tick);};
  setFrame(0);draw(0);raf=requestAnimationFrame(tick);return {dispose,skip:finish};
 }
-export function mountDice(host:HTMLElement,dice:readonly VisualDie[],animate:boolean,onDone:()=>void,onImpact:()=>void){
- if(new URLSearchParams(location.search).get('dice')==='canvas')return mountDiceCanvas(host,dice,animate,onDone,onImpact);
+export function mountDice(host:HTMLElement,dice:readonly VisualDie[],animate:boolean,onDone:()=>void,onImpact:()=>void,gesture?:ThrowGesture){
+ if(new URLSearchParams(location.search).get('dice')==='canvas')return mountDiceCanvas(host,dice,animate,onDone,onImpact,gesture);
  let inner:ReturnType<typeof mountWebGL>|null=null,disposed=false;
- const done=()=>{if(disposed)return;if(host.dataset.diceRenderer!=='fallback'){onDone();return;}queueMicrotask(()=>{if(disposed||!host.isConnected)return;inner?.dispose();inner=mountDiceCanvas(host,dice,animate,onDone,onImpact);});};
- inner=mountWebGL(host,dice,animate,done,onImpact);
+ const done=()=>{if(disposed)return;if(host.dataset.diceRenderer!=='fallback'){onDone();return;}queueMicrotask(()=>{if(disposed||!host.isConnected)return;inner?.dispose();inner=mountDiceCanvas(host,dice,animate,onDone,onImpact,gesture);});};
+ inner=mountWebGL(host,dice,animate,done,onImpact,gesture);
  return {dispose(){disposed=true;inner?.dispose();},skip(){inner?.skip();}};
 }

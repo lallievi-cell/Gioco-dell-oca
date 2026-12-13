@@ -14,3 +14,6 @@ test('real physics simulation lands on each requested face without changing the 
 });
 
 test('first animation frame can predate the playback start without a negative index',()=>{assert.equal(playbackFraction(90,100,1900),0);assert.equal(playbackFraction(100,100,1900),0);assert.equal(playbackFraction(1050,100,1900),.5);assert.equal(playbackFraction(3000,100,1900),1);});
+
+import {gestureFromSwipe} from '../src/ui/throw-gesture.ts';
+test('short taps do not throw; swipe direction and speed determine impulse',()=>{assert.equal(gestureFromSwipe(2,3,200,300),null);const fast=gestureFromSwipe(110,-40,100,300)!,slow=gestureFromSwipe(110,-40,700,300)!;assert.ok(fast.x>0&&fast.z<0&&fast.strength>slow.strength);assert.ok(Math.abs(Math.hypot(fast.x,fast.z)-1)<1e-10);const sim=simulateThrow([2],9137,fast);assert.ok(sim);assert.deepEqual(sim.topIndices,[2]);});

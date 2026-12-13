@@ -49,7 +49,7 @@ try{
       await page.locator('[data-action^="tutorial-die:"]').first().click();
       if(lesson===1)await page.locator('[data-action^="tutorial-die:"]').nth(1).click();
       if(lesson===2)await page.locator('[data-action="tutorial-blow"]').click();
-      else{await page.locator('[data-action="tutorial-roll"]').click();await page.locator('[data-action="tutorial-confirm"]').click();if(lesson===4)await page.locator('[data-action="tutorial-enter"]').click();}
+      else{await page.locator('[data-action="tutorial-roll"]').click();await page.locator('[data-action="accessible-throw"]').click();await page.locator('[data-action="tutorial-confirm"]').click();if(lesson===4)await page.locator('[data-action="tutorial-enter"]').click();}
     }
     assert.ok(await page.locator('.tutorial-result').isVisible());
     await page.screenshot({path:'reports/screenshots/tutorial-'+lesson+'-'+width+'x'+height+'.png'});
@@ -130,6 +130,10 @@ try{
   await page.locator('[data-action="close-odds"]').click();
   assert.equal(await page.locator('.tray .die.selected').count(),1);
   await page.locator('[data-action="roll"]').click();
+  const pad=page.locator('.throw-pad');await pad.waitFor();
+  const preThrow=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');const r=load(localStorage);return {phase:r.phase,turns:r.turns,rollNumber:r.rollNumber};});assert.equal(preThrow.phase,'prep');
+  const box=await pad.boundingBox();assert.ok(box);await page.mouse.move(box.x+box.width*.3,box.y+box.height*.7);await page.mouse.down();await page.mouse.move(box.x+box.width*.7,box.y+box.height*.25,{steps:8});await page.mouse.up();
+  await page.locator('.dice-stage').waitFor();
   assert.equal(await page.locator('.rolled-value').count(),1);
   await page.waitForFunction(()=>{const e=document.querySelector('.dice-stage');return e?.getAttribute('data-dice-settled')==='true'||e?.getAttribute('data-dice-renderer')==='fallback';},{},{timeout:20000});
   assert.notEqual(await page.locator('.dice-stage').getAttribute('data-dice-renderer'),'fallback',await page.locator('.dice-stage').getAttribute('data-dice-error')??'Unknown dice fallback');
@@ -279,6 +283,7 @@ try{
   await page.reload();await page.locator('[data-action="resume"]').click();
   for(const die of await page.locator('.tray [data-action^="die:"]').all())await die.click();
   await page.locator('[data-action="roll"]').click();
+  await page.locator('[data-action="accessible-throw"]').click();
   await page.waitForFunction(()=>{const e=document.querySelector('.dice-stage');return e?.getAttribute('data-dice-settled')==='true'||e?.getAttribute('data-dice-renderer')==='fallback';},{},{timeout:20000});
   assert.notEqual(await page.locator('.dice-stage').getAttribute('data-dice-renderer'),'fallback',await page.locator('.dice-stage').getAttribute('data-dice-error')??'Unknown dice fallback');
   const special=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');return load(localStorage).pending.input.roll.map(x=>({index:x.index,face:x.face}));});
