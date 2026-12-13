@@ -132,8 +132,20 @@ try{
   assert.ok(await page.locator('[data-action="buy-tal:T03"]').isVisible());
   await page.locator('[data-action="shop-tab:forge"]').click();
   assert.ok(await page.locator('#forge-die').isVisible());
+  await page.locator('[data-action="forge-index:2"]').click();
+  assert.equal(await page.locator('#forge-index').inputValue(),'2');
+  await page.locator('[data-action="forge-mode:material"]').click();
+  assert.ok(await page.locator('#forge-material').isVisible());
+  await page.locator('[data-action="forge-mode:buy"]').click();
+  assert.equal(await page.locator('[data-action^="forge-buy:"]').count(),3);
+  await page.locator('[data-action="forge-mode:destroy"]').click();
+  assert.ok(await page.locator('[data-action="forge-destroy"]').isVisible());
+  await page.locator('[data-action="forge-mode:face"]').click();
+  assert.equal(await page.locator('#forge-index').inputValue(),'2');
+  await page.screenshot({path:'reports/screenshots/forge-'+width+'x'+height+'.png'});
   await page.locator('[data-action="shop-tab:feathers"]').click();
   await page.screenshot({path:'reports/screenshots/shop-'+width+'x'+height+'.png'});
+  for(const action of ['buy:F011','buy:F020']){const b=await page.locator('[data-action="'+action+'"]').boundingBox();assert.ok(b&&b.y+b.height<=height+1,'offer purchase clipped');}
   await page.locator('[data-action="buy:F011"]').click();
   assert.equal(await page.locator('[data-action="buy:F011"]').count(),0);
   await page.locator('.relic-equipped [data-action="feather:F001"]').click();

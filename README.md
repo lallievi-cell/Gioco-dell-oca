@@ -45,3 +45,5 @@ Score feedback, exact BigInt count-up, actual factor trace and optional last-tur
 Original procedural Web Audio score (four eight-bar themes), 16 event sound cues, independent music/effects volume and opt-in playback. No external audio assets.
 
 Compact gameplay inventory, interactive tile inspection, initial-movement probability distribution and refined dice selection.
+
+Market redesign: illustrated stock, fixed equipment rack, next-rule inspection, and four operation-specific forge views with live die preview.
