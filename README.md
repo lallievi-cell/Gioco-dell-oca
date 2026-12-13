@@ -61,3 +61,5 @@ Organic elliptical spiral with arc-length sampled waypoints, smooth shared route
 Stone causeway with paver joints and depth, y-sorted miniatures, matching optional follow camera for GPU and SVG.
 
 Player-facing copy: 159 authored catalog entries. Growing relics display their current accumulated benefit.
+
+Contextual dice/material guide, contract rewards, action availability and forge material explanations.

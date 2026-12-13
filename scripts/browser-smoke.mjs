@@ -116,6 +116,13 @@ try{
   assert.ok(await page.locator('.cell-inspect').isVisible());
   assert.ok((await page.locator('.panel h2').textContent()).includes('5'));
   await page.locator('[data-action="close-cell"]').click();
+  await page.locator('[data-action="dice-guide"]').click();
+  assert.equal(await page.locator('.material-guide-row').count(),6);
+  assert.equal(await page.locator('.special-face-row').count(),6);
+  assert.ok((await page.locator('.dice-guide').textContent()).includes('25%'));
+  await page.screenshot({path:'reports/screenshots/dice-guide-'+width+'x'+height+'.png'});
+  await page.locator('[data-action="close-dice-guide"]').click();
+  assert.ok((await page.locator('.action-hint').textContent()).includes('Tocca'));
   await page.locator('[data-action^="die:"]').first().click();
   await page.locator('[data-action="odds"]').click();
   assert.ok(await page.locator('.odds-row').count()>0);
@@ -165,6 +172,7 @@ try{
   assert.equal(await page.locator('#forge-index').inputValue(),'2');
   await page.locator('[data-action="forge-mode:material"]').click();
   assert.ok(await page.locator('#forge-material').isVisible());
+  assert.ok((await page.locator('.material-explanation').textContent()).length>15);
   await page.locator('[data-action="forge-mode:buy"]').click();
   assert.equal(await page.locator('[data-action^="forge-buy:"]').count(),3);
   await page.locator('[data-action="forge-mode:destroy"]').click();
@@ -176,7 +184,7 @@ try{
   await page.screenshot({path:'reports/screenshots/shop-'+width+'x'+height+'.png'});
   for(const action of ['buy:F011','buy:F020']){const b=await page.locator('[data-action="'+action+'"]').boundingBox();assert.ok(b&&b.y+b.height<=height+1,'offer purchase clipped');}
   await page.locator('[data-action="buy:F011"]').click();
-  await page.locator('[data-action="feather:F011"]').first().click();
+  await page.locator('.relic-equipped [data-action="feather:F011"]').click();
   assert.ok((await page.locator('.effect-main').textContent()).includes('35 punti base'));
   await page.screenshot({path:'reports/screenshots/plain-feather-'+width+'x'+height+'.png'});
   await page.locator('[data-action="close-feather"]').click();

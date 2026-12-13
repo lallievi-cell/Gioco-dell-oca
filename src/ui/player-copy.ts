@@ -468,3 +468,41 @@ export function featherProgress(r:Run,id:FeatherId):string|null{
  default:return null;
  }
 }
+
+export const MATERIAL_COPY={
+ wood:'Nessun effetto speciale. Conta il numero che ottieni.',
+ brass:'Guadagni 1 Ducato quando lo lanci. Se ottieni il numero più alto inciso sul dado, ne guadagni 3 invece di 1. Le penalità del Giro possono ridurre il premio.',
+ glass:'Raddoppia il moltiplicatore del lancio, ma ha una probabilità del 25% di rompersi dopo ogni utilizzo.',
+ lead:'Ti regala 25 punti base. Se lanci più dadi, riduce di 1 il movimento iniziale per ciascun dado di Piombo.',
+ ivory:'Se hai un contratto attivo, lo completi automaticamente lanciando questo dado.',
+ jade:'Se attivi almeno un’Oca, la faccia numerica uscita aumenta di 1 per i lanci futuri, fino a 9.'
+} as const;
+export const SPECIAL_FACE_COPY=[
+ ['0','Non aggiunge movimento e regala +4 al moltiplicatore.'],
+ ['−1…−4','Sottrai il numero dal movimento: puoi anche tornare indietro.'],
+ ['7…9','Funzionano come i numeri normali, ma ti fanno avanzare di più.'],
+ ['Oca','Vale 3. La prima casella normale su cui ti fermi durante il lancio si comporta come un’Oca.'],
+ ['Jolly (★)','Dopo il lancio scegli un numero da 1 a 6.'],
+ ['2×','Raddoppia la somma degli altri dadi, prima della penalità del Piombo. Da solo vale zero movimento.']
+] as const;
+export const CONTRACT_COPY={
+ single:{goal:'Lancia un solo dado.',reward:'100 punti base, moltiplicatore ×2 e 1 lancio recuperato.'},
+ even:{goal:'Ottieni un movimento iniziale pari (anche zero o negativo).',reward:'100 punti base, moltiplicatore ×2 e 1 lancio recuperato.'},
+ seven:{goal:'Lancia due dadi con numeri che sommati danno 7.',reward:'Moltiplicatore ×3 e 6 Ducati.'},
+ double:{goal:'Ottieni due risultati numerici uguali.',reward:'Moltiplicatore ×3 e 6 Ducati.'}
+} as const;
+export function rollBlock(r:Run,ids:readonly string[]):string|null{
+ if(r.phase!=='prep')return 'Completa il lancio in corso.';
+ if(r.prepBonus?.lock&&!ids.includes(r.prepBonus.lock.id))return 'Includi il dado scelto con la Bussola.';
+ if(!ids.length)return 'Tocca i dadi che vuoi lanciare.';
+ if((r.rule==='heavy'||r.challengeId==='C06')&&ids.length!==2)return 'In questo Giro devi lanciare esattamente due dadi.';
+ return null;
+}
+export function blowBlock(r:Run,ids:readonly string[]):string|null{
+ if(r.phase!=='prep')return 'Completa il lancio in corso.';
+ if(r.blows<=0)return 'Hai esaurito i cambi di dadi per questo Giro.';
+ if(r.prepBonus?.flint)return 'La Pietra Focaia impedisce di cambiare dadi prima del prossimo lancio.';
+ if(r.prepBonus?.lock&&ids.includes(r.prepBonus.lock.id))return 'Non puoi cambiare il dado fissato dalla Bussola.';
+ if(!ids.length)return 'Seleziona i dadi che vuoi sostituire.';
+ return null;
+}
