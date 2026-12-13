@@ -21,6 +21,9 @@ export function featherEffects(input:TurnInput,events:readonly TurnEvent[],posit
   const double=doubleValue!==undefined;
   const materials=new Set(input.roll.filter(r=>!r.loan).map(r=>r.material));
   const contract=events.some(e=>e.type==='contract'&&e.detail==='success');
+  const counters=input.counters??{};const backward=events.filter(e=>e.type==='step'&&e.detail==='-1').length;
+  const forward=events.filter(e=>e.type==='step'&&e.detail==='1').length;
+  const negativeSegments=events.filter(e=>e.type==='segment'&&e.detail==='-1').length;
   let bonusP=0n,coins=0,valueMultiplier=rat(1n),recover=false,roundBonus=0;
   const effects:FactorEffect[]=[];
   for(const id of slots){
@@ -92,6 +95,21 @@ export function featherEffects(input:TurnInput,events:readonly TurnEvent[],posit
       case 'F075':bonusP+=BigInt(Math.min(input.coins,40))*5n;break;
       case 'F077':plus(5*input.roll.filter(r=>r.material==='brass').length);break;
       case 'F078':times(100+5*Math.min(input.coins,60),100);break;
+      case 'F009':times(100+12*(counters.F009??0),100);break;
+      case 'F018':if(isMira)bonusP+=2n*BigInt(Math.min(counters.F018??0,100));break;
+      case 'F019':if(isMira&&typeof input.roll[0].resolved==='number')times(4+(input.roll[0].faces?.filter(f=>f===input.roll[0].resolved).length??0),4);break;
+      case 'F020':/* tray and selection capacity handled by run.ts */ break;
+      case 'F029':plus(counters.F029??0);break;
+      case 'F044':plus(counters.F044??0);break;
+      case 'F048':/* skeleton reward and seal installation handled by turn/run */break;
+      case 'F049':times(4+(counters.F049??0),4);break;
+      case 'F051':if(backward)bonusP+=40n;break;
+      case 'F055':if(backward&&forward)plus(6);break;
+      case 'F056':plus(2*Math.floor(backward/5));break;
+      case 'F058':for(let i=0;i<negativeSegments;i++)times(5,2);break;
+      case 'F059':times(100+15*(counters.F059??0),100);break;
+      case 'F068':times(2+(counters.F068??0),2);break;
+      case 'F079':plus(2*(counters.F079??0));break;
       default:throw Error('unimplemented feather '+id);
     }
   }

@@ -8,8 +8,8 @@ import type {FeatherId,Seals} from './content.ts';
 import {featherEffects} from './modifiers.ts';
 
 export type Contract='even'|'single'|'seven'|'double';
-export type RollFace=Readonly<{id:string;index?:number;face:Face;resolved:number|'2x';material:Material;maximum:number|null;loan:boolean}>;
-export type TurnInput=Readonly<{position:number;score:bigint;target:bigint;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;roll:readonly RollFace[];rule?:'none'|'wind'|'silence'|'heavy'|'inquisitor';previousMovement?:number|null;galeotto?:boolean;becchino?:boolean;feathers?:readonly FeatherId[];seals?:Seals}>;
+export type RollFace=Readonly<{id:string;index?:number;faces?:readonly Face[];face:Face;resolved:number|'2x';material:Material;maximum:number|null;loan:boolean}>;
+export type TurnInput=Readonly<{position:number;score:bigint;target:bigint;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;roll:readonly RollFace[];rule?:'none'|'wind'|'silence'|'heavy'|'inquisitor';previousMovement?:number|null;galeotto?:boolean;becchino?:boolean;feathers?:readonly FeatherId[];seals?:Seals;counters?:Readonly<Partial<Record<FeatherId,number>>>}>;
 export type Choice=Readonly<{id:string;kind:'gate'|'inn'|'prison';options:readonly string[]}>;
 export type TurnEvent=Readonly<{type:string;position:number;detail?:string}>;
 export type TurnResult=Readonly<{kind:'done';position:number;score:bigint;passi:string;factor:string;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;movement:number;entered:boolean;exact:boolean;distance:number;secondary:number;gooseCount:number;recover:boolean;events:readonly TurnEvent[]}>;
@@ -86,7 +86,7 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
   // segment carries the signed planned displacement; reflected segments are new.
   let segment=movement;
   for(;;){
-    let incoming=segment;
+    let incoming=segment,segmentStarted=false;
     let remaining=Math.abs(segment),dir=Math.sign(segment),redirect=false;
     while(remaining>0){
       if(distance>=MAX_DISTANCE){ev('cap','distance');remaining=0;break;}
@@ -94,7 +94,8 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
         if(!reserve()){remaining=0;break;}
         segment=remaining;redirect=true;break;
       }
-      position+=dir;distance++;remaining--;
+      if(!segmentStarted){ev('segment',String(dir));segmentStarted=true;}
+      position+=dir;distance++;remaining--;ev('step',String(dir));
       if(position===63){
         const candidate=calculate(63);
         const open=input.score+candidate.total>=input.target;
@@ -127,6 +128,11 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
       if(incoming!==0&&reserve()){ev('goose_hop');segment=incoming;continue;}
       break;
     }
+    if(input.seals?.[position]==='S01'&&kind==='standard'){
+      times(5,4,'S01');
+      if(incoming!==0&&reserve()){segment=Math.sign(incoming)*Math.ceil(Math.abs(incoming)/2);continue;}
+      break;
+    }
     if(kind==='bridge'){
       bonusP+=30n;ev('bridge','free');
       if(reserve()){position=12;ev('teleport','bridge');ev('land','standard');sealEffect(true);}
@@ -155,7 +161,7 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
       break;
     }
     if(kind==='skeleton'){
-      if(resets<2&&reserve()){resets++;addTurns(6);position=1;ev('teleport','skeleton');}
+      if(resets<2&&reserve()){resets++;addTurns(input.feathers?.includes('F048')?10:6);position=1;ev('teleport','skeleton');}
       break;
     }
     break;

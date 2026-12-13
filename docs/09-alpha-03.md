@@ -1,0 +1,2 @@
+# Alpha 0.3
+80 feather handlers, S01 wooden goose, persistent run counters, Clockmaker expanded tray and three-dice selection, Necromancer seals and 10 turns, backward step facts. Old saves default absent counters to zero. All new effects follow catalog; balance and full interaction testing remain open. Other six seals, talismans, classes, premium artwork and final rules remain pending. No new save schema version; counters optional.

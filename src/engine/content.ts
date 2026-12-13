@@ -57,6 +57,13 @@ export const FEATHERS = [
     "description": "Ogni salto Oca effettivo dopo il primo: ×2 F."
   },
   {
+    "id": "F009",
+    "name": "Piuma del Capostormo",
+    "rarity": "R",
+    "price": 8,
+    "description": "Contatore Run +1 per turno con almeno 2 Oche; ×(1+0.12*n) F."
+  },
+  {
     "id": "F010",
     "name": "Piuma d'Oro Puro",
     "rarity": "L",
@@ -113,6 +120,27 @@ export const FEATHERS = [
     "description": "Mira con risultato numerico 1: ×2 F."
   },
   {
+    "id": "F018",
+    "name": "Piuma della Firma",
+    "rarity": "R",
+    "price": 8,
+    "description": "Mira: contatore Run +1; +2*n P, max n=100."
+  },
+  {
+    "id": "F019",
+    "name": "Piuma del Geometra",
+    "rarity": "R",
+    "price": 8,
+    "description": "Mira: ×(1+0.25*k) F, k=numero facce del dado con valore numerico risolto, max 6."
+  },
+  {
+    "id": "F020",
+    "name": "Piuma dell'Orologiaio",
+    "rarity": "L",
+    "price": 10,
+    "description": "Vassoio +1, selezione max 3; bonus Mira e Doppio restano distinti."
+  },
+  {
     "id": "F021",
     "name": "Piuma del Gemello",
     "rarity": "C",
@@ -167,6 +195,13 @@ export const FEATHERS = [
     "rarity": "R",
     "price": 8,
     "description": "Doppio: ×2.3 F."
+  },
+  {
+    "id": "F029",
+    "name": "Piuma dell'Incisore",
+    "rarity": "R",
+    "price": 8,
+    "description": "Contatore Run +1 per Doppio; +n F."
   },
   {
     "id": "F030",
@@ -267,6 +302,13 @@ export const FEATHERS = [
     "description": "LAND Labirinto: +3 F."
   },
   {
+    "id": "F044",
+    "name": "Piuma del Galeotto",
+    "rarity": "U",
+    "price": 6,
+    "description": "Contatore Run +3 per LAND Pozzo, Labirinto o Prigione; +n F."
+  },
+  {
     "id": "F045",
     "name": "Piuma della Chiave",
     "rarity": "U",
@@ -288,11 +330,32 @@ export const FEATHERS = [
     "description": "Scheletro attivato: +4 Ducati."
   },
   {
+    "id": "F048",
+    "name": "Piuma del Necromante",
+    "rarity": "R",
+    "price": 8,
+    "description": "Scheletro attivo concede +10 lanci invece di +6 e installa fino a 3 Sigilli Oca di Legno su standard vuote, a commit, RNG effetti."
+  },
+  {
+    "id": "F049",
+    "name": "Piuma del Liberatore",
+    "rarity": "R",
+    "price": 8,
+    "description": "Contatore Run +1 per contratto riuscito; ×(1+0.25*n) F."
+  },
+  {
     "id": "F050",
     "name": "Piuma dell'Alba",
     "rarity": "L",
     "price": 10,
     "description": "Per reset Scheletro già avvenuto prima del turno: ×2 F, in aggiunta al buff base."
+  },
+  {
+    "id": "F051",
+    "name": "Piuma del Molo",
+    "rarity": "C",
+    "price": 4,
+    "description": "Primo segmento negativo: +40 P."
   },
   {
     "id": "F052",
@@ -316,11 +379,39 @@ export const FEATHERS = [
     "description": "Ogni evento bounce: ×1.75 F."
   },
   {
+    "id": "F055",
+    "name": "Piuma del Pendolo",
+    "rarity": "U",
+    "price": 6,
+    "description": "Se almeno un segmento positivo e uno negativo: +6 F."
+  },
+  {
+    "id": "F056",
+    "name": "Piuma della Risacca",
+    "rarity": "U",
+    "price": 6,
+    "description": "Per 5 passi fisici all'indietro completi: +2 F."
+  },
+  {
     "id": "F057",
     "name": "Piuma del Ritorno",
     "rarity": "U",
     "price": 6,
     "description": "LAND finale con indice minore della partenza del turno: ×1.8 F (teleport incluso)."
+  },
+  {
+    "id": "F058",
+    "name": "Piuma del Gambero",
+    "rarity": "R",
+    "price": 8,
+    "description": "Ogni segmento fisico negativo: ×2.5 F."
+  },
+  {
+    "id": "F059",
+    "name": "Piuma della Spirale Inversa",
+    "rarity": "R",
+    "price": 8,
+    "description": "Contatore Run +1 per turno con bounce; ×(1+0.15*n) F."
   },
   {
     "id": "F060",
@@ -377,6 +468,13 @@ export const FEATHERS = [
     "rarity": "U",
     "price": 6,
     "description": "Se almeno due materiali distinti non prestito lanciati: ×1.7 F."
+  },
+  {
+    "id": "F068",
+    "name": "Piuma del Frantumatore",
+    "rarity": "R",
+    "price": 8,
+    "description": "Contatore Run +1 per Vetro rotto; ×(1+0.5*n) F, dal turno seguente."
   },
   {
     "id": "F069",
@@ -449,6 +547,13 @@ export const FEATHERS = [
     "description": "×(1+0.05*min(saldo al roll,60)) F."
   },
   {
+    "id": "F079",
+    "name": "Piuma del Mecenate",
+    "rarity": "R",
+    "price": 8,
+    "description": "Contatore Run +1 per acquisto non reroll dopo aver equipaggiato questa Piuma; +2*n F."
+  },
+  {
     "id": "F080",
     "name": "Piuma del Re Mida",
     "rarity": "L",
@@ -457,6 +562,7 @@ export const FEATHERS = [
   }
 ] as const;
 export const SEALS = [
+  {"id":"S01","name":"Oca di Legno","price":5,"description":"LAND: ×1.25 F e ripeti metà magnitudine segmento entrante arrotondata per eccesso, stessa direzione; zero non muove."},
   {
     "id": "S03",
     "name": "Zecca",
