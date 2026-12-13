@@ -1,12 +1,12 @@
 import {BOARD,tileAt} from '../engine/board.ts';
-import {newRun,startRoll,chooseWild,confirmRoll,choose,nextRound,useBlow,buyFeather,buySeal,sellFeather,reorderFeathers,forge,rerollShop,selectionLimit} from '../engine/run.ts';
+import {newRun,startRoll,chooseWild,confirmRoll,choose,nextRound,useBlow,buyFeather,buySeal,sellFeather,reorderFeathers,forge,rerollShop,selectionLimit,buyTalisman,useTalisman} from '../engine/run.ts';
 import type {Run} from '../engine/run.ts';
-import {feather,seal} from '../engine/content.ts';
-import type {FeatherId,SealId} from '../engine/content.ts';
+import {feather,seal,talisman} from '../engine/content.ts';
+import type {FeatherId,SealId,TalismanId} from '../engine/content.ts';
 import {movementPreview} from '../engine/preview.ts';
 import {load,save,clear} from '../persist/save.ts';
 const app=document.querySelector<HTMLElement>('#app')!;
-let run:Run|null=null,saved:Run|null=null,selected:string[]=[],error='',help=false,showHome=true,sealPick:SealId|null=null;
+let run:Run|null=null,saved:Run|null=null,selected:string[]=[],error='',help=false,showHome=true,sealPick:SealId|null=null,talPick:TalismanId|null=null;
 try{saved=load(localStorage);}catch{error='Salvataggio locale non disponibile.';}
 const esc=(x:unknown)=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const num=(x:bigint)=>x.toLocaleString('it-IT');
@@ -28,6 +28,7 @@ function board(r:Run,targets:number[]=[]){
  }).join('')+'</svg>';
 }
 function currentPreview(r:Run){if(!selected.length)return {text:'Scegli fino a '+selectionLimit(r)+' dadi. Un dado dà +2 Fattore.',targets:[]};
+ if(r.prepBonus?.lock)return {text:'Bussola attiva: seleziona '+r.prepBonus.lock.id+' (faccia '+(r.prepBonus.lock.index+1)+').',targets:[]};
  const p=movementPreview(selected.map(id=>r.bag.dice[id]));
  const top=[...p.outcomes].sort((a,b)=>b.count-a.count).slice(0,3);
  return {text:'Movimenti iniziali: '+top.map(x=>x.movement+' ('+Math.round(x.count*100/x.total)+'%)').join(' · ')+(p.conditionalCount?' · Jolly: scelta dopo il tiro':''),targets:p.outcomes.map(x=>r.position+x.movement).filter(x=>x>=1&&x<=63)};
@@ -42,17 +43,38 @@ function helpModal(){return modal('Come si gioca','<p>Seleziona uno o due dadi. 
 function shopView(r:Run){
  const s=r.shop!;const available=Object.keys(r.bag.dice).filter(id=>!r.bag.destroyed.includes(id)&&!r.bag.dice[id].loan);
  const targetOptions=BOARD.filter(t=>t.kind==='standard'&&!r.seals[t.position]).map(t=>'<option value="'+t.position+'">'+t.position+' · '+t.sign+'</option>').join('');
+ const talOffers=(s.talismans??[]).map(id=>{const f=talisman(id);return '<article class="offer"><strong>'+esc(f.name)+'</strong><p>'+esc(f.description)+'</p>'+btn('Compra · '+f.price,'buy-tal:'+id,r.coins<f.price||(r.talismans??[]).length>=2)+'</article>';}).join('');
  const offers=s.feathers.map(id=>{const f=feather(id);return '<article class="offer"><span class="rarity">'+f.rarity+'</span><strong>'+esc(f.name)+'</strong><p>'+esc(f.description)+'</p>'+btn('Compra · '+f.price,'buy:'+id,r.coins<f.price||r.feathers.length>=5)+'</article>';}).join('');
  const seals=s.seals.map(id=>{const f=seal(id);return '<article class="offer"><strong>'+esc(f.name)+'</strong><p>'+esc(f.description)+'</p>'+btn('Installa · '+f.price,'seal:'+id,r.coins<f.price||!targetOptions)+'</article>';}).join('');
  const equipped=r.feathers.map((id,i)=>'<div class="row"><span class="mini">'+esc(feather(id).name)+'</span>'+btn('↑','up:'+id,i===0)+btn('Vendi','sell:'+id)+'</div>').join('');
  const forgePanel='<div class="offer forge"><strong>Forgia · 5 Ducati</strong><span class="mini">Una operazione per Bottega</span><select id="forge-die" aria-label="Dado">'+available.map(id=>'<option value="'+id+'">'+id+' · '+mats[r.bag.dice[id].material]+' · '+r.bag.dice[id].faces.map(face).join('/')+'</option>').join('')+'</select><div class="row"><select id="forge-index" aria-label="Faccia">'+Array.from({length:6},(_,i)=>'<option value="'+i+'">Faccia '+(i+1)+'</option>').join('')+'</select><select id="forge-face" aria-label="Nuovo valore">'+s.faceOffers.map((f,i)=>'<option value="'+i+'">'+face(f)+'</option>').join('')+'</select>'+btn('Incidi','forge-face',s.forged||r.coins<5)+'</div><div class="row"><select id="forge-material" aria-label="Materiale">'+s.materialOffers.map((m,i)=>'<option value="'+i+'">'+mats[m]+'</option>').join('')+'</select>'+btn('Cambia materiale','forge-material',s.forged||r.coins<5)+'</div><div class="row">'+btn('Dado classico','forge-buy:classic',s.forged||r.coins<5||available.length>=12)+btn('Dado corto','forge-buy:short',s.forged||r.coins<5||available.length>=12)+btn('Dado lungo','forge-buy:long',s.forged||r.coins<5||available.length>=12)+btn('Distruggi','forge-destroy',s.forged||r.coins<5||available.length<=2,'danger')+'</div></div>';
- return '<section class="shop"><div><div class="eyebrow">Tra un giro e l’altro</div><h2>Locanda del Viandante</h2><p class="mini">Giro completato. Migliora la tua build prima del prossimo.</p></div><h3>Piume</h3><div class="shopgrid">'+offers+'</div>'+equipped+'<h3>Sigilli</h3><div class="shopgrid">'+seals+'</div>'+forgePanel+'</section><div class="shopfooter">'+btn('Rinnova · '+(3+s.rerolls),'reroll',r.coins<3+s.rerolls)+btn('Prossimo Giro','next',false,'primary')+'</div>'+(sealPick?modal('Installa '+seal(sealPick).name,'<p>Scegli una casella standard vuota.</p><select id="seal-target" aria-label="Casella">'+targetOptions+'</select><div class="choices">'+btn('Installa','confirm-seal',!targetOptions,'primary')+btn('Annulla','cancel-seal')+'</div>'):'');
+ return '<section class="shop"><div><div class="eyebrow">Tra un giro e l’altro</div><h2>Locanda del Viandante</h2><p class="mini">Giro completato. Migliora la tua build prima del prossimo.</p></div><h3>Piume</h3><div class="shopgrid">'+offers+'</div>'+equipped+'<h3>Sigilli</h3><div class="shopgrid">'+seals+'</div><h3>Talismani · '+(r.talismans??[]).length+'/2</h3><div class="shopgrid">'+talOffers+'</div><div class="mini">'+(r.talismans??[]).map(id=>esc(talisman(id).name)).join(' · ')+'</div>'+forgePanel+'</section><div class="shopfooter">'+btn('Rinnova · '+(3+s.rerolls),'reroll',r.coins<3+s.rerolls)+btn('Prossimo Giro','next',false,'primary')+'</div>'+(sealPick?modal('Installa '+seal(sealPick).name,'<p>Scegli una casella standard vuota.</p><select id="seal-target" aria-label="Casella">'+targetOptions+'</select><div class="choices">'+btn('Installa','confirm-seal',!targetOptions,'primary')+btn('Annulla','cancel-seal')+'</div>'):'');
+}
+function talismanBar(r:Run,phase:'PREP'|'ADJUST'){
+ const ids=(r.talismans??[]).filter(id=>talisman(id).phase===phase);
+ return ids.length?'<div class="row">'+ids.map(id=>btn(talisman(id).name,'tal:'+id,phase==='ADJUST'&&(!!r.pending?.adjusted||!!r.pending?.unresolved.length),'feather')).join('')+'</div>':'';
+}
+function talismanModal(r:Run,id:TalismanId){
+ const f=talisman(id);
+ const select=(name:string,opts:[string,string][])=>'<select id="'+name+'" aria-label="'+name+'">'+opts.map(([v,l])=>'<option value="'+esc(v)+'">'+esc(l)+'</option>').join('')+'</select>';
+ const dice=(r.phase==='adjust'?r.pending!.input.roll.map(d=>d.id):r.bag.tray).filter(d=>id!=='T12'||r.bag.dice[d].material==='glass');
+ let fields='',valid=true;
+ if(['T01','T04','T12','T13'].includes(id)){fields+=select('tal-die',dice.map(d=>[d,d+' · '+r.bag.dice[d].faces.map(face).join('/')]));valid=dice.length>0;}
+ if(id==='T01')fields+=select('tal-index',Array.from({length:6},(_,i)=>[String(i),'Faccia '+(i+1)]));
+ if(id==='T06'){fields+=select('tal-amount',Array.from({length:Math.min(10,r.coins)},(_,i)=>[String(i+1),(i+1)+' Ducati']));valid=r.coins>0;}
+ if(id==='T07'||id==='T13')fields+=select('tal-delta',[['1','+1'],['-1','−1']]);
+ if(id==='T15'){
+  const from=Object.keys(r.seals).map(p=>[p,p+' · '+seal(r.seals[Number(p)]!).name] as [string,string]);
+  const to=BOARD.filter(t=>t.kind==='standard'&&!r.seals[t.position]).map(t=>[String(t.position),String(t.position)] as [string,string]);
+  fields+=select('tal-from',from)+select('tal-to',to);valid=!!from.length&&!!to.length;
+ }
+ return modal(f.name,'<p>'+esc(f.description)+'</p><div class="choices">'+fields+btn('Usa Talismano','confirm-tal',!valid,'primary')+btn('Annulla','cancel-tal')+'</div>');
 }
 function render(){
- let body='<div class="shell"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.4</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
+ let body='<div class="shell"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.5</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
  if(error)body+='<div class="error" role="alert">'+esc(error)+'</div>';
  if(showHome||!run){
-  body+='<section class="landing"><div class="ornament">✦</div><div class="eyebrow">Un viaggio in otto tavole</div><h1>Spirale<br>63</h1><p>Piega la fortuna. Forgiati i dadi, incidi il tabellone e raggiungi il Giardino d’Oro.</p>'+btn('Nuova partita','new',false,'primary')+(saved?btn('Continua partita · Giro '+saved.round,'resume'):'')+'<p class="muted">Prototipo giocabile: 80 Piume, 12 Sigilli. Grafica e bilanciamento provvisori.</p></section>';
+  body+='<section class="landing"><div class="ornament">✦</div><div class="eyebrow">Un viaggio in otto tavole</div><h1>Spirale<br>63</h1><p>Piega la fortuna. Forgiati i dadi, incidi il tabellone e raggiungi il Giardino d’Oro.</p>'+btn('Nuova partita','new',false,'primary')+(saved?btn('Continua partita · Giro '+saved.round,'resume'):'')+'<p class="muted">Prototipo giocabile: 80 Piume, 12 Sigilli, 15 Talismani. Grafica e bilanciamento provvisori.</p></section>';
  }else{
   const r=run;body+=stats(r)+feathers(r);
   if(r.phase==='roundWon')body+=shopView(r);
@@ -60,10 +82,10 @@ function render(){
   else{
    const p=currentPreview(r);
    const last=r.last?'Ultimo tiro: +'+num(r.last.score)+' punti · '+r.last.gooseCount+' Oche · '+r.last.distance+' passi · F ×'+formatFactor(r.last.factor):'Partenza: raggiungi il giardino.';
-   body+='<div class="rule">'+esc(ruleNames[r.rule])+(r.contract?' · Contratto: '+esc(({single:'un dado',even:'movimento pari',seven:'somma 7',double:'doppio'})[r.contract]):'')+'</div><div class="board-wrap">'+board(r,p.targets)+'</div><div class="status">'+esc(last)+'<br><span class="selected-label">'+esc(p.text)+'</span></div><div class="tray" style="grid-template-columns:repeat('+r.bag.tray.length+',minmax(0,1fr))">'+r.bag.tray.map(id=>{const d=r.bag.dice[id];return '<button class="die '+(selected.includes(id)?'selected':'')+'" data-action="die:'+id+'" aria-pressed="'+selected.includes(id)+'" '+(r.phase!=='prep'?'disabled':'')+'><span class="faces">'+d.faces.map(face).map(esc).join(' · ')+'</span><span class="material">'+mats[d.material]+'</span></button>';}).join('')+'</div><div class="rollbar">'+btn('Soffio · '+r.blows,'blow',r.phase!=='prep'||!selected.length||r.blows<=0)+btn('Lancia '+selected.length+' dadi','roll',r.phase!=='prep'||!selected.length||(r.rule==='heavy'&&selected.length!==2),'primary')+'</div>';
+   body+='<div class="rule">'+esc(ruleNames[r.rule])+(r.contract?' · Contratto: '+esc(({single:'un dado',even:'movimento pari',seven:'somma 7',double:'doppio'})[r.contract]):'')+'</div><div class="board-wrap">'+board(r,p.targets)+'</div>'+talismanBar(r,'PREP')+'<div class="status">'+esc(last)+'<br><span class="selected-label">'+esc(p.text)+'</span></div><div class="tray" style="grid-template-columns:repeat('+r.bag.tray.length+',minmax(0,1fr))">'+r.bag.tray.map(id=>{const d=r.bag.dice[id];return '<button class="die '+(selected.includes(id)?'selected':'')+'" data-action="die:'+id+'" aria-pressed="'+selected.includes(id)+'" '+(r.phase!=='prep'?'disabled':'')+'><span class="faces">'+d.faces.map(face).map(esc).join(' · ')+'</span><span class="material">'+mats[d.material]+'</span></button>';}).join('')+'</div><div class="rollbar">'+btn('Soffio · '+r.blows,'blow',r.phase!=='prep'||!selected.length||r.blows<=0||!!r.prepBonus?.flint||selected.includes(r.prepBonus?.lock?.id??''))+btn('Lancia '+selected.length+' dadi','roll',r.phase!=='prep'||!selected.length||(r.rule==='heavy'&&selected.length!==2)||!!(r.prepBonus?.lock&&!selected.includes(r.prepBonus.lock.id)),'primary')+'</div>';
    if(r.phase==='adjust'){
     const p=r.pending!;const wild=p.unresolved[0];
-    body+=modal('Il lancio','<p>'+p.input.roll.map(x=>esc(x.id)+' : '+esc(face(x.face))+(x.face==='wild'&&!p.unresolved.includes(x.id)?' → '+x.resolved:'')).join(' · ')+'</p><div class="choices">'+(wild?'<p>Scegli il valore del Jolly</p>'+Array.from({length:6},(_,i)=>btn(String(i+1),'wild:'+wild+':'+(i+1))).join(''):btn('Avanza','confirm',false,'primary'))+'</div>');
+    body+=modal('Il lancio','<p>'+p.input.roll.map(x=>esc(x.id)+' : '+esc(face(x.face))+(x.face==='wild'&&!p.unresolved.includes(x.id)?' → '+x.resolved:'')).join(' · ')+'</p><div class="choices">'+(wild?'<p>Scegli il valore del Jolly</p>'+Array.from({length:6},(_,i)=>btn(String(i+1),'wild:'+wild+':'+(i+1))).join(''):talismanBar(r,'ADJUST')+btn('Avanza','confirm',false,'primary'))+'</div>');
    }
    if(r.phase==='choice'){
     const c=r.choice!;const labels={enter:'Entra nel Giardino',overkill:'Rimbalza per altri punti',rest:'Prosegui',coins:'Spendi 1 lancio: +5 Ducati',factor:'Spendi 1 lancio: +1 Fattore dal prossimo turno',both:'Spendi 2 lanci: entrambi',contract:'Accetta la sfida',bail:'Paga 5 Ducati',stop:'Fermati qui',advance:'Avanza di 2 caselle'};
@@ -71,6 +93,7 @@ function render(){
    }
   }
  }
+ if(run&&talPick&&!showHome)body+=talismanModal(run,talPick);
  if(help)body+=helpModal();
  app.innerHTML=body+'</div>';
 }
@@ -91,6 +114,10 @@ app.addEventListener('click',e=>{
  case 'confirm':apply(()=>confirmRoll(r));break;
  case 'choice':apply(()=>choose(r,r.choice!.id,a));break;
  case 'next':apply(()=>nextRound(r));break;
+ case 'buy-tal':apply(()=>buyTalisman(r,a as TalismanId));break;
+ case 'tal':talPick=a as TalismanId;render();break;
+ case 'cancel-tal':talPick=null;render();break;
+ case 'confirm-tal':{const id=talPick!;const get=(k:string)=>(document.getElementById(k) as HTMLSelectElement|null)?.value;const target={die:get('tal-die'),index:Number(get('tal-index')),amount:Number(get('tal-amount')),delta:Number(get('tal-delta')),from:Number(get('tal-from')),to:Number(get('tal-to'))};talPick=null;apply(()=>useTalisman(r,id,target));break;}
  case 'buy':apply(()=>buyFeather(r,a as FeatherId));break;
  case 'sell':apply(()=>sellFeather(r,a as FeatherId));break;
  case 'up':{const ids=[...r.feathers],i=ids.indexOf(a as FeatherId);if(i>0){[ids[i-1],ids[i]]=[ids[i],ids[i-1]];apply(()=>reorderFeathers(r,ids));}break;}

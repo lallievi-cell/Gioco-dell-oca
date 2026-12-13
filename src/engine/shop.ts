@@ -1,9 +1,9 @@
 import {bounded} from './rng.ts';
 import type {RngState} from './rng.ts';
-import {FEATHERS,SEALS} from './content.ts';
-import type {FeatherId,SealId} from './content.ts';
+import {FEATHERS,SEALS,TALISMANS} from './content.ts';
+import type {FeatherId,SealId,TalismanId} from './content.ts';
 import type {Face,Material} from './bag.ts';
-export type Shop=Readonly<{feathers:readonly FeatherId[];seals:readonly SealId[];faceOffers:readonly Face[];materialOffers:readonly Material[];forged:boolean;rerolls:number}>;
+export type Shop=Readonly<{feathers:readonly FeatherId[];seals:readonly SealId[];talismans?:readonly TalismanId[];faceOffers:readonly Face[];materialOffers:readonly Material[];forged:boolean;rerolls:number}>;
 export function stock(rng:RngState,owned:readonly FeatherId[],retired:readonly FeatherId[],rerolls=0,forged=false){
   let state=rng;
   function pick<T>(pool:readonly T[],count:number):T[]{
@@ -21,12 +21,12 @@ export function stock(rng:RngState,owned:readonly FeatherId[],retired:readonly F
     const chosen=pick(matching,1)[0];offers.push(chosen.id);pool.splice(pool.indexOf(chosen),1);
   }
   const sealPool=SEALS.map(x=>x.id),sealOffers:SealId[]=[];
-  while(sealPool.length&&sealOffers.length<2){
+  while(sealPool.length&&sealOffers.length<1){
     const weights=sealPool.map(id=>id==='S06'||id==='S07'?1:2);
     const x=bounded(state,weights.reduce((a,b)=>a+b,0));state=x.state;let v=x.value,i=0;
     for(;i<weights.length-1;i++){if(v<weights[i])break;v-=weights[i];}
     sealOffers.push(sealPool.splice(i,1)[0]);
   }
-  const shop:Shop={feathers:offers,seals:sealOffers,faceOffers:pick<Face>([-4,-3,-2,0,1,2,3,4,5,6,8,9,'goose','wild','2x'],3),materialOffers:pick<Material>(['wood','brass','glass','lead','ivory','jade'],3),forged,rerolls};
+  const shop:Shop={feathers:offers,seals:sealOffers,talismans:pick(TALISMANS.map(x=>x.id),1),faceOffers:pick<Face>([-4,-3,-2,0,1,2,3,4,5,6,8,9,'goose','wild','2x'],3),materialOffers:pick<Material>(['wood','brass','glass','lead','ivory','jade'],3),forged,rerolls};
   return {shop,state};
 }

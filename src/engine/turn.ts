@@ -10,7 +10,7 @@ import {featherEffects} from './modifiers.ts';
 export type Contract='even'|'single'|'seven'|'double';
 export type RollFace=Readonly<{id:string;index?:number;faces?:readonly Face[];face:Face;resolved:number|'2x';material:Material;maximum:number|null;loan:boolean}>;
 export type LandEcho=Readonly<{bonusP:number;effects:readonly FactorEffect[]}>;
-export type TurnInput=Readonly<{position:number;score:bigint;target:bigint;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;roll:readonly RollFace[];rule?:'none'|'wind'|'silence'|'heavy'|'inquisitor';previousMovement?:number|null;galeotto?:boolean;becchino?:boolean;feathers?:readonly FeatherId[];seals?:Seals;counters?:Readonly<Partial<Record<FeatherId,number>>>;usedMeridians?:readonly number[];previousEcho?:LandEcho}>;
+export type TurnInput=Readonly<{position:number;score:bigint;target:bigint;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;roll:readonly RollFace[];rule?:'none'|'wind'|'silence'|'heavy'|'inquisitor';previousMovement?:number|null;galeotto?:boolean;becchino?:boolean;feathers?:readonly FeatherId[];seals?:Seals;counters?:Readonly<Partial<Record<FeatherId,number>>>;usedMeridians?:readonly number[];previousEcho?:LandEcho;talismanBonus?:Readonly<{passi?:number;flint?:boolean;key?:boolean;cloak?:boolean;salt?:string;shift?:number}>}>;
 export type Choice=Readonly<{id:string;kind:'gate'|'inn'|'prison'|'fork';options:readonly string[]}>;
 export type TurnEvent=Readonly<{type:string;position:number;detail?:string}>;
 export type TurnResult=Readonly<{kind:'done';position:number;score:bigint;passi:string;factor:string;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;movement:number;entered:boolean;exact:boolean;distance:number;secondary:number;gooseCount:number;recover:boolean;usedMeridians:readonly number[];echo:LandEcho;events:readonly TurnEvent[]}>;
@@ -53,6 +53,8 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
     if(!options.includes(value))throw Error('invalid choice '+id);
     ev('choice',value);return value;
   }
+  bonusP+=BigInt(input.talismanBonus?.passi??0);
+  if(input.talismanBonus?.flint)times(2,1,'T05');
   if(input.roll.length===1)plus(2,'mira');
   if(isDouble(input.roll))plus(3,'double');
   if(input.resets)times(2**input.resets,1,'skeleton buff');
@@ -63,10 +65,11 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
     if(d.material==='brass'&&!d.loan)grant(d.maximum!==null&&d.resolved===d.maximum?3:1);
   }
   let movement=resolveMovement(input.roll.map(x=>x.resolved),input.roll.filter(x=>x.material==='lead').length);
-  if(input.rule==='wind'&&movement>=10)movement--;
-  let zero=input.rule==='inquisitor'&&input.previousMovement===movement;
+  if(input.rule==='wind'&&!input.talismanBonus?.cloak&&movement>=10)movement--;
+  movement=Math.max(-36,Math.min(36,movement+(input.talismanBonus?.shift??0)));
+  let zero=input.rule==='inquisitor'&&!input.talismanBonus?.cloak&&input.previousMovement===movement;
   if(input.contract){
-    if(contractSuccess(input.contract,input.roll,movement)){
+    if(input.talismanBonus?.key||contractSuccess(input.contract,input.roll,movement)){
       ev('contract','success');
       if(input.contract==='even'||input.contract==='single'){bonusP+=100n;times(2,1,'well');addTurns(1);}
       else{times(3,1,'prison');grant(6);}
@@ -138,7 +141,7 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
     const tile=tileAt(position);
     const kind=input.becchino&&position===35?'skeleton':tile.kind;
     finalLand=position;echo={bonusP:0,effects:[]};ev('land',kind);sealEffect(true);
-    const asleep=input.rule==='silence'&&[5,14,23,32,41,50,59].includes(position);
+    const asleep=input.rule==='silence'&&!input.talismanBonus?.cloak&&[5,14,23,32,41,50,59].includes(position);
     const virtualGoose=kind==='standard'&&virtual;
     if(virtualGoose)virtual=false;
     if((kind==='goose'&&!asleep)||virtualGoose){

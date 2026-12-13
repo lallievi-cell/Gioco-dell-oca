@@ -2,10 +2,10 @@ import {createStreams,bounded} from './rng.ts';
 import type {Streams} from './rng.ts';
 import {startingBag,draw,rollDice,settle,ensureMinimum,resetBag,assertBag} from './bag.ts';
 import type {Bag,Face,Material} from './bag.ts';
-import {blow} from './bag.ts';
+import {blow,opposite} from './bag.ts';
 import {BOARD,tileAt} from './board.ts';
-import {feather,seal} from './content.ts';
-import type {FeatherId,SealId,Seals} from './content.ts';
+import {feather,seal,talisman,SEALS} from './content.ts';
+import type {FeatherId,SealId,Seals,TalismanId} from './content.ts';
 import {stock} from './shop.ts';
 import type {Shop} from './shop.ts';
 import {roundTarget,reward} from './score.ts';
@@ -13,8 +13,9 @@ import {resolveTurn} from './turn.ts';
 import type {TurnInput,TurnResult,TurnPending,RollFace,Contract,LandEcho} from './turn.ts';
 
 type Rule=NonNullable<TurnInput['rule']>;
-type Pending=Readonly<{input:TurnInput;choices:readonly string[];unresolved:readonly string[]}>;
-export type Run=Readonly<{seed:string;phase:'prep'|'adjust'|'choice'|'roundWon'|'won'|'lost';round:number;position:number;score:bigint;target:bigint;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;previousMovement:number|null;rule:Rule;bag:Bag;rng:Streams;completed:readonly bigint[];pending:Pending|null;choice:TurnPending['choice']|null;last:TurnResult|null;feathers:readonly FeatherId[];retired:readonly FeatherId[];seals:Seals;shop:Shop|null;blows:number;counters?:Readonly<Partial<Record<FeatherId,number>>>;usedMeridians?:readonly number[];previousEcho?:LandEcho}>;
+export type PrepBonus=NonNullable<TurnInput['talismanBonus']>&Readonly<{lock?:{id:string;index:number};used?:readonly TalismanId[];blew?:boolean}>;
+type Pending=Readonly<{adjusted?:boolean;input:TurnInput;choices:readonly string[];unresolved:readonly string[]}>;
+export type Run=Readonly<{seed:string;phase:'prep'|'adjust'|'choice'|'roundWon'|'won'|'lost';round:number;position:number;score:bigint;target:bigint;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;previousMovement:number|null;rule:Rule;bag:Bag;rng:Streams;completed:readonly bigint[];pending:Pending|null;choice:TurnPending['choice']|null;last:TurnResult|null;feathers:readonly FeatherId[];retired:readonly FeatherId[];seals:Seals;shop:Shop|null;blows:number;counters?:Readonly<Partial<Record<FeatherId,number>>>;usedMeridians?:readonly number[];previousEcho?:LandEcho;talismans?:readonly TalismanId[];prepBonus?:PrepBonus}>;
 export const trayCapacity=(run:Run)=>run.feathers.includes('F020')?4:3;
 export const selectionLimit=(run:Run)=>run.rule==='heavy'?2:run.feathers.includes('F020')?3:2;
 const rules:Rule[]=['none','wind','none','silence','wind','heavy','inquisitor','silence'];
@@ -26,12 +27,15 @@ export function newRun(seed:string):Run {
 export function startRoll(run:Run,ids:readonly string[]):Run {
   if(run.phase!=='prep'||run.turns<=0)throw Error('not ready');
   if(run.rule==='heavy'&&ids.length!==2)throw Error('heavy requires two');
+  const lock=run.prepBonus?.lock;
+  if(lock&&!ids.includes(lock.id))throw Error('Devi lanciare il dado bloccato dalla Bussola');
   const roll=rollDice(run.bag,run.rng.roll,ids,selectionLimit(run));
   const faces:RollFace[]=roll.results.map(r=>{
     const die=run.bag.dice[r.id],nums=die.faces.filter((f):f is number=>typeof f==='number');
-    return {id:r.id,index:r.index,faces:die.faces,face:r.face,resolved:r.face==='wild'?1:r.face==='goose'?3:r.face,material:r.material,maximum:nums.length?Math.max(...nums):null,loan:die.loan};
+    const index=lock?.id===r.id?lock.index:r.index,face=die.faces[index];
+    return {id:r.id,index,faces:die.faces,face,resolved:face==='wild'?1:face==='goose'?3:face,material:r.material,maximum:nums.length?Math.max(...nums):null,loan:die.loan};
   });
-  const input:TurnInput={position:run.position,score:run.score,target:run.target,turns:run.turns-1,coins:run.coins,roundBonus:run.roundBonus,resets:run.resets,contract:run.contract,roll:faces,rule:run.rule,previousMovement:run.previousMovement,feathers:run.feathers,seals:run.seals,counters:run.counters??{},usedMeridians:run.usedMeridians??[],previousEcho:run.previousEcho};
+  const input:TurnInput={position:run.position,score:run.score,target:run.target,turns:run.turns-1,coins:run.coins,roundBonus:run.roundBonus,resets:run.resets,contract:run.contract,roll:faces,rule:run.rule,previousMovement:run.previousMovement,feathers:run.feathers,seals:run.seals,counters:run.counters??{},usedMeridians:run.usedMeridians??[],previousEcho:run.previousEcho,talismanBonus:run.prepBonus??{}};
   const pending={input,choices:[],unresolved:faces.filter(f=>f.face==='wild').map(f=>f.id)};
   return {...run,phase:'adjust',turns:run.turns-1,pending,rng:{...run.rng,roll:roll.state}};
 }
@@ -47,7 +51,7 @@ function advance(run:Run,p:Pending):Run {
   const broken:string[]=[];
   let dice={...run.bag.dice};
   for(const r of p.input.roll){
-    if(r.material==='glass'){const x=bounded(effects,4);effects=x.state;if(x.value===0)broken.push(r.id);}
+    if(r.material==='glass'){const x=bounded(effects,4);effects=x.state;if(x.value===0&&p.input.talismanBonus?.salt!==r.id)broken.push(r.id);}
     if(r.material==='jade'&&result.gooseCount>0&&typeof r.face==='number'&&r.face<9){
       if(r.index!==undefined){const die=dice[r.id];dice[r.id]={...die,faces:die.faces.map((f,i)=>i===r.index&&typeof f==='number'?Math.min(9,f+1):f)};}
     }
@@ -86,7 +90,7 @@ function advance(run:Run,p:Pending):Run {
   let shop:Shop|null=null;
   if(phase==='roundWon'){const s=stock(rng.shop,run.feathers,run.retired);shop=s.shop;rng={...rng,shop:s.state};}
   assertBag(bag);
-  return {...run,usedMeridians:result.usedMeridians,previousEcho:result.echo,counters,seals,shop,phase,position:result.position,score:nextScore,turns:result.turns,coins:result.coins+payout,roundBonus:result.roundBonus,resets:result.resets,contract:result.contract,previousMovement:result.movement,completed,bag,rng,pending:null,choice:null,last:result};
+  return {...run,prepBonus:{},usedMeridians:result.usedMeridians,previousEcho:result.echo,counters,seals,shop,phase,position:result.position,score:nextScore,turns:result.turns,coins:result.coins+payout,roundBonus:result.roundBonus,resets:result.resets,contract:result.contract,previousMovement:result.movement,completed,bag,rng,pending:null,choice:null,last:result};
 }
 export function confirmRoll(run:Run):Run {
   if(run.phase!=='adjust'||!run.pending||run.pending.unresolved.length)throw Error('roll not ready');
@@ -103,9 +107,9 @@ export function nextRound(run:Run):Run {
 }
 
 export function useBlow(run:Run,ids:readonly string[]):Run {
-  if(run.phase!=='prep'||run.blows<=0)throw Error('no blow');
+  if(run.phase!=='prep'||run.blows<=0||run.prepBonus?.flint||ids.includes(run.prepBonus?.lock?.id??''))throw Error('Soffio non disponibile');
   const b=blow(run.bag,run.rng.bag,ids,trayCapacity(run));
-  return {...run,blows:run.blows-1,bag:b.bag,rng:{...run.rng,bag:b.state}};
+  return {...run,prepBonus:{...run.prepBonus,blew:true},blows:run.blows-1,bag:b.bag,rng:{...run.rng,bag:b.state}};
 }
 function purchased(run:Run){return run.feathers.includes('F079')?{...run.counters,F079:(run.counters?.F079??0)+1}:run.counters??{};}
 function shopOf(run:Run):Shop{if(run.phase!=='roundWon'||!run.shop)throw Error('shop closed');return run.shop;}
@@ -157,4 +161,61 @@ export function forge(run:Run,action:ForgeAction):Run{
     }
   }
   assertBag(b);return {...run,counters:purchased(run),bag:b,coins:run.coins-5,shop:{...s,forged:true}};
+}
+
+export function buyTalisman(run:Run,id:TalismanId):Run{
+ const s=shopOf(run),t=talisman(id),owned=run.talismans??[];
+ if(!s.talismans?.includes(id)||owned.length>=2||run.coins<t.price)throw Error('Acquisto non valido');
+ return {...run,counters:purchased(run),coins:run.coins-t.price,talismans:[...owned,id],shop:{...s,talismans:s.talismans.filter(x=>x!==id)}};
+}
+export type TalismanTarget=Readonly<{die?:string;index?:number;amount?:number;delta?:number;from?:number;to?:number}>;
+export function useTalisman(run:Run,id:TalismanId,target:TalismanTarget={}):Run{
+ const spec=talisman(id),owned=run.talismans??[],slot=owned.indexOf(id);
+ if(slot<0||run.phase!==(spec.phase==='PREP'?'prep':'adjust'))throw Error('Talismano non disponibile');
+ const remove=owned.filter((_,i)=>i!==slot);
+ if(spec.phase==='ADJUST'){
+  const p=run.pending;if(!p||p.adjusted||p.unresolved.length)throw Error('Risolvi prima i Jolly; un intervento per lancio');
+  let input=p.input,unresolved=[...p.unresolved];
+  const die=input.roll.find(x=>x.id===target.die);
+  if(id==='T07'){
+   if(target.delta!==1&&target.delta!==-1)throw Error('Scegli +1 o -1');
+   input={...input,talismanBonus:{...input.talismanBonus,shift:target.delta}};
+  }else if(id==='T04'){
+   if(!die||die.index===undefined)throw Error('Scegli un dado lanciato');
+   const index=opposite(die.index),face=run.bag.dice[die.id].faces[index];
+   const resolved=face==='wild'?1:face==='goose'?3:face;
+   input={...input,roll:input.roll.map(x=>x.id===die.id?{...x,index,face,resolved}:x)};
+   if(face==='wild')unresolved.push(die.id);
+  }else if(id==='T13'){
+   if(!die||typeof die.resolved!=='number'||(target.delta!==1&&target.delta!==-1)||die.resolved+target.delta< -4||die.resolved+target.delta>9)throw Error('Calibrazione non valida');
+   const resolved=die.resolved+target.delta;
+   input={...input,roll:input.roll.map(x=>x.id===die.id?{...x,resolved}:x)};
+  }else throw Error('Talismano post-lancio sconosciuto');
+  return {...run,talismans:remove,pending:{...p,input,unresolved,adjusted:true}};
+ }
+ const b=run.prepBonus??{},used=b.used??[];
+ if(used.includes(id))throw Error('Talismano già usato in questo turno');
+ let n:Run={...run,talismans:remove,prepBonus:{...b,used:[...used,id]}};
+ const bonus=(patch:Partial<PrepBonus>)=>{n={...n,prepBonus:{...n.prepBonus,...patch}};};
+ const die=target.die&&run.bag.tray.includes(target.die)?run.bag.dice[target.die]:null;
+ switch(id){
+ case 'T01':if(!die||!Number.isInteger(target.index)||target.index!<0||target.index!>5)throw Error('Scegli dado e faccia');bonus({lock:{id:die.id,index:target.index!}});break;
+ case 'T02':{if(run.position===0||tileAt(run.position).kind!=='standard'||run.seals[run.position])throw Error('Serve una casella standard vuota');const x=bounded(run.rng.effects,SEALS.length);n={...n,seals:{...run.seals,[run.position]:SEALS[x.value].id},rng:{...run.rng,effects:x.state}};break;}
+ case 'T03':if(run.turns>=24)throw Error('Lanci già al massimo');n={...n,turns:Math.min(24,run.turns+2)};break;
+ case 'T05':if(b.blew)throw Error('Hai già usato il Soffio');bonus({flint:true});break;
+ case 'T06':if(!Number.isInteger(target.amount)||target.amount!<1||target.amount!>Math.min(10,run.coins))throw Error('Ducati non validi');n={...n,coins:run.coins-target.amount!};bonus({passi:(b.passi??0)+20*target.amount!});break;
+ case 'T08':n={...n,coins:run.coins+3};break;
+ case 'T09':if(!run.contract)throw Error('Nessun contratto');bonus({key:true});break;
+ case 'T10':bonus({passi:(b.passi??0)+50});break;
+ case 'T11':if(!['wind','inquisitor','silence'].includes(run.rule))throw Error('Nessun malus neutralizzabile');bonus({cloak:true});break;
+ case 'T12':if(!die||die.material!=='glass')throw Error('Scegli un dado di vetro');bonus({salt:die.id});break;
+ case 'T14':if(run.blows>=4)throw Error('Soffi già al massimo');n={...n,blows:run.blows+1};break;
+ case 'T15':{
+   const from=target.from!,to=target.to!;if(!run.seals[from]||!Number.isInteger(to)||to<1||to>62||tileAt(to).kind!=='standard'||run.seals[to])throw Error('Scegli sigillo e destinazione vuota');
+   const seals={...run.seals,[to]:run.seals[from]};delete seals[from];
+   n={...n,seals,usedMeridians:(run.usedMeridians??[]).map(x=>x===from?to:x)};break;
+ }
+ default:throw Error('Talismano pre-lancio sconosciuto');
+ }
+ return n;
 }

@@ -640,3 +640,113 @@ export type SealId=typeof SEALS[number]['id'];
 export type Seals=Readonly<Partial<Record<number,SealId>>>;
 export function feather(id:string){const x=FEATHERS.find(f=>f.id===id);if(!x)throw Error('unknown feather');return x;}
 export function seal(id:string){const x=SEALS.find(f=>f.id===id);if(!x)throw Error('unknown seal');return x;}
+
+export const TALISMANS=[
+  {
+    "id": "T01",
+    "name": "Bussola d'Ottone",
+    "price": 4,
+    "phase": "PREP",
+    "description": "Blocca una faccia di un dado selezionato per prossimo roll (consuma comunque RNG di quel dado; selezione bloccata)."
+  },
+  {
+    "id": "T02",
+    "name": "Colla di Resina",
+    "price": 3,
+    "phase": "PREP",
+    "description": "Installa sigillo casuale da pool su standard vuota attuale; disabilitato altrimenti."
+  },
+  {
+    "id": "T03",
+    "name": "Clessidra Rotta",
+    "price": 4,
+    "phase": "PREP",
+    "description": "+2 lanci entro cap."
+  },
+  {
+    "id": "T04",
+    "name": "Lima del Baro",
+    "price": 3,
+    "phase": "ADJUST",
+    "description": "Capovolge un dado lanciato alla faccia opposta fisica; se Jolly riapre scelta."
+  },
+  {
+    "id": "T05",
+    "name": "Pietra Focaia",
+    "price": 3,
+    "phase": "PREP",
+    "description": "×2 F prossimo roll; solo se nessun Soffio speso da inizio PREP, blocca Soffio sino al roll."
+  },
+  {
+    "id": "T06",
+    "name": "Borsa Pesante",
+    "price": 2,
+    "phase": "PREP",
+    "description": "Scegli 1..min(10,saldo) Ducati, paga e ottieni +20 P ciascuno al prossimo roll."
+  },
+  {
+    "id": "T07",
+    "name": "Filo Rosso",
+    "price": 3,
+    "phase": "ADJUST",
+    "description": "Movimento iniziale +1 o -1 a scelta, dopo modificatori, entro clamp."
+  },
+  {
+    "id": "T08",
+    "name": "Moneta Fortunata",
+    "price": 2,
+    "phase": "PREP",
+    "description": "+3 Ducati immediati (prezzo basso per premiare acquisizione; da testare)."
+  },
+  {
+    "id": "T09",
+    "name": "Chiave di Rame",
+    "price": 3,
+    "phase": "PREP",
+    "description": "Se contratto pendente, garantisce successo prossimo roll."
+  },
+  {
+    "id": "T10",
+    "name": "Gesso",
+    "price": 2,
+    "phase": "PREP",
+    "description": "Applica +50 P prossimo roll."
+  },
+  {
+    "id": "T11",
+    "name": "Mantello",
+    "price": 4,
+    "phase": "PREP",
+    "description": "Ignora un malus numerico della regola del Giro nel prossimo turno; non ignora vincoli di selezione o Mietitore."
+  },
+  {
+    "id": "T12",
+    "name": "Sale",
+    "price": 3,
+    "phase": "PREP",
+    "description": "Impedisce rottura di un Vetro scelto per prossimo roll, se lanciato."
+  },
+  {
+    "id": "T13",
+    "name": "Calibro",
+    "price": 3,
+    "phase": "ADJUST",
+    "description": "Cambia valore risolto di una faccia numerica di ±1, clamp -4..9; non modifica faccia stampata."
+  },
+  {
+    "id": "T14",
+    "name": "Sacchetto di Riserva",
+    "price": 3,
+    "phase": "PREP",
+    "description": "+1 Soffio, massimo 4."
+  },
+  {
+    "id": "T15",
+    "name": "Ceralacca",
+    "price": 4,
+    "phase": "PREP",
+    "description": "Sposta un sigillo esistente su un'altra standard vuota; conserva ID e contatori Giro."
+  }
+] as const;
+export type TalismanId=typeof TALISMANS[number]['id'];
+export function talisman(id:string){const t=TALISMANS.find(x=>x.id===id);if(!t)throw Error('unknown talisman');return t;}
