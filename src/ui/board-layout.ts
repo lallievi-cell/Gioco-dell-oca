@@ -44,3 +44,24 @@ export function routeSamples(points:readonly Point[]):Point[]{
   for(let j=1;j<=6;j++){const t=j/6,t2=t*t,t3=t2*t;const component=(k:'x'|'y')=>.5*((2*b[k])+(-a[k]+c[k])*t+(2*a[k]-5*b[k]+4*c[k]-d[k])*t2+(-a[k]+3*b[k]-3*c[k]+d[k])*t3);out.push({x:component('x'),y:component('y')});}
  }return out;
 }
+
+export type CameraPose=Readonly<{scale:number;x:number;y:number}>;
+/** Camera translation in CSS pixels. Both the visual canvas and the SVG hit map use this pose. */
+export function cameraPose(point:Point,width:number,height:number,scale:number):CameraPose{
+ if(!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)return {scale:1,x:0,y:0};
+ const s=Math.max(1,Math.min(1.85,Number.isFinite(scale)?scale:1));
+ if(s===1)return {scale:1,x:0,y:0};
+ const fit=Math.min(width/BOARD_WIDTH,height/BOARD_HEIGHT),w=BOARD_WIDTH*fit,h=BOARD_HEIGHT*fit;
+ const clamp=(n:number,limit:number)=>Math.max(-limit,Math.min(limit,n));
+ return {scale:s,x:clamp((BOARD_WIDTH/2-point.x)*fit*s,Math.max(0,(w*s-width)/2)),y:clamp((BOARD_HEIGHT/2-point.y)*fit*s,Math.max(0,(h*s-height)/2))};
+}
+export function pavingJoints(points:readonly Point[]):{a:Point;b:Point}[]{
+ const samples=routeSamples(points),out:{a:Point;b:Point}[]=[];
+ let travelled=0;
+ for(let i=1;i<samples.length;i++){
+  const a=samples[i-1],b=samples[i],d=distance(a,b);travelled+=d;
+  if(travelled<10||d===0)continue;travelled=0;
+  const nx=-(b.y-a.y)/d*5,ny=(b.x-a.x)/d*5;
+  out.push({a:{x:b.x+nx,y:b.y+ny},b:{x:b.x-nx,y:b.y-ny}});
+ }return out;
+}

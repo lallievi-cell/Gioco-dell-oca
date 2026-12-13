@@ -345,3 +345,18 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 
 /* Organic spiral: restrained carved trail and integrated numbering. */
 .atlas-board .route-shadow,.scenic-board .route-shadow{stroke-width:12;opacity:.8}.atlas-board .route-edge,.scenic-board .route-edge{stroke:#927c50;stroke-width:8}.atlas-board .route-bed,.scenic-board .route-bed{stroke:#494237;stroke-width:5}.atlas-board .route-progress,.scenic-board .route-progress{stroke:#e6bf70;stroke-width:3.4}.atlas-board .num,.atlas-board .painted .num{font-size:10.8px}.atlas-board .tile-number-plate,.atlas-board .atlas-number-plate,.atlas-board .landmark .tile-number-plate{fill:#191b17;stroke-width:.65}.atlas-board .atlas-arrow{opacity:.64;stroke-width:1.2}.atlas-board .pawn-halo{stroke-width:1.8}.atlas-board .miniature-shadow{opacity:.75}
+
+/* Stone causeway and shared camera: the SVG remains the exact interaction plane. */
+.playable-board{position:relative;overflow:hidden;border-radius:10px;isolation:isolate}
+.playable-board>.atlas-board,.playable-board>.pixi-board-canvas{transform:translate(var(--board-pan-x,0px),var(--board-pan-y,0px)) scale(var(--board-zoom,1));transform-origin:50% 50%}
+.playable-board[data-camera=focus]{box-shadow:inset 0 0 0 1px #a38a59}
+.camera-button{min-width:50px}
+.atlas-board .route-shadow,.scenic-board .route-shadow{stroke:#100e0b;stroke-width:17;opacity:.6;transform:translateY(5px)}
+.atlas-board .route-wall{stroke:#69543a;stroke-width:13}
+.atlas-board .route-edge,.scenic-board .route-edge{stroke:#483a28;stroke-width:14}
+.atlas-board .route-bed,.scenic-board .route-bed{stroke:#b6a17b;stroke-width:11}
+.atlas-board .route-progress,.scenic-board .route-progress{stroke:#ffd98c;stroke-width:3;opacity:.85}
+.atlas-board .paving-joint{stroke:#5b4831;stroke-width:.85;opacity:.65}
+.atlas-board .num,.atlas-board .painted .num{font-size:12px}
+.atlas-scenic-shade{opacity:.20}
+.atlas-board .pawn-rim{fill:none;stroke:#ffd579;stroke-width:1.2;opacity:.8}

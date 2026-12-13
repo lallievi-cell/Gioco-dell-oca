@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {boardPoint,pawnPoint,routePoints,routePath,routeSamples,BOARD_WIDTH,BOARD_HEIGHT} from '../src/ui/board-layout.ts';
+import {boardPoint,pawnPoint,routePoints,routePath,routeSamples,cameraPose,pavingJoints,BOARD_WIDTH,BOARD_HEIGHT} from '../src/ui/board-layout.ts';
 test('organic spiral has 63 distinct evenly spaced waypoints and mirrored order',()=>{
  for(const mirror of [false,true]){
   const p=routePoints(mirror);assert.equal(p.length,64);
@@ -12,3 +12,6 @@ test('organic spiral has 63 distinct evenly spaced waypoints and mirrored order'
  }
  assert.deepEqual(boardPoint(1,true),boardPoint(63,false));assert.throws(()=>boardPoint(64));
 });
+
+test('camera remains clamped at all cells and returns exact overview',()=>{for(const mirror of [false,true])for(const point of routePoints(mirror)){assert.deepEqual(cameraPose(point,360,290,1),{scale:1,x:0,y:0});const p=cameraPose(point,360,290,1.7);assert.equal(p.scale,1.7);assert.ok(Math.abs(p.x)<=126.1&&Math.abs(p.y)<=102);}
+const joints=pavingJoints(routePoints());assert.ok(joints.length>100);for(const j of joints)assert.ok(Math.abs(Math.hypot(j.a.x-j.b.x,j.a.y-j.b.y)-10)<1e-8);});

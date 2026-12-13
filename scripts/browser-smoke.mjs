@@ -97,6 +97,15 @@ try{
   assert.equal(await page.locator('.tile-number-plate,.atlas-number-plate').count(),63);
   for(const key of art.tiles)await page.evaluate(async k=>{const img=new Image();img.src='./assets/tiles/'+k+'.webp';await img.decode();if(img.naturalWidth!==256||img.naturalHeight!==256)throw Error('wrong tile dimensions '+k);},key);
   await page.screenshot({path:'reports/screenshots/board-'+width+'x'+height+'.png'});
+  assert.ok(await page.locator('.paving-joint').count()>100);
+  await page.locator('[data-action="board-focus"]').click();
+  assert.equal(await page.locator('.playable-board').getAttribute('data-camera'),'focus');
+  await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-renderer')==='pixi-webgl');
+  const transforms=await page.locator('.playable-board').evaluate(w=>[...w.querySelectorAll('.atlas-board,.pixi-board-canvas')].map(e=>getComputedStyle(e).transform));
+  assert.equal(transforms[0],transforms[1]);
+  await page.screenshot({path:'reports/screenshots/board-focus-'+width+'x'+height+'.png'});
+  await page.locator('[data-action="board-focus"]').click();
+  assert.equal(await page.locator('.playable-board').getAttribute('data-camera'),'overview');
   for(const key of art.feathers)await page.evaluate(async k=>{const img=new Image();img.src='./assets/feathers/'+k+'.webp';await img.decode();if(img.naturalWidth!==384||img.naturalHeight!==320)throw Error('wrong feather dimensions '+k);},key);
   for(const key of art.seals)await page.evaluate(async k=>{const img=new Image();img.src='./assets/seals/'+k+'.webp';await img.decode();if(img.naturalWidth!==256||img.naturalHeight!==256)throw Error('wrong seal dimensions '+k);},key);
   for(const key of art.talismans)await page.evaluate(async k=>{const img=new Image();img.src='./assets/talismans/'+k+'.webp';await img.decode();if(img.naturalWidth!==320||img.naturalHeight!==320)throw Error('wrong talisman dimensions '+k);},key);

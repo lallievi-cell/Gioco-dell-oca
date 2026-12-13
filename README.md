@@ -57,3 +57,5 @@ Painted terrain texture manifest, bounded ambient particles and pulsing GPU gard
 Isometric landmark sprite layer with eight transparent raster assets, shadows, state rings, and fallback to original illustrations.
 
 Organic elliptical spiral with arc-length sampled waypoints, smooth shared route geometry and compact numbering. Game engine board unchanged.
+
+Stone causeway with paver joints and depth, y-sorted miniatures, matching optional follow camera for GPU and SVG.
