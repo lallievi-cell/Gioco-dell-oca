@@ -1,0 +1,2 @@
+# Alpha 0.6
+Six pawn setups/passives, unlocks via local profile credited once on finished runs (win/loss). Old saves default to Classic and zero missing metrics, no retroactive reconstructing. Initial Artisan seals do not count toward unlocks; purchased or newly created seals do. Baro free flip shares intervention limit. Alchemist gift uses effects RNG. Becchino run multiplier uses exact rational; special 35 excluded from new seal placement. No ascensions, challenges or full boss rules yet. UI provisional; no visual browser test in this change.

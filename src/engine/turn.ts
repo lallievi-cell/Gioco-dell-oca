@@ -10,7 +10,7 @@ import {featherEffects} from './modifiers.ts';
 export type Contract='even'|'single'|'seven'|'double';
 export type RollFace=Readonly<{id:string;index?:number;faces?:readonly Face[];face:Face;resolved:number|'2x';material:Material;maximum:number|null;loan:boolean}>;
 export type LandEcho=Readonly<{bonusP:number;effects:readonly FactorEffect[]}>;
-export type TurnInput=Readonly<{position:number;score:bigint;target:bigint;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;roll:readonly RollFace[];rule?:'none'|'wind'|'silence'|'heavy'|'inquisitor';previousMovement?:number|null;galeotto?:boolean;becchino?:boolean;feathers?:readonly FeatherId[];seals?:Seals;counters?:Readonly<Partial<Record<FeatherId,number>>>;usedMeridians?:readonly number[];previousEcho?:LandEcho;talismanBonus?:Readonly<{passi?:number;flint?:boolean;key?:boolean;cloak?:boolean;salt?:string;shift?:number}>}>;
+export type TurnInput=Readonly<{position:number;score:bigint;target:bigint;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;roll:readonly RollFace[];rule?:'none'|'wind'|'silence'|'heavy'|'inquisitor';previousMovement?:number|null;galeotto?:boolean;becchino?:boolean;runResets?:number;feathers?:readonly FeatherId[];seals?:Seals;counters?:Readonly<Partial<Record<FeatherId,number>>>;usedMeridians?:readonly number[];previousEcho?:LandEcho;talismanBonus?:Readonly<{passi?:number;flint?:boolean;key?:boolean;cloak?:boolean;salt?:string;shift?:number}>}>;
 export type Choice=Readonly<{id:string;kind:'gate'|'inn'|'prison'|'fork';options:readonly string[]}>;
 export type TurnEvent=Readonly<{type:string;position:number;detail?:string}>;
 export type TurnResult=Readonly<{kind:'done';position:number;score:bigint;passi:string;factor:string;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;movement:number;entered:boolean;exact:boolean;distance:number;secondary:number;gooseCount:number;recover:boolean;usedMeridians:readonly number[];echo:LandEcho;events:readonly TurnEvent[]}>;
@@ -58,6 +58,7 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
   if(input.roll.length===1)plus(2,'mira');
   if(isDouble(input.roll))plus(3,'double');
   if(input.resets)times(2**input.resets,1,'skeleton buff');
+  if(input.becchino&&input.runResets){effects.push({op:'multiply',amount:rat(115n**BigInt(input.runResets),100n**BigInt(input.runResets)),source:'Becchino'});}
   for(const d of input.roll){
     if(d.face===0)plus(4,'zero face');
     if(d.material==='glass')times(2,1,'glass');
