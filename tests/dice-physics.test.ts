@@ -1,0 +1,14 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {Quaternion,Vector3} from 'three';
+import {NORMALS,topIndex,faceOffset,simulateThrow,restingQuaternion} from '../src/ui/dice-physics.ts';
+test('all six fixed faces preserve opposite index, and exact result is visible',()=>{
+ for(let i=0;i<6;i++){assert.deepEqual(NORMALS[i].map(v=>v===0?0:-v),[...NORMALS[5-i]]);assert.equal(topIndex(restingQuaternion(i)),i);
+ for(let j=0;j<6;j++){const q=new Quaternion().setFromUnitVectors(new Vector3(...NORMALS[j]),new Vector3(0,1,0));assert.equal(topIndex(q.clone().multiply(faceOffset(q,i))),i);}}
+});
+test('real physics simulation lands on each requested face without changing the trajectory',()=>{
+ for(const wanted of [[0],[5,2],[4,1,3]]){const sim=simulateThrow(wanted,9137);assert.ok(sim,'settled physical simulation');assert.deepEqual(sim.topIndices,wanted);
+ assert.ok(sim.frames.length>100);const end=sim.frames.at(-1)!;
+ for(let i=0;i<wanted.length;i++){assert.equal(topIndex(new Quaternion(...end[i].quaternion).multiply(sim.offsets[i])),wanted[i]);assert.ok(end[i].position[1]<.56);}
+ }
+});

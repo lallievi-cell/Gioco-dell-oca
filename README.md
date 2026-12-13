@@ -65,3 +65,5 @@ Player-facing copy: 159 authored catalog entries. Growing relics display their c
 Contextual dice/material guide, contract rewards, action availability and forge material explanations.
 
 Actual effect audit: per-feather base points, multiplier operations, generated coins and growth; direct seal bonuses and settlement effects. Historical saves remain compatible.
+
+Three.js/Cannon physical dice tray; immutable engraved face textures, exact index alignment by cube symmetry, skip and reduced-motion support. Engine RNG unchanged.

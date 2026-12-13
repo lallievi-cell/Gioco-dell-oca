@@ -1,0 +1,60 @@
+import {Quaternion,Vector3} from 'three';
+import {World,Body,Box,Vec3} from 'cannon-es';
+// The engine uses opposite(index) = 5-index. This is the permanent face layout.
+export const NORMALS=[[0,1,0],[1,0,0],[0,0,1],[0,0,-1],[-1,0,0],[0,-1,0]] as const;
+export type Pose={position:[number,number,number];quaternion:[number,number,number,number]};
+export type Throw={frames:Pose[][];offsets:Quaternion[];topIndices:number[]};
+const up=new Vector3(0,1,0);
+const normal=(i:number)=>new Vector3(...NORMALS[i]);
+export function topIndex(q:Quaternion):number{
+ let best=0,height=-Infinity;
+ for(let i=0;i<6;i++){const y=normal(i).applyQuaternion(q).y;if(y>height){height=y;best=i;}}
+ return best;
+}
+export function faceOffset(final:Quaternion,wanted:number):Quaternion{
+ if(!Number.isInteger(wanted)||wanted<0||wanted>5)throw RangeError('face index');
+ const actual=topIndex(final),axis=normal(actual);
+ const base=new Quaternion().setFromUnitVectors(normal(wanted),axis);
+ // Only a constant symmetry of the cube. Never change a texture or steer physics mid-roll.
+ // Choose among the four equivalent rotations so that the top mark is readable.
+ const labelUp=new Vector3(0,1,0).applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0,0,1),normal(wanted)));
+ let best=base,score=-Infinity;
+ for(let i=0;i<4;i++){const q=new Quaternion().setFromAxisAngle(axis,i*Math.PI/2).multiply(base);const v=labelUp.clone().applyQuaternion(q).applyQuaternion(final);const s=-v.z;if(s>score){score=s;best=q;}}
+ return best;
+}
+function capture(bodies:Body[]):Pose[]{return bodies.map(b=>({position:[b.position.x,b.position.y,b.position.z],quaternion:[b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w]}));}
+function attempt(count:number,seed:number){
+ const world=new World({gravity:new Vec3(0,-18,0),allowSleep:true});
+ world.defaultContactMaterial.friction=.48;world.defaultContactMaterial.restitution=.31;
+ world.solver.iterations=18;
+ const fixed=(x:number,y:number,z:number,a:number,b:number,c:number)=>{const body=new Body({mass:0,shape:new Box(new Vec3(a,b,c)),position:new Vec3(x,y,z)});world.addBody(body);};
+ fixed(0,-.12,0,3.8,.12,2.4);
+ for(const x of [-3.88,3.88])fixed(x,1,0,.08,1.3,2.5);
+ for(const z of [-2.48,2.48])fixed(0,1,z,3.9,1.3,.08);
+ let state=seed>>>0;
+ const rnd=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
+ const bodies=Array.from({length:count},(_,i)=>{
+  const x=(i-(count-1)/2)*1.32;
+  const body=new Body({mass:1,shape:new Box(new Vec3(.5,.5,.5)),position:new Vec3(x,1.85+i*.12,-1.2),velocity:new Vec3(-x*.45+(rnd()-.5)*1.6,1.1+rnd(),3.4+rnd()*1.1),angularVelocity:new Vec3(8+rnd()*6,3+rnd()*9,5+rnd()*7),linearDamping:.28,angularDamping:.30,allowSleep:true,sleepSpeedLimit:.18,sleepTimeLimit:.22});
+  body.quaternion.setFromEuler(rnd()*6.28,rnd()*6.28,rnd()*6.28);
+  world.addBody(body);return body;
+ });
+ const frames:Pose[][]=[capture(bodies)];
+ for(let i=0;i<360;i++){
+  world.step(1/120);world.step(1/120);frames.push(capture(bodies));
+  if(i>=100&&bodies.every(b=>b.position.y<.56&&b.velocity.length()<.10&&b.angularVelocity.length()<.12&&normal(topIndex(new Quaternion(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w))).applyQuaternion(new Quaternion(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w)).y>.997))return frames;
+ }
+ return null;
+}
+export function simulateThrow(indices:readonly number[],seed=9137):Throw|null{
+ if(indices.length<1||indices.length>3||indices.some(i=>!Number.isInteger(i)||i<0||i>5))throw RangeError('dice');
+ let frames:Pose[][]|null=null;
+ for(let i=0;i<4&&!frames;i++)frames=attempt(indices.length,seed+Math.imul(i,7919));
+ if(!frames)return null;
+ const last=frames.at(-1)!;
+ const offsets=last.map((p,i)=>faceOffset(new Quaternion(...p.quaternion),indices[i]));
+ const topIndices=last.map((p,i)=>topIndex(new Quaternion(...p.quaternion).multiply(offsets[i])));
+ if(topIndices.some((v,i)=>v!==indices[i]))throw Error('wrong die face');
+ return {frames,offsets,topIndices};
+}
+export function restingQuaternion(index:number){return faceOffset(new Quaternion(),index);}

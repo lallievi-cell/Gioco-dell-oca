@@ -131,6 +131,11 @@ try{
   assert.equal(await page.locator('.tray .die.selected').count(),1);
   await page.locator('[data-action="roll"]').click();
   assert.equal(await page.locator('.rolled-value').count(),1);
+  await page.waitForFunction(()=>document.querySelector('.dice-stage')?.getAttribute('data-dice-settled')==='true',{},{timeout:20000});
+  assert.equal(await page.locator('.dice-stage').getAttribute('data-dice-renderer'),'three-webgl');
+  const exactIndex=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');return load(localStorage).pending.input.roll.map(x=>x.index).join(',');});
+  assert.equal(await page.locator('.dice-stage').getAttribute('data-top-indices'),exactIndex);
+  assert.equal(await page.locator('.dice-3d-canvas').count(),1);
   await page.screenshot({path:'reports/screenshots/roll-'+width+'x'+height+'.png'});
   await page.locator('[data-action="confirm"]').click();
   await page.waitForFunction(()=>!document.querySelector('.motion-stage'));
