@@ -4,6 +4,22 @@ import {BOARD_WIDTH as W,BOARD_HEIGHT as H,routePoints} from './board-layout.ts'
 let app:Application|null=null,initializing:Promise<Application>|null=null,failed=false,revision=0;
 let host:HTMLElement|null=null,source:SVGSVGElement|null=null,pawn:Container|null=null,fx:Graphics|null=null,glow:Container|null=null;
 let moveTween:gsap.core.Tween|null=null;
+let ambientRaf=0,ambient:Graphics|null=null,ambientEpoch=0;
+let ambientLights:Container|null=null;
+const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+function stopAmbient(){cancelAnimationFrame(ambientRaf);ambientRaf=0;ambient=null;ambientLights=null;}
+function startAmbient(){
+ if(reduced()||document.hidden||!ambient||ambientRaf)return;
+ ambientEpoch=performance.now();let last=0;
+ const tick=(now:number)=>{ambientRaf=0;if(!host?.isConnected||!ambient||document.hidden||reduced())return;
+  if(now-last>=50){const t=(now-ambientEpoch)/1000;last=now;
+   ambient.clear();for(let i=0;i<18;i++){const x=17+(i*79.31+t*(3+i%3)*1.3)%(W-34),y=18+(i*47.83+Math.sin(t*.68+i)*8+H)%(H-36),alpha=.12+.26*(.5+.5*Math.sin(t*1.6+i*2));ambient.circle(x,y,.8+(i%3)*.35).fill({color:0xffe6a8,alpha});}
+   if(ambientLights)ambientLights.alpha=.65+.22*Math.sin(t*1.25);
+   frame();
+  }ambientRaf=requestAnimationFrame(tick);
+ };ambientRaf=requestAnimationFrame(tick);
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(ambientRaf);ambientRaf=0;}else startAmbient();});
 const textures=new Map<string,Texture>(),pending=new Map<string,Promise<Texture>>();
 const signColors:Record<string,number>={grain:0xd9b465,water:0x79bfc2,fire:0xda8b63,stone:0xbdb9ad};
 const imagePath=(e:Element|null)=>e?.getAttribute('href')??'';
@@ -30,13 +46,13 @@ async function boot(){
  })();
  return initializing;
 }
-function disable(){host?.classList.remove('gpu-ready');if(host)host.dataset.renderer='svg';app?.canvas.remove();host=null;source=null;pawn=null;fx=null;glow=null;}
+function disable(){stopAmbient();host?.classList.remove('gpu-ready');if(host)host.dataset.renderer='svg';app?.canvas.remove();host=null;source=null;pawn=null;fx=null;glow=null;}
 export function detach(){revision++;moveTween?.kill();moveTween=null;disable();}
 function frame(){if(!app||!host?.isConnected||!source?.isConnected)return;try{app.render();}catch{failed=true;disable();}}
 function sprite(url:string,w:number,h:number,x:number,y:number){const t=textures.get(url);if(!t)return null;const s=new Sprite(t);s.width=w;s.height=h;s.position.set(x,y);return s;}
 function shape(g:Graphics,x:number,y:number,size:number,r:number){return g.roundRect(x-size/2,y-size/2,size,size,r);}
 function stageFrom(svg:SVGSVGElement){
- const a=app!;for(const c of a.stage.removeChildren())c.destroy({children:true});
+ stopAmbient();const a=app!;for(const c of a.stage.removeChildren())c.destroy({children:true});
  const bg=new Container(),track=new Container(),tiles=new Container(),lighting=new Container(),tokenLayer=new Container(),effects=new Container();
  a.stage.addChild(bg,track,tiles,lighting,tokenLayer,effects);
  const base=new Graphics().roundRect(1,1,W-2,H-2,12).fill(0x211c18).stroke({color:0x6f4f31,width:2});
@@ -44,20 +60,25 @@ function stageFrom(svg:SVGSVGElement){
  // Fine engraving lines: decorative only, deterministic, no game RNG.
  for(let i=0;i<42;i++){const y=12+i*8;base.moveTo(12,y).bezierCurveTo(140,y+2,300,y-3,W-12,y).stroke({color:0xa98d62,width:.45,alpha:.09});}
  bg.addChild(base);
+ const scenic=sprite(imagePath(svg.querySelector('.atlas-landscape')),W-6,H-6,3,3);
+ if(scenic){const mask=new Graphics().roundRect(3,3,W-6,H-6,10).fill(0xffffff);bg.addChild(mask,scenic);scenic.mask=mask;
+  bg.addChild(new Graphics().roundRect(3,3,W-6,H-6,10).fill({color:0x171b18,alpha:.31}));
+  bg.addChild(new Graphics().roundRect(5,5,W-10,H-10,9).stroke({color:0xc2a16b,width:2}));}
+ const scenicMode=!!scenic;
  const cells=[...svg.querySelectorAll<SVGGElement>('.atlas-cell')];
  const mirror=Number(cells[0]?.getAttribute('data-x'))>100,points=routePoints(mirror);
  const position=Number(svg.getAttribute('data-current-position')??0);
- const route=new Graphics();path(route,points,0x0d0b09,18,.9);path(route,points,0x9b7447,13);path(route,points,0x54402e,10);path(route,points.slice(0,position+1),0xe0b76b,6);
+ const route=new Graphics();path(route,points,0x0d0b09,scenicMode?16:18,.8);path(route,points,scenicMode?0xbfa46b:0x9b7447,scenicMode?11:13,.95);path(route,points,scenicMode?0x74634a:0x54402e,scenicMode?7:10,.95);path(route,points.slice(0,position+1),0xf3cb74,5);
  for(let i=1;i<points.length;i++){const p=points[i],q=points[i-1],x=(p.x+q.x)/2,y=(p.y+q.y)/2,angle=Math.atan2(p.y-q.y,p.x-q.x);const arr=new Graphics().moveTo(-3,-3).lineTo(3,0).lineTo(-3,3).stroke({color:0xf0cd91,width:1.6});arr.position.set(x,y);arr.rotation=angle;track.addChild(arr);}
  track.addChildAt(route,0);
  const entry=points[0];track.addChild(new Graphics().circle(entry.x,entry.y,7).fill(0xc9a66a).stroke({color:0xffe6a3,width:1}));
- const garden=points[63];glow=new Container();const lamp=new Graphics().circle(garden.x,garden.y-2,24).fill({color:0xffd66a,alpha:.30});glow.addChild(lamp);glow.filters=[new BlurFilter({strength:6,quality:2})];lighting.addChild(glow);
+ const garden=points[63];glow=new Container();const lamp=new Graphics().circle(garden.x,garden.y-2,24).fill({color:0xffd66a,alpha:.30});glow.addChild(lamp);glow.filters=[new BlurFilter({strength:6,quality:2})];lighting.addChild(glow);ambientLights=glow;
  for(const cell of cells){
   const t=cell.querySelector<SVGRectElement>('.tile')!,p=Number(cell.dataset.position??cell.getAttribute('data-position')),size=number(t,'width'),x=number(t,'x'),y=number(t,'y'),cx=x+size/2,cy=y+size/2,r=number(t,'rx'),special=cell.classList.contains('landmark');
   const g=new Container(),sign=cell.getAttribute('data-glyph')??'',edge=signColors[sign]??0xe2bf78;
   g.addChild(shape(new Graphics(),cx,cy+2,size,r).fill(0x0e0b09),shape(new Graphics(),cx,cy,size,r).fill(0x33281e).stroke({color:edge,width:special?2:1.4}));
   const art=sprite(imagePath(cell.querySelector('.tile-art')),size-4,size-4,x+2,y+2);
-  if(art){const mask=shape(new Graphics(),cx,cy,size-4,Math.max(3,r-2)).fill(0xffffff);g.addChild(mask,art);art.mask=mask;if(!special)art.tint=0xddd4c6;}
+  if(art){const mask=shape(new Graphics(),cx,cy,size-4,Math.max(3,r-2)).fill(0xffffff);g.addChild(mask,art);art.mask=mask;if(!special)art.tint=scenicMode?0xc2b8a6:0xddd4c6;}
   else{const mark=label(sign.slice(0,1).toUpperCase(),15);mark.anchor.set(.5);mark.position.set(cx,cy-2);g.addChild(mark);}
   if(t.classList.contains('threatened'))g.addChild(shape(new Graphics(),cx,cy,size,r).fill({color:0xa63826,alpha:.54}).stroke({color:0xed785a,width:2}));
   else if(t.classList.contains('possible')||t.classList.contains('active')||t.classList.contains('sealed')){
@@ -74,7 +95,7 @@ function stageFrom(svg:SVGSVGElement){
  const pawnArt=sprite(imagePath(svg.querySelector('.atlas-pawn .pawn-art')),28,28,-14,-15);
  if(pawnArt)pawn.addChild(pawnArt);else{const t=label('✦',17);t.anchor.set(.5);pawn.addChild(t);}
  const anchor=svg.querySelector('[data-anchor="'+position+'"]');if(anchor)pawn.position.set(number(anchor,'data-x'),number(anchor,'data-y'));
- tokenLayer.addChild(pawn);fx=new Graphics();effects.addChild(fx);
+ tokenLayer.addChild(pawn);fx=new Graphics();ambient=new Graphics();effects.addChild(ambient,fx);
  const footer=label('✦  IL CAMMINO DEL VIANDANTE  ✦',8,0xc0a77c);footer.anchor.set(.5);footer.position.set(W/2,H-15);bg.addChild(footer);
  const progress=label(position+' / 63',10,0xe6cc94);progress.anchor.set(1,.5);progress.position.set(W-17,H-15);bg.addChild(progress);
 }
@@ -83,11 +104,11 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
  if(failed||new URLSearchParams(location.search).get('renderer')==='svg'){wrap.dataset.renderer='svg';return;}
  try{
   const a=await boot();
-  const urls=[...new Set([...svg.querySelectorAll('.tile-art,.seal-medallion,.pawn-art')].map(imagePath).filter(Boolean))];
+  const urls=[...new Set([...svg.querySelectorAll('.atlas-landscape,.tile-art,.seal-medallion,.pawn-art')].map(imagePath).filter(Boolean))];
   await Promise.all(urls.map(texture));
   if(stamp!==revision||!wrap.isConnected||!svg.isConnected)return;
   host?.classList.remove('gpu-ready');host=wrap;source=svg;wrap.prepend(a.canvas);
-  stageFrom(svg);a.render();wrap.classList.add('gpu-ready');wrap.dataset.renderer='pixi-webgl';
+  stageFrom(svg);a.render();wrap.classList.add('gpu-ready');wrap.dataset.renderer='pixi-webgl';wrap.dataset.scenery=svg.querySelector('.atlas-landscape')?'painted':'engraved';startAmbient();
  }catch(e){if(stamp===revision){failed=true;disable();wrap.dataset.renderer='svg';console.warn('Atlas: WebGL fallback',e);}}
 }
 export function active(svg:SVGSVGElement){return !failed&&source===svg&&!!host?.classList.contains('gpu-ready')&&!!pawn;}

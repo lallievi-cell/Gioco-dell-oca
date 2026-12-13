@@ -33,7 +33,9 @@ const talismanFiles=await readdir('assets/talismans').catch(e=>{if(e.code==='ENO
 const talismans=talismanFiles.filter(k=>/^T(?:0[1-9]|1[0-5])\.webp$/.test(k)).map(k=>k.slice(0,3)).sort();
 const ruleFiles=await readdir('assets/rules').catch(e=>{if(e.code==='ENOENT')return [];throw e;});
 const rules=ruleFiles.filter(k=>/^R(?:0[1-9]|1[0-9]|20)\.webp$/.test(k)).map(k=>k.slice(0,3)).sort();
-await writeFile('dist/assets/art.json',JSON.stringify({cover:artFiles.includes('cover.webp')?'cover.webp':'cover.svg',tiles,dice,feathers,seals,talismans,rules}));
+const landscapeFiles=await readdir('assets/landscapes').catch(e=>{if(e.code==='ENOENT')return [];throw e;});
+const landscapes=landscapeFiles.filter(k=>/^R0[1-8]\.webp$/.test(k)).map(k=>k.slice(0,3)).sort();
+await writeFile('dist/assets/art.json',JSON.stringify({landscapes,cover:artFiles.includes('cover.webp')?'cover.webp':'cover.svg',tiles,dice,feathers,seals,talismans,rules}));
 await walk('src');
 await build({entryPoints:['src/ui/pixi-scene.ts'],outfile:'dist/src/ui/pixi-scene.js',bundle:true,format:'esm',platform:'browser',target:'es2022',minify:true,legalComments:'linked'});
 await writeFile('dist/.nojekyll','');

@@ -336,3 +336,6 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 
 /* Native GPU canvas shares the exact SVG aspect ratio and touch hit map. */
 .board-wrap.gpu-ready{position:relative}.pixi-board-canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;display:block;filter:drop-shadow(0 5px 5px #34241655)}.gpu-ready>.board{opacity:0;position:relative;z-index:1}.gpu-ready>.motion-stage{z-index:4}
+
+/* Painted terrain remains readable in both GPU and native fallback. */
+.atlas-landscape{pointer-events:none;clip-path:inset(0 round 10px)}.atlas-scenic-shade{fill:#171b18;opacity:.31;pointer-events:none}.scenic-board .route-shadow{stroke-width:16;opacity:.8}.scenic-board .route-edge{stroke:#bfa46b;stroke-width:11}.scenic-board .route-bed{stroke:#74634a;stroke-width:7}.scenic-board .route-progress{stroke:#f3cb74;stroke-width:5}.scenic-board .waypoint .tile-art{filter:saturate(.75) brightness(.85)}

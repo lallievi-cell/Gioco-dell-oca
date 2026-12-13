@@ -51,3 +51,5 @@ Market redesign: illustrated stock, fixed equipment rack, next-rule inspection, 
 Atlas board renderer: connected engraved spiral, visual hierarchy, raster medallions, explicit start, player token above all cells and shared animation anchors. No gameplay changes.
 
 GPU renderer using bundled PixiJS 8.15 and GSAP 3.13; install npm dependencies before building. SVG fallback: ?renderer=svg. Spine integration excluded pending license and rigged assets.
+
+Painted terrain texture manifest, bounded ambient particles and pulsing GPU garden illumination; optional landscapes R01–R08.
