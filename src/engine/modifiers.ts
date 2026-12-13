@@ -3,7 +3,8 @@ import {tileAt} from './board.ts';
 import type {Sign} from './board.ts';
 import type {FactorEffect} from './score.ts';
 import type {TurnInput,TurnEvent} from './turn.ts';
-import type {Seals} from './content.ts';
+import type {Seals,FeatherId} from './content.ts';
+export type RelicContribution=Readonly<{source:FeatherId;points:string;coins:number;valueMultiplier:string;futureFactor:number;recover:boolean}>;
 export function signsAt(position:number,seals:Seals):readonly Sign[]{
   if(position<1||position>63)return [];
   if(seals[position]==='S07')return ['grain','water','fire','stone'];
@@ -25,8 +26,9 @@ export function featherEffects(input:TurnInput,events:readonly TurnEvent[],posit
   const forward=events.filter(e=>e.type==='step'&&e.detail==='1').length;
   const negativeSegments=events.filter(e=>e.type==='segment'&&e.detail==='-1').length;
   let bonusP=0n,coins=0,valueMultiplier=rat(1n),recover=false,roundBonus=0;
-  const effects:FactorEffect[]=[];
+  const effects:FactorEffect[]=[],contributions:RelicContribution[]=[];
   for(const id of slots){
+    const before={bonusP,coins,valueMultiplier,roundBonus,recover};
     const plus=(n:number)=>{if(n)effects.push({op:'add',amount:rat(BigInt(n)),source:id});};
     const times=(n:number,d:number=1)=>effects.push({op:'multiply',amount:rat(BigInt(n),BigInt(d)),source:id});
     switch(id){
@@ -112,6 +114,9 @@ export function featherEffects(input:TurnInput,events:readonly TurnEvent[],posit
       case 'F079':plus(2*(counters.F079??0));break;
       default:throw Error('unimplemented feather '+id);
     }
+    const v=rat(valueMultiplier.n*before.valueMultiplier.d,valueMultiplier.d*before.valueMultiplier.n);
+    const contribution={source:id,points:(bonusP-before.bonusP).toString(),coins:coins-before.coins,valueMultiplier:v.n+'/'+v.d,futureFactor:roundBonus-before.roundBonus,recover:recover&&!before.recover};
+    if(contribution.points!=='0'||contribution.coins||v.n!==v.d||contribution.futureFactor||contribution.recover)contributions.push(contribution);
   }
-  return {bonusP,coins,valueMultiplier,effects,recover,roundBonus};
+  return {bonusP,coins,valueMultiplier,effects,recover,roundBonus,contributions};
 }

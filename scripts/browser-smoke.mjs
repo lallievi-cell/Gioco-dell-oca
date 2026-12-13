@@ -143,6 +143,7 @@ try{
   if(await page.locator('[data-action="turn-detail"]').count()){
    await page.locator('[data-action="turn-detail"]').click();
    assert.ok(await page.locator('.turn-equation').isVisible());
+   assert.ok(await page.locator('.audit-trace').isVisible());
    await page.screenshot({path:'reports/screenshots/turn-breakdown-'+width+'x'+height+'.png'});
    await page.locator('[data-action="close-turn-detail"]').click();
   }

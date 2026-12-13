@@ -63,3 +63,5 @@ Stone causeway with paver joints and depth, y-sorted miniatures, matching option
 Player-facing copy: 159 authored catalog entries. Growing relics display their current accumulated benefit.
 
 Contextual dice/material guide, contract rewards, action availability and forge material explanations.
+
+Actual effect audit: per-feather base points, multiplier operations, generated coins and growth; direct seal bonuses and settlement effects. Historical saves remain compatible.

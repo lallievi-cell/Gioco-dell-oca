@@ -4,7 +4,7 @@ import {BOARD_WIDTH,BOARD_HEIGHT,boardPoint,pawnPoint,routePoints,routePath,came
 import {Soundscape,readAudio,normalizeAudio,DEFAULT_AUDIO,AUDIO_KEY} from '../audio/sound.ts';
 import type {AudioPrefs,Sound} from '../audio/sound.ts';
 import type {Theme} from '../audio/music.ts';
-import {turnFeedback,countAt,traceOf} from './feedback.ts';
+import {turnFeedback,countAt,traceOf,activatedRelics} from './feedback.ts';
 import {LESSONS,newTutorial,selectDie,ready,perform,advanceLesson} from '../tutorial/lesson.ts';
 import type {Tutorial} from '../tutorial/lesson.ts';
 import {PASSAGES,newStory,loadStory,saveStory,discover,unread,readPassage,passage,contextual} from '../story/story.ts';
@@ -235,7 +235,7 @@ function showTurnFeedback(before:Run,after:Run){
  const node=document.createElement('div');node.className='turn-feedback feedback-'+f.tier;node.setAttribute('role','status');
  const dramatic=['grand','clear','victory','combo'].includes(f.tier);
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- node.innerHTML='<div class="feedback-caption">'+esc(f.title)+'</div><strong>+'+num(f.points)+'</strong><div class="feedback-tags">'+f.tags.map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>'+(!reduced&&dramatic?'<div class="feedback-sparks" aria-hidden="true">'+Array.from({length:12},(_,i)=>'<i style="--angle:'+i*30+'deg;--delay:'+(i%3)*45+'ms"></i>').join('')+'</div>':'');
+ node.innerHTML='<div class="feedback-caption">'+esc(f.title)+'</div><strong>+'+num(f.points)+'</strong><div class="feedback-tags">'+f.tags.map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>'+(activatedRelics(after.last).length?'<div class="feedback-relics">'+activatedRelics(after.last).slice(0,5).map(effectIcon).join('')+'<span>'+activatedRelics(after.last).length+' Piume e Sigilli attivati</span></div>':'')+''+(!reduced&&dramatic?'<div class="feedback-sparks" aria-hidden="true">'+Array.from({length:12},(_,i)=>'<i style="--angle:'+i*30+'deg;--delay:'+(i%3)*45+'ms"></i>').join('')+'</div>':'');
  shell.append(node);
  const counter=shell.querySelector<HTMLElement>('[data-round-score]'),progress=shell.querySelector<HTMLElement>('.stats .progress span');
  const started=performance.now(),duration=dramatic?550:280;
@@ -246,10 +246,26 @@ function showTurnFeedback(before:Run,after:Run){
  }
  setTimeout(()=>node.remove(),dramatic?1500:1000);
 }
+function cleanFactor(x:string){return formatFactor(x).replace(/,00$/,'').replace(/(,\d)0$/,'$1');}
+function effectIcon(source:string){
+ if(/^F\d{3}$/.test(source))return featherImage(source as FeatherId,'factor-icon');
+ if(/^S\d{2}$/.test(source))return sealImage(source as SealId,'factor-icon');
+ return '';
+}
+function effectRow(source:string,detail:string,after=''){
+ return '<div class="factor-row">'+effectIcon(source)+'<div class="factor-copy"><strong>'+esc(sourceLabel(source))+'</strong><span>'+esc(detail)+'</span></div>'+(after?'<strong class="factor-after">'+esc(after)+'</strong>':'')+'</div>';
+}
 function turnBreakdown(r:Run){
  const l=r.last;if(!l)return '';
  const trace=traceOf(l);
- return modal('Il conto del lancio','<div class="turn-equation"><div><small>PUNTI BASE</small><strong>'+esc(formatFactor(l.passi))+'</strong></div><span>×</span><div><small>MOLTIPLICATORE</small><strong>'+esc(formatFactor(l.factor))+'</strong></div><span>=</span><div><small>PUNTI</small><strong>'+num(l.score)+'</strong></div></div><p class="mini">I punti base vengono moltiplicati per ottenere il premio del lancio. Alcune penalità possono ridurre il premio a zero.</p><div class="factor-trace">'+(trace.length?trace.map(x=>'<div class="factor-row">'+(/^F\d{3}$/.test(x.source)&&featherArt.has(x.source)?featherImage(x.source as FeatherId,'factor-icon'):'')+'<span>'+esc(sourceLabel(x.source))+'</span><strong>×'+esc(formatFactor(x.factor))+'</strong></div>').join(''):'<p class="mini">Non ci sono bonus da mostrare per questo lancio.</p>')+'</div><p class="mini">Il moltiplicatore finale include anche le penalità del Boss.</p>'+btn('Chiudi','close-turn-detail',false,'primary'));
+ const factorRows=trace.filter(x=>x.amount===undefined||x.amount!==(x.op==='add'?'0/1':'1/1')).map(x=>effectRow(x.source,x.amount?(x.op==='add'?'+':'×')+cleanFactor(x.amount)+' al moltiplicatore':'Moltiplicatore dopo il bonus','×'+cleanFactor(x.factor))).join('');
+ const pointsRows=(l.relicTrace??[]).map(x=>{const parts=[];if(x.points!=='0')parts.push('+'+num(BigInt(x.points))+' punti base');if(x.valueMultiplier!=='1/1')parts.push('Valore casella ×'+cleanFactor(x.valueMultiplier));if(!l.defeated&&x.coins)parts.push('Genera '+x.coins+' Ducati prima dei limiti');if(!l.defeated&&x.futureFactor)parts.push('+'+x.futureFactor+' al moltiplicatore dei prossimi lanci');if(x.recover&&!l.defeated)parts.push('Recupera il primo dado se non si rompe');return parts.length?effectRow(x.source,parts.join(' · ')):'';}).join('');
+ const sealRows=(l.sealTrace??[]).map(x=>{const parts=[];if(x.points!=='0')parts.push('+'+num(BigInt(x.points))+' punti base');if(x.coins)parts.push('+'+x.coins+' Ducati');if(x.turns)parts.push('+'+x.turns+' lanci');if(x.source==='S04')parts.push('Raddoppia il valore della casella finale');return effectRow(x.source,'Casella '+x.position+' · '+parts.join(' · '));}).join('');
+ const growth=(l.growthTrace??[]).map(x=>effectRow(x.source,'Bonus permanente aumentato · '+(featherProgress(r,x.source)??'Vale dai prossimi lanci'))).join('');
+ const changes=(l.settlementTrace??[]).map(x=>effectRow(x.source,({broken:'Un dado di Vetro si è rotto.',protected:'Il Sale ha salvato un dado di Vetro.',upgraded:'Una faccia del dado è aumentata di 1.',seal:'Installato un nuovo Sigillo Oca di Legno.'} as Record<string,string>)[x.detail]??'Effetto applicato')).join('');
+ const section=(title:string,rows:string)=>rows?'<h3 class="audit-heading">'+title+'</h3>'+rows:'';
+ const extra=pointsRows||sealRows||growth||changes;
+ return modal('Perché hai fatto questi punti','<div class="turn-equation"><div><small>PUNTI BASE</small><strong>'+esc(cleanFactor(l.passi))+'</strong></div><span>×</span><div><small>MOLTIPLICATORE</small><strong>'+esc(cleanFactor(l.factor))+'</strong></div><span>=</span><div><small>PUNTI</small><strong>'+num(l.score)+'</strong></div></div><p class="mini">'+(l.score===0n?'Nessun punto ottenuto: una penalità o il punteggio base può aver azzerato il risultato.':'I bonus + aumentano il moltiplicatore; quelli × lo moltiplicano. L’ordine conta.')+'</p><div class="factor-trace audit-trace">'+section('Come cresce il moltiplicatore',factorRows)+section('Altri bonus delle Piume',pointsRows)+((l.relicCoinsGranted??0)>0?'<p class="mini">Ducati effettivamente ricevuti dalle Piume: '+l.relicCoinsGranted+'</p>':'')+section('Bonus dei Sigilli',sealRows)+section('Piume che diventano più forti',growth)+section('Cambiamenti ai dadi e al tabellone',changes)+(!factorRows&&!extra?'<p class="mini">Nessun bonus registrato per questo lancio.</p>':'')+(!l.relicTrace?'<p class="mini">Questo lancio precede il nuovo riepilogo: alcuni effetti non sono disponibili.</p>':'')+'</div><p class="mini">Il risultato finale include le penalità del Giro. I contributi non sono quote separate del punteggio finale.</p>'+btn('Chiudi','close-turn-detail',false,'primary'));
 }
 function stats(r:Run){
  const pct=Number((r.score>=r.target?100n:r.score*100n/r.target));
@@ -258,7 +274,7 @@ function stats(r:Run){
 const rarityName={C:'Comune',U:'Non comune',R:'Rara',L:'Leggendaria'};
 function featherImage(id:FeatherId,cls:string){return featherArt.has(id)?'<img class="'+cls+'" src="./assets/feathers/'+id+'.webp" alt="" draggable="false">':'<span class="'+cls+' relic-fallback" aria-hidden="true">✦</span>';}
 function feathers(r:Run){
- return '<div class="feathers inventory-rack"><span class="rack-label">Piume<br><strong>'+r.feathers.length+'/'+featherSlots(pawnOf(r))+'</strong></span><div class="rack-slots" style="--slots:'+featherSlots(pawnOf(r))+'">'+Array.from({length:featherSlots(pawnOf(r))},(_,i)=>{const id=r.feathers[i];return id?'<button class="feather relic-chip rarity-'+feather(id).rarity+'" data-action="feather:'+id+'" aria-label="'+esc(feather(id).name)+' · slot '+(i+1)+'">'+featherImage(id,'relic-thumb')+'<small>'+String(i+1)+'</small></button>':'<span class="rack-empty" aria-label="Slot vuoto '+(i+1)+'">'+(i+1)+'</span>';}).join('')+'</div></div>';
+ return '<div class="feathers inventory-rack"><span class="rack-label">Piume<br><strong>'+r.feathers.length+'/'+featherSlots(pawnOf(r))+'</strong></span><div class="rack-slots" style="--slots:'+featherSlots(pawnOf(r))+'">'+Array.from({length:featherSlots(pawnOf(r))},(_,i)=>{const id=r.feathers[i],active=id&&activatedRelics(r.last).includes(id);return id?'<button class="feather relic-chip rarity-'+feather(id).rarity+(active?' relic-triggered':'')+'"' data-action="feather:'+id+'" aria-label="'+esc(feather(id).name)+' · slot '+(i+1)+'">'+featherImage(id,'relic-thumb')+(active?'<span class="relic-trigger-mark" aria-label="Attivata nell’ultimo lancio">✦</span>':'')+'<small>'+String(i+1)+'</small></button>':'<span class="rack-empty" aria-label="Slot vuoto '+(i+1)+'">'+(i+1)+'</span>';}).join('')+'</div></div>';
 }
 function featherModal(r:Run,id:FeatherId){
  const f=feather(id),i=r.feathers.indexOf(id),canMove=['prep','roundWon'].includes(r.phase);
@@ -356,10 +372,10 @@ function tutorialView(){
 function render(){
  soundscape.setTheme(audioTheme());
  if(tutorial||tutorialFinished){app.innerHTML=tutorialView();syncBoard();return;}
- let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell')+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.33</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
+ let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell')+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.34</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
  if(error)body+='<div class="error" role="alert">'+esc(error)+'</div>';
  if(showHome||!run){
-  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.33</span></footer></section>';
+  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.34</span></footer></section>';
  }else{
   const r=run;body+='<div class="mini pawn-run-label">'+(portraitIds.has(pawnOf(r))?portrait(pawnOf(r),'pawn-hud'):'')+esc(pawn(pawnOf(r)).name)+' · '+(r.mode==='daily'?'Giornaliera locale, non classificata':r.mode==='challenge'?'Sfida '+r.challengeId:r.mode==='endless'?'Endless':'Piumaggio '+levelOf(r))+'</div>'+stats(r)+feathers(r);
   if(r.phase==='roundWon')body+=shopView(r);

@@ -7,10 +7,10 @@ export function score(input:ScoreInput) {
   if(!Number.isInteger(input.distance)||input.distance<0||input.distance>512)throw new RangeError('distance');
   const p=nonnegative(add(mul(rat(BigInt(input.intrinsicValue??tileValue(input.position))),input.valueMultiplier??rat(1n)),rat(2n*BigInt(input.distance)+(input.bonusPassi??0n))));
   let f=input.roundBase??rat(1n);
-  const stack:{source:string;factor:Rational}[]=[];
+  const stack:{source:string;factor:Rational;op:FactorEffect['op'];amount:Rational}[]=[];
   const base=input.nonFeather??[];
   for(const e of [...base.filter(x=>x.op==='add'),...base.filter(x=>x.op==='multiply'),...(input.feathers??[])]){
-    f=e.op==='add'?add(f,e.amount):mul(f,e.amount);stack.push({source:e.source,factor:f});
+    f=e.op==='add'?add(f,e.amount):mul(f,e.amount);stack.push({source:e.source,factor:f,op:e.op,amount:e.amount});
   }
   f=nonnegative(mul(f,input.bossMultiplier??rat(1n)));
   return {passi:p,factor:f,total:input.zero?0n:floor(mul(p,f)),stack};

@@ -6,6 +6,7 @@ import {resolveMovement} from './preview.ts';
 import type {Face,Material} from './bag.ts';
 import type {FeatherId,Seals} from './content.ts';
 import {featherEffects,signsAt} from './modifiers.ts';
+import type {RelicContribution} from './modifiers.ts';
 import {threat} from './rules.ts';
 import type {Rule} from './rules.ts';
 
@@ -15,7 +16,7 @@ export type LandEcho=Readonly<{bonusP:number;effects:readonly FactorEffect[]}>;
 export type TurnInput=Readonly<{position:number;score:bigint;target:bigint;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;roll:readonly RollFace[];rule?:Rule;rollNumber?:number;extraPrison?:number;extraGeese?:readonly number[];extraMazes?:readonly number[];resetTurns?:number;exactTwo?:boolean;previousMovement?:number|null;galeotto?:boolean;becchino?:boolean;runResets?:number;feathers?:readonly FeatherId[];seals?:Seals;counters?:Readonly<Partial<Record<FeatherId,number>>>;usedMeridians?:readonly number[];previousEcho?:LandEcho;talismanBonus?:Readonly<{passi?:number;flint?:boolean;key?:boolean;cloak?:boolean;salt?:string;shift?:number}>}>;
 export type Choice=Readonly<{id:string;kind:'gate'|'inn'|'prison'|'fork';options:readonly string[]}>;
 export type TurnEvent=Readonly<{type:string;position:number;detail?:string}>;
-export type TurnResult=Readonly<{kind:'done';position:number;score:bigint;passi:string;factor:string;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;movement:number;entered:boolean;exact:boolean;distance:number;secondary:number;gooseCount:number;recover:boolean;defeated?:boolean;usedMeridians:readonly number[];echo:LandEcho;events:readonly TurnEvent[];factorTrace?:readonly {source:string;factor:string}[]}>;
+export type TurnResult=Readonly<{kind:'done';position:number;score:bigint;passi:string;factor:string;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;movement:number;entered:boolean;exact:boolean;distance:number;secondary:number;gooseCount:number;recover:boolean;defeated?:boolean;usedMeridians:readonly number[];echo:LandEcho;events:readonly TurnEvent[];factorTrace?:readonly {source:string;factor:string;op?:FactorEffect['op'];amount?:string}[];relicTrace?:readonly RelicContribution[];relicCoinsGranted?:number;sealTrace?:readonly {source:string;position:number;points:string;coins:number;turns:number}[];growthTrace?:readonly {source:FeatherId;increase:number}[];settlementTrace?:readonly {source:string;detail:string}[]}>;
 export type TurnPending=Readonly<{kind:'choice';choice:Choice;events:readonly TurnEvent[]}>;
 export type TurnResolution=TurnResult|TurnPending;
 const MAX_SECONDARY=8;
@@ -47,7 +48,7 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
   const seenSigns=new Set<string>();
   let position=input.position,turns=input.turns,coins=input.coins,roundBonus=input.roundBonus,resets=input.resets,contract:Contract|null=null;
   let distance=0,secondary=0,gooseCount=0,bonusP=0n,coinGain=0,choiceIndex=0,entered=false,exact=false,virtual=input.roll.some(x=>x.face==='goose');
-  const events:TurnEvent[]=[],effects:FactorEffect[]=[];
+  const events:TurnEvent[]=[],effects:FactorEffect[]=[],sealTrace:{source:string;position:number;points:string;coins:number;turns:number}[]=[];
   const usedMeridians=new Set(input.usedMeridians??[]);
   let echo:LandEcho={bonusP:0,effects:[]};let finalLand:number|null=null;
   const ev=(type:string,detail?:string)=>events.push({type,position,...(detail===undefined?{}:{detail})});
@@ -97,7 +98,8 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
     if(active('grainTax')&&signs.includes('grain')){if(coins>0)coins--;else bonusP-=20n;ev('tax');}
     if(active('lastPrint')&&land)for(const sign of signs){if(seenSigns.has(sign))repeatPenalty=Math.min(90,repeatPenalty+15);seenSigns.add(sign);}
     if(special(position))return;
-    switch(input.seals?.[position]){
+    const source=input.seals?.[position],before={bonusP,coins,turns};
+    switch(source){
       case 'S03':grant(land?4:2);break;
       case 'S04':if(land)ev('anvil');break;
       case 'S06':if(land&&input.previousEcho){bonusP+=BigInt(input.previousEcho.bonusP);effects.push(...input.previousEcho.effects.map(e=>({...e,source:'S06'})));ev('echo');}break;
@@ -106,6 +108,7 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
       case 'S10':if(land&&!usedMeridians.has(position)){usedMeridians.add(position);addTurns(1);ev('meridian');}break;
       case 'S12':if(land){if(input.roll.length===1)landFactor('multiply',3,2,'S12');else landBonus(25);}break;
     }
+    if(source&&(bonusP!==before.bonusP||coins!==before.coins||turns!==before.turns))sealTrace.push({source,position,points:(bonusP-before.bonusP).toString(),coins:coins-before.coins,turns:turns-before.turns});
   }
   function reserve():boolean {
     if(secondary>=MAX_SECONDARY){ev('cap','secondary');return false;}
@@ -216,7 +219,8 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
   }
   if(choiceIndex!==choices.length)throw Error('unused choices');
   const out=calculate(position);
-  const f=modifiers(position);if(!defeated){grant(f.coins);roundBonus+=f.roundBonus;}
+  const f=modifiers(position),coinsBeforeRelics=coins;if(!defeated){grant(f.coins);roundBonus+=f.roundBonus;}
+  if(finalLand===position&&input.seals?.[position]==='S04')sealTrace.push({source:'S04',position,points:'0',coins:0,turns:0});
   ev('score',out.total.toString());
-  return {kind:'done',position,score:out.total,passi:out.passi.n+'/'+out.passi.d,factor:out.factor.n+'/'+out.factor.d,factorTrace:out.stack.map(x=>({source:x.source,factor:x.factor.n+'/'+x.factor.d})),turns,coins,roundBonus,resets,contract,movement,entered,exact,distance,secondary,gooseCount,recover:!defeated&&f.recover,defeated,usedMeridians:[...usedMeridians],echo:finalLand===position?echo:{bonusP:0,effects:[]},events};
+  return {kind:'done',position,score:out.total,passi:out.passi.n+'/'+out.passi.d,factor:out.factor.n+'/'+out.factor.d,factorTrace:out.stack.map(x=>({source:x.source,factor:x.factor.n+'/'+x.factor.d,op:x.op,amount:x.amount.n+'/'+x.amount.d})),relicTrace:f.contributions,relicCoinsGranted:coins-coinsBeforeRelics,sealTrace,turns,coins,roundBonus,resets,contract,movement,entered,exact,distance,secondary,gooseCount,recover:!defeated&&f.recover,defeated,usedMeridians:[...usedMeridians],echo:finalLand===position?echo:{bonusP:0,effects:[]},events};
 }

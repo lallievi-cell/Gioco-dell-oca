@@ -78,21 +78,21 @@ function advance(run:Run,p:Pending):Run {
   const result=resolveTurn(p.input,p.choices);
   if(result.kind==='choice')return {...run,phase:'choice',pending:p,choice:result.choice};
   let effects=run.rng.effects;
-  const broken:string[]=[];
+  const broken:string[]=[],settlementTrace:{source:string;detail:string}[]=[];
   let dice={...run.bag.dice};
   for(const r of p.input.roll){
-    if(r.material==='glass'){const x=bounded(effects,4);effects=x.state;if(x.value===0&&p.input.talismanBonus?.salt!==r.id)broken.push(r.id);}
+    if(r.material==='glass'){const x=bounded(effects,4);effects=x.state;if(x.value===0&&p.input.talismanBonus?.salt!==r.id){broken.push(r.id);settlementTrace.push({source:'glass',detail:'broken'});}else if(x.value===0)settlementTrace.push({source:'T12',detail:'protected'});}
     if(r.material==='jade'&&result.gooseCount>0&&typeof r.face==='number'&&r.face<9){
-      if(r.index!==undefined){const die=dice[r.id];dice[r.id]={...die,faces:die.faces.map((f,i)=>i===r.index&&typeof f==='number'?Math.min(9,f+1):f)};}
+      if(r.index!==undefined){const die=dice[r.id];dice[r.id]={...die,faces:die.faces.map((f,i)=>i===r.index&&typeof f==='number'?Math.min(9,f+1):f)};settlementTrace.push({source:'jade',detail:'upgraded'});}
     }
   }
   // One random eligible numerical face per distinct visited anvil.
   for(const _ of new Set(result.events.filter(e=>e.type==='anvil').map(e=>e.position))){
     const pool=p.input.roll.filter(x=>!x.loan&&!broken.includes(x.id)).flatMap(x=>dice[x.id].faces.map((face,index)=>({id:x.id,face,index})).filter(f=>typeof f.face==='number'&&f.face<9));
-    if(pool.length){const x=bounded(effects,pool.length);effects=x.state;const {id,index}=pool[x.value];const d=dice[id];dice[id]={...d,faces:d.faces.map((v,i)=>i===index&&typeof v==='number'?v+1:v)};}
+    if(pool.length){const x=bounded(effects,pool.length);effects=x.state;const {id,index}=pool[x.value];const d=dice[id];dice[id]={...d,faces:d.faces.map((v,i)=>i===index&&typeof v==='number'?v+1:v)};settlementTrace.push({source:'S04',detail:'upgraded'});}
   }
-  const counters={...run.counters};
-  const increase=(id:FeatherId,n:number,cap=Number.MAX_SAFE_INTEGER)=>{if(p.input.feathers?.includes(id)&&n>0)counters[id]=Math.min(cap,(counters[id]??0)+n);};
+  const counters={...run.counters},growthTrace:{source:FeatherId;increase:number}[]=[];
+  const increase=(id:FeatherId,n:number,cap=Number.MAX_SAFE_INTEGER)=>{if(p.input.feathers?.includes(id)&&n>0){const old=counters[id]??0;counters[id]=Math.min(cap,old+n);if(counters[id]>old)growthTrace.push({source:id,increase:counters[id]-old});}};
   const ev=result.events;
   increase('F009',result.gooseCount>=2?1:0);
   increase('F018',p.input.roll.length===1?1:0,100);
@@ -106,7 +106,7 @@ function advance(run:Run,p:Pending):Run {
   if(p.input.feathers?.includes('F048')){
     const count=3*ev.filter(e=>e.type==='teleport'&&e.detail==='skeleton').length;
     const pool=BOARD.filter(t=>standardCell(run,t.position)&&!seals[t.position]).map(t=>t.position);
-    for(let i=0;i<count&&pool.length;i++){const x=bounded(effects,pool.length);effects=x.state;seals[pool.splice(x.value,1)[0]]='S01';}
+    for(let i=0;i<count&&pool.length;i++){const x=bounded(effects,pool.length);effects=x.state;seals[pool.splice(x.value,1)[0]]='S01';settlementTrace.push({source:'F048',detail:'seal'});}
   }
   const b=ensureMinimum(settle({...run.bag,dice},p.input.roll.map(r=>r.id),broken,result.recover?p.input.roll[0].id:undefined));
   const metrics={...(run.metrics??emptyMetrics())};
@@ -128,7 +128,7 @@ function advance(run:Run,p:Pending):Run {
   let talismans=run.talismans??[];
   if(phase==='roundWon'&&pawnOf(run)==='P06'&&[4,6,7].includes(run.round)&&talismans.length<talismanCapacity(run)){const x=bounded(rng.effects,TALISMANS.length);rng={...rng,effects:x.state};talismans=[...talismans,TALISMANS[x.value].id];}
   assertBag(bag);
-  return {...run,metrics,runResets:(run.runResets??0)+ev.filter(e=>e.type==='teleport'&&e.detail==='skeleton').length,talismans,prepBonus:{},usedMeridians:result.usedMeridians,previousEcho:result.echo,counters,seals,shop,phase,position:result.position,score:nextScore,turns:result.turns,coins:result.coins+payout,roundBonus:result.roundBonus,resets:result.resets,contract:result.contract,previousMovement:result.movement,completed,bag,rng,pending:null,choice:null,last:result};
+  return {...run,metrics,runResets:(run.runResets??0)+ev.filter(e=>e.type==='teleport'&&e.detail==='skeleton').length,talismans,prepBonus:{},usedMeridians:result.usedMeridians,previousEcho:result.echo,counters,seals,shop,phase,position:result.position,score:nextScore,turns:result.turns,coins:result.coins+payout,roundBonus:result.roundBonus,resets:result.resets,contract:result.contract,previousMovement:result.movement,completed,bag,rng,pending:null,choice:null,last:{...result,growthTrace,settlementTrace}};
 }
 export function confirmRoll(run:Run):Run {
   if(run.phase!=='adjust'||!run.pending||run.pending.unresolved.length)throw Error('roll not ready');

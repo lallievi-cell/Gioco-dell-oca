@@ -23,3 +23,8 @@ export function countAt(from:bigint,to:bigint,progress:number):bigint{
  return from+(to-from)*tick/1000n;
 }
 export function traceOf(last:TurnResult){return last.factorTrace??[];}
+
+export function activatedRelics(last:TurnResult|null):string[]{
+ if(!last)return [];
+ return [...new Set([...(last.relicTrace??[]).map(x=>x.source),...(last.factorTrace??[]).filter(x=>x.amount===undefined||x.amount!==(x.op==='add'?'0/1':'1/1')).map(x=>x.source),...(last.sealTrace??[]).map(x=>x.source),...(last.growthTrace??[]).map(x=>x.source),...(last.settlementTrace??[]).map(x=>x.source)].filter(x=>/^[FS][0-9]{2,3}$/.test(x)))];
+}
