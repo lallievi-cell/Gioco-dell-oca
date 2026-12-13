@@ -11,7 +11,7 @@ export function decode(raw:string):Run{
  const e=JSON.parse(raw);
  if(e.version!==1||typeof e.payload!=='string'||checksum(e.payload)!==e.checksum)throw Error('save invalid');
  const r=JSON.parse(e.payload,(_,v)=>v&&typeof v==='object'&&Object.keys(v).length===1&&typeof v.$bigint==='string'&&/^-?\d+$/.test(v.$bigint)?BigInt(v.$bigint):v) as Run;
- if(!r||typeof r.seed!=='string'||!['prep','adjust','choice','roundWon','won','lost'].includes(r.phase)||typeof r.score!=='bigint'||typeof r.target!=='bigint'||r.score<0n||r.target<=0n||!Number.isInteger(r.round)||r.round<1||r.round>8||!Number.isInteger(r.position)||r.position<0||r.position>63||!Number.isInteger(r.turns)||r.turns<0||r.turns>24||!Array.isArray(r.feathers)||!r.seals||!r.rng||(r.phase==='adjust'||r.phase==='choice')&&!r.pending||r.phase==='choice'&&!r.choice||r.phase==='roundWon'&&!r.shop)throw Error('invalid state');
+ if(!r||typeof r.seed!=='string'||!['prep','adjust','choice','roundWon','won','lost'].includes(r.phase)||typeof r.score!=='bigint'||typeof r.target!=='bigint'||r.score<0n||r.target<=0n||!Number.isInteger(r.round)||r.round<1||r.round>(r.mode==='endless'?1000:8)||!Number.isInteger(r.position)||r.position<0||r.position>63||!Number.isInteger(r.turns)||r.turns<0||r.turns>24||!Array.isArray(r.feathers)||!r.seals||!r.rng||(r.phase==='adjust'||r.phase==='choice')&&!r.pending||r.phase==='choice'&&!r.choice||r.phase==='roundWon'&&!r.shop)throw Error('invalid state');
  assertBag(r.bag);return r;
 }
 export function save(storage:StorageLike,run:Run){

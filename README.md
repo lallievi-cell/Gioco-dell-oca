@@ -1,6 +1,6 @@
 # SPIRALE 63
 
-Dice-builder / board-builder roguelike. **Alpha 0.8**: first browser prototype, not final artwork or balance.
+Dice-builder / board-builder roguelike. **Alpha 0.9**: first browser prototype, not final artwork or balance.
 
 ## Play
 The deployment workflow is configured for GitHub Pages (Settings → Pages → Source: GitHub Actions). Intended URL: https://lallievi-cell.github.io/Gioco-dell-oca/ — live only after a successful deploy.
