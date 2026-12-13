@@ -131,7 +131,8 @@ try{
   assert.equal(await page.locator('.tray .die.selected').count(),1);
   await page.locator('[data-action="roll"]').click();
   assert.equal(await page.locator('.rolled-value').count(),1);
-  await page.waitForFunction(()=>document.querySelector('.dice-stage')?.getAttribute('data-dice-settled')==='true',{},{timeout:20000});
+  await page.waitForFunction(()=>{const e=document.querySelector('.dice-stage');return e?.getAttribute('data-dice-settled')==='true'||e?.getAttribute('data-dice-renderer')==='fallback';},{},{timeout:20000});
+  assert.notEqual(await page.locator('.dice-stage').getAttribute('data-dice-renderer'),'fallback',await page.locator('.dice-stage').getAttribute('data-dice-error')??'Unknown dice fallback');
   assert.equal(await page.locator('.dice-stage').getAttribute('data-dice-renderer'),'three-webgl');
   const exactIndex=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');return load(localStorage).pending.input.roll.map(x=>x.index).join(',');});
   assert.equal(await page.locator('.dice-stage').getAttribute('data-top-indices'),exactIndex);
@@ -278,7 +279,8 @@ try{
   await page.reload();await page.locator('[data-action="resume"]').click();
   for(const die of await page.locator('.tray [data-action^="die:"]').all())await die.click();
   await page.locator('[data-action="roll"]').click();
-  await page.waitForFunction(()=>document.querySelector('.dice-stage')?.getAttribute('data-dice-settled')==='true',{},{timeout:20000});
+  await page.waitForFunction(()=>{const e=document.querySelector('.dice-stage');return e?.getAttribute('data-dice-settled')==='true'||e?.getAttribute('data-dice-renderer')==='fallback';},{},{timeout:20000});
+  assert.notEqual(await page.locator('.dice-stage').getAttribute('data-dice-renderer'),'fallback',await page.locator('.dice-stage').getAttribute('data-dice-error')??'Unknown dice fallback');
   const special=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');return load(localStorage).pending.input.roll.map(x=>({index:x.index,face:x.face}));});
   assert.deepEqual(special.map(x=>x.face),['wild',-3,'2x']);
   assert.equal(await page.locator('.dice-stage').getAttribute('data-top-indices'),special.map(x=>x.index).join(','));

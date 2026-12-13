@@ -28,7 +28,8 @@ export function mountDice(host:HTMLElement,dice:readonly VisualDie[],animate:boo
  function finish(){if(ended||disposed)return;ended=true;cancelAnimationFrame(raf);onDone();}
  try{
   if(!dice.length||dice.length>3||dice.some(d=>d.faces.length!==6||d.index<0||d.index>5))throw Error('invalid dice visual');
-  const sim=animate?simulateThrow(dice.map(d=>d.index),dice.reduce((s,d)=>s+d.id.split('').reduce((n,c)=>n+c.charCodeAt(0),0)*17+d.index*113,9137)):null;
+  const indices=dice.map(d=>d.index);
+  const sim=animate?(simulateThrow(indices,dice.reduce((s,d)=>s+d.id.split('').reduce((n,c)=>n+c.charCodeAt(0),0)*17+d.index*113,9137))??simulateThrow(indices,9137)):null;
   if(animate&&!sim)throw Error('dice did not settle');
   renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});
   renderer.setPixelRatio(Math.min(1.5,window.devicePixelRatio||1));renderer.setSize(Math.max(240,host.clientWidth),Math.max(150,host.clientHeight),false);
@@ -74,7 +75,7 @@ export function mountDice(host:HTMLElement,dice:readonly VisualDie[],animate:boo
      previousY[j]=g.position.y;
     });
     focus(Math.max(0,Math.min(1,(frac-.70)/.30)));draw();if(frac>=1)final();else raf=requestAnimationFrame(tick);
-   }catch{host.dataset.diceRenderer='fallback';dispose();onDone();}
+   }catch(e){host.dataset.diceError=String(e);console.warn('Dice frame fallback',e);host.dataset.diceRenderer='fallback';dispose();onDone();}
   };raf=requestAnimationFrame(tick);return {dispose,skip:final};
- }catch{host.dataset.diceRenderer='fallback';dispose();onDone();return {dispose,skip:()=>{}};}
+ }catch(e){host.dataset.diceError=String(e);console.warn('Dice setup fallback',e);host.dataset.diceRenderer='fallback';dispose();onDone();return {dispose,skip:()=>{}};}
 }
