@@ -59,3 +59,5 @@ Isometric landmark sprite layer with eight transparent raster assets, shadows, s
 Organic elliptical spiral with arc-length sampled waypoints, smooth shared route geometry and compact numbering. Game engine board unchanged.
 
 Stone causeway with paver joints and depth, y-sorted miniatures, matching optional follow camera for GPU and SVG.
+
+Player-facing copy: 159 authored catalog entries. Growing relics display their current accumulated benefit.

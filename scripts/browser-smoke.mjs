@@ -176,6 +176,10 @@ try{
   await page.screenshot({path:'reports/screenshots/shop-'+width+'x'+height+'.png'});
   for(const action of ['buy:F011','buy:F020']){const b=await page.locator('[data-action="'+action+'"]').boundingBox();assert.ok(b&&b.y+b.height<=height+1,'offer purchase clipped');}
   await page.locator('[data-action="buy:F011"]').click();
+  await page.locator('[data-action="feather:F011"]').first().click();
+  assert.ok((await page.locator('.effect-main').textContent()).includes('35 punti base'));
+  await page.screenshot({path:'reports/screenshots/plain-feather-'+width+'x'+height+'.png'});
+  await page.locator('[data-action="close-feather"]').click();
   assert.equal(await page.locator('[data-action="buy:F011"]').count(),0);
   await page.locator('.relic-equipped [data-action="feather:F001"]').click();
   assert.ok(await page.locator('.relic-detail').isVisible());

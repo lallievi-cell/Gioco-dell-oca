@@ -2,12 +2,12 @@ import {newRun,startRoll,confirmRoll,choose,useBlow,buyFeather} from '../engine/
 import type {Run} from '../engine/run.ts';
 import type {Bag} from '../engine/bag.ts';
 export const LESSONS=[
- {title:'Il primo passo',voice:'Scegli un dado. Con un solo dado ottieni il bonus Mira: +2 Fattore.',task:'Seleziona il dado da 3 e lancialo.',takeaway:'Un dado può essere più efficace di due: il bonus Mira aumenta il moltiplicatore del punteggio.'},
- {title:'La forza dello stormo',voice:'Due dadi uguali danno +3 Fattore. Le Oche ripetono il movimento: prova a raggiungerne una.',task:'Seleziona i due dadi da 2 e lanciali.',takeaway:'Un Doppio potenzia il punteggio; le Oche ripetono il movimento e moltiplicano il Fattore. Una catena può portarti molto lontano.'},
+ {title:'Il primo passo',voice:'Scegli un dado. Con un solo dado ottieni +2 al moltiplicatore. Esempio: 100 punti base × 3 = 300 punti.',task:'Seleziona il dado da 3 e lancialo.',takeaway:'Un dado può essere più efficace di due: ottieni un moltiplicatore più alto anche se avanzi meno.'},
+ {title:'La forza dello stormo',voice:'Due numeri uguali danno +3 al moltiplicatore. Le Oche ripetono il movimento: prova a raggiungerne una.',task:'Seleziona i due dadi da 2 e lanciali.',takeaway:'Due numeri uguali potenziano il punteggio. Ogni Oca attivata ripete il movimento e aumenta ancora il moltiplicatore. Una catena può portarti molto lontano.'},
  {title:'Un nuovo respiro',voice:'Non ti piacciono i dadi in mano? Il Soffio cambia quelli selezionati senza consumare un lancio.',task:'Seleziona un dado e usa il Soffio.',takeaway:'Il Soffio cambia la tua mano, non modifica le facce dei dadi. Hai un numero limitato di Soffi a ogni Giro.'},
  {title:'La porta chiusa',voice:'Arrivare alla casella 63 non basta. Devi raggiungere anche la soglia punti.',task:'Lancia il dado da 3 senza avere raggiunto la soglia.',takeaway:'Se la soglia non è raggiunta, il cancello ti respinge. Il rimbalzo può comunque aumentare il punteggio.'},
  {title:'Il Giardino d’Oro',voice:'Ora hai già raggiunto la soglia. Raggiungi il cancello e scegli di entrare.',task:'Lancia il dado da 3, poi entra nel Giardino.',takeaway:'Per completare il Giro devi raggiungere la soglia e il Giardino prima di esaurire i lanci.'},
- {title:'La Locanda del Viandante',voice:'I Ducati ottenuti ti permettono di costruire una strategia. Compra la tua prima Piuma.',task:'Acquista la Piuma offerta.',takeaway:'Le Piume modificano il punteggio; i Sigilli modificano le caselle, i Talismani sono consumabili e la Forgia modifica i dadi.'}
+ {title:'La Locanda del Viandante',voice:'I Ducati ottenuti ti permettono di costruire una strategia. Compra la tua prima Piuma.',task:'Acquista la Piuma offerta.',takeaway:'Le Piume danno bonus duraturi, i Sigilli potenziano le caselle, i Talismani si usano una sola volta e la Forgia migliora i dadi.'}
 ] as const;
 export type Tutorial=Readonly<{lesson:number;run:Run;selected:readonly string[];done:boolean}>;
 function fixedBag(b:Bag,values:readonly number[]):Bag{

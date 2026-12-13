@@ -1,0 +1,2 @@
+# Alpha 0.32 — Player-first Italian copy
+159 entries: 80 feathers, 12 seals, 15 talismans, 20 rules, 6 pawns, 15 challenges, 11 difficulty levels. Engine catalog unchanged. Plain primary effects and precise secondary details, consistent base points and multiplier terminology, actual accumulated counters, readable shop summaries and help/tutorial scoring example. Conditions checked against modifiers.ts, turn.ts and run.ts. No engine balance changes. Some remaining status strings and material descriptions require further contextual review. Browser and catalog tests pending.
