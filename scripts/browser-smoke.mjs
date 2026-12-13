@@ -13,6 +13,9 @@ try{
   const errors=[];page.on('pageerror',e=>errors.push(String(e)));
   await page.goto('http://127.0.0.1:4173/');await page.locator('.cover-art').waitFor();
   await page.locator('.cover-art').evaluate(i=>i.decode());
+  const art=await page.evaluate(async()=>await (await fetch('./assets/art.json')).json());
+  assert.equal(await page.locator('.cover-art').getAttribute('src'),'./assets/'+art.cover);
+  assert.equal(await page.locator('.painted-home').count(),art.cover==='cover.webp'?1:0);
   const home=await page.locator('.home-actions').boundingBox();assert.ok(home&&home.y+home.height<=height+1,'home controls clipped');
   await page.screenshot({path:'reports/screenshots/home-'+width+'x'+height+'.png'});
   await page.locator('[data-action="new"]').click();

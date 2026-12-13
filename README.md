@@ -22,3 +22,5 @@ Eight Giri, six pawns, 80 feathers, twelve seals, 15 talismans, shop, forging, l
 Balance 0.10: new runs use gradual targets; existing saves without balanceVersion retain legacy targets through all future rounds. Daily seed ruleset 0.10. Experimental, pending large validation.
 
 Art pass 01: illustrated vector cover, engraved board glyphs, material dice and browser smoke workflow. Final raster art and animation remain pending.
+
+Art pass: optional illustrated cover at `assets/cover.webp`. Build discovers the raster cover and enables painted home automatically. The original SVG remains a fallback.

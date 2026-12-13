@@ -61,3 +61,20 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 .pawn-play{flex-shrink:0;width:100%;min-height:48px;color:#fff0cd;background:linear-gradient(#98713e,#654626);box-shadow:inset 0 0 0 2px #6f512c,inset 0 0 0 3px #caa564,0 2px 0 #100d0b;font-size:17px}
 .pawn-run-label{display:flex;align-items:center;gap:5px;flex-shrink:0;min-height:14px}.pawn-hud{height:22px;width:22px;object-fit:contain}
 @media(max-height:700px){.pawn-panel{gap:5px;padding:10px 12px}.pawn-info p{font-size:12px}.pawn-info h3{font-size:23px}.pawn-play{min-height:44px}.pawn-tab{height:44px}}
+
+/* Painted atlas cover. The raster image has no baked-in UI; all controls remain live. */
+.painted-home{isolation:isolate;position:relative;background:#201b16;overflow:hidden;padding-inline:clamp(10px,3vw,20px)}
+.painted-home .landing.home{position:relative;isolation:isolate;overflow:visible}
+.painted-home .cover{position:relative;isolation:isolate;overflow:hidden;justify-content:flex-start;padding:clamp(16px,4vh,30px) 2px 6px;border:1px solid #b99a5c9c;box-shadow:0 6px 24px #0006,inset 0 0 0 2px #1b1612,inset 0 0 0 3px #c0a26666;background:#34291f}
+.painted-home .cover-art{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:cover;object-position:50% 56%;margin:0;filter:none;z-index:-3}
+.painted-home .cover:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#181410e8 0%,#20191199 14%,#20191108 38%,transparent 65%,#20191170 87%,#191410e8 100%);z-index:-2;pointer-events:none}
+.painted-home .cover:after{content:"";position:absolute;inset:5px;border:1px solid #c9ab6b66;pointer-events:none;z-index:-1}
+.painted-home .cover-kicker{color:#ead3a2;text-shadow:0 2px 4px #000;letter-spacing:2.5px}
+.painted-home .cover h1{color:#fff0c8;font-size:clamp(34px,10.5vw,68px);text-shadow:0 2px 0 #67411d,0 4px 12px #000,0 0 18px #24170c}
+.painted-home .cover h1 span{color:#ecc174}
+.painted-home .cover-sub{color:#f1dbb3;text-shadow:0 2px 6px #000}
+.painted-home .cover-caption{margin-top:auto;color:#f0d7a1;text-shadow:0 2px 5px #000;padding:6px;letter-spacing:2px}
+.painted-home .home-actions{gap:7px}.painted-home .home-actions .primary{background:linear-gradient(180deg,#a87c42,#694526);border-color:#e1c17d;box-shadow:inset 0 0 0 2px #4e321d,inset 0 0 0 3px #d6b171,0 3px 0 #100d0b;text-shadow:0 1px 3px #352415}
+.painted-home .home-modes button,.painted-home .home-actions .secondary{background:linear-gradient(#3f3326,#282119);border-color:#9c8051;color:#f0ddba}
+@media(max-height:700px){.painted-home .cover{padding-top:12px}.painted-home .cover h1{font-size:clamp(32px,10vw,50px)}.painted-home .cover-caption{padding:3px}.painted-home .home-actions{gap:5px}}
+@media(orientation:landscape) and (max-height:500px){.painted-home .cover{padding-top:10px}.painted-home .cover-art{max-height:none;object-position:50% 48%}.painted-home .cover h1{font-size:35px}}
