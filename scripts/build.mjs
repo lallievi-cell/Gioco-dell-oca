@@ -1,5 +1,5 @@
 import {stripTypeScriptTypes} from 'node:module';
-import {mkdir,readdir,readFile,writeFile,copyFile,rm} from 'node:fs/promises';
+import {mkdir,readdir,readFile,writeFile,copyFile,rm,cp} from 'node:fs/promises';
 await rm('dist',{recursive:true,force:true});await mkdir('dist',{recursive:true});
 for(const f of ['index.html','style.css'])await copyFile(f,'dist/'+f);
 async function walk(dir){
@@ -13,5 +13,6 @@ async function walk(dir){
   }
  }
 }
+await cp('assets','dist/assets',{recursive:true});
 await walk('src');await writeFile('dist/.nojekyll','');
 console.log('Static browser build ready in dist/');

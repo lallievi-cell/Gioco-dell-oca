@@ -1,0 +1,26 @@
+import {chromium} from 'playwright';
+import {mkdir} from 'node:fs/promises';
+import {spawn} from 'node:child_process';
+import assert from 'node:assert/strict';
+await mkdir('reports/screenshots',{recursive:true});
+const server=spawn('python3',['-m','http.server','4173','--directory','dist'],{stdio:'ignore'});
+let browser;
+try{
+ for(let i=0;i<50;i++){try{if((await fetch('http://127.0.0.1:4173/')).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
+ browser=await chromium.launch();
+ for(const [width,height] of [[390,844],[360,640]]){
+  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,isMobile:true,hasTouch:true});
+  const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+  await page.goto('http://127.0.0.1:4173/');await page.locator('.cover-art').waitFor();
+  await page.locator('.cover-art').evaluate(i=>i.decode());
+  const home=await page.locator('.home-actions').boundingBox();assert.ok(home&&home.y+home.height<=height+1,'home controls clipped');
+  await page.screenshot({path:'reports/screenshots/home-'+width+'x'+height+'.png'});
+  await page.locator('[data-action="new"]').click();await page.locator('[data-action="pawn:P01"]').click();
+  assert.equal(await page.locator('.tile').count(),63);await page.locator('[data-action^="die:"]').first().click();
+  await page.locator('[data-action="roll"]').click();await page.locator('[data-action="confirm"]').click();
+  for(let i=0;i<8;i++){const choice=page.locator('[data-action^="choice:"]').first();if(!await choice.count())break;await choice.click();}
+  await page.screenshot({path:'reports/screenshots/game-'+width+'x'+height+'.png'});
+  if(await page.locator('.rollbar').count()){const b=await page.locator('.rollbar').boundingBox();assert.ok(b&&b.y+b.height<=height+1,'roll controls clipped');}
+  assert.deepEqual(errors,[]);await page.close();
+ }
+}finally{await browser?.close();server.kill();}
