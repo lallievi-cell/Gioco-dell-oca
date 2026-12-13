@@ -1,0 +1,2 @@
+# Intermediate boss art
+Seven accepted generated illustrations: R09, R10, R11, R13, R14, R15, R16, individually fitted to 768×576 WebP. R12 not generated successfully; remains a functional fallback. Eight new encounter flavor lines, including R12. Upload archive contents to assets/rules; manifest automatically detects them. No engine changes. T04 remains missing. Actual browser/deploy results must be checked separately.
