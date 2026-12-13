@@ -135,7 +135,7 @@ function animateTurn(before:Run,after:Run):boolean{
  const overlay=document.createElement('div');overlay.className='motion-stage';
  overlay.innerHTML='<span class="motion-label">'+(last.gooseCount>0?'Catena · '+last.gooseCount+' Oche':'In viaggio')+'</span>'+btn('Salta','skip-motion',false,'motion-skip');
  wrap.append(overlay);
- const duration=Math.max(300,Math.min(1900,steps.length*83)),started=performance.now();let raf=0,ended=false,previous=-1;const useGpu=!!gpu?.active(svg);let cancelGpu:(()=>void)|null=null;
+ const duration=Math.max(300,Math.min(1900,steps.length*83)),started=performance.now();let raf=0,ended=false,previous=-1;const useGpu=!!gpu?.active(svg);if(!useGpu)gpu?.detach();let cancelGpu:(()=>void)|null=null;
  const finish=(skip=false)=>{if(ended)return;ended=true;cancelAnimationFrame(raf);cancelGpu?.();skipMotion=null;motionBusy=false;render();if(!skip)showTurnFeedback(before,after);};
  skipMotion=()=>finish(true);
  function frame(now:number){

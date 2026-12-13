@@ -30,8 +30,8 @@ async function boot(){
  })();
  return initializing;
 }
-function disable(){moveTween?.kill();moveTween=null;host?.classList.remove('gpu-ready');if(host)host.dataset.renderer='svg';app?.canvas.remove();host=null;source=null;pawn=null;fx=null;glow=null;}
-export function detach(){revision++;disable();}
+function disable(){host?.classList.remove('gpu-ready');if(host)host.dataset.renderer='svg';app?.canvas.remove();host=null;source=null;pawn=null;fx=null;glow=null;}
+export function detach(){revision++;moveTween?.kill();moveTween=null;disable();}
 function frame(){if(!app||!host?.isConnected||!source?.isConnected)return;try{app.render();}catch{failed=true;disable();}}
 function sprite(url:string,w:number,h:number,x:number,y:number){const t=textures.get(url);if(!t)return null;const s=new Sprite(t);s.width=w;s.height=h;s.position.set(x,y);return s;}
 function shape(g:Graphics,x:number,y:number,size:number,r:number){return g.roundRect(x-size/2,y-size/2,size,size,r);}
