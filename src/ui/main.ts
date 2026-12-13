@@ -18,10 +18,11 @@ let profile=newProfile(),choosePawn=false,showChallenges=false,dailyBusy=false;
 let activePawn:PawnId='P01';let portraitIds=new Set<string>();
 let coverPath='./assets/cover.svg',paintedCover=false;
 const tileKeys=["grain","water","fire","stone","goose","bridge","inn","well","maze","prison","skeleton","garden"];
-let tileArt=new Set<string>(),diceArt=new Set<string>();
+let tileArt=new Set<string>(),diceArt=new Set<string>(),featherArt=new Set<string>();
+let featherPick:FeatherId|null=null,shopTab:'feathers'|'seals'|'talismans'|'forge'='feathers';
 const diceKeys=["wood","brass","glass","lead","ivory","jade"];
 let motionBusy=false,revealRoll=false,skipMotion:(()=>void)|null=null;
-try{const response=await fetch('./assets/art.json');if(response.ok){const art=await response.json();if(art.cover==='cover.webp'){coverPath='./assets/cover.webp';paintedCover=true;}if(Array.isArray(art.tiles))tileArt=new Set(art.tiles.filter((id:unknown)=>typeof id==='string'&&tileKeys.includes(id)));if(Array.isArray(art.dice))diceArt=new Set(art.dice.filter((id:unknown)=>typeof id==='string'&&diceKeys.includes(id)));}}catch{}
+try{const response=await fetch('./assets/art.json');if(response.ok){const art=await response.json();if(art.cover==='cover.webp'){coverPath='./assets/cover.webp';paintedCover=true;}if(Array.isArray(art.tiles))tileArt=new Set(art.tiles.filter((id:unknown)=>typeof id==='string'&&tileKeys.includes(id)));if(Array.isArray(art.dice))diceArt=new Set(art.dice.filter((id:unknown)=>typeof id==='string'&&diceKeys.includes(id)));if(Array.isArray(art.feathers))featherArt=new Set(art.feathers.filter((id:unknown)=>typeof id==='string'&&/^F(?:00[1-9]|0[1-7][0-9]|080)$/.test(id)));}}catch{}
 try{const response=await fetch('./assets/pawns.json');if(response.ok){const ids=await response.json();if(Array.isArray(ids))portraitIds=new Set(ids.filter(id=>typeof id==='string'&&/^P0[1-6]$/.test(id)));}}catch{}
 function portrait(id:PawnId,cls=''){return portraitIds.has(id)?'<img class="'+cls+'" src="./assets/pawns/'+id+'.webp" alt="" draggable="false">':'<span class="portrait-placeholder '+cls+'" aria-hidden="true">'+id.slice(1)+'</span>';}
 const utcDay=()=>new Date().toISOString().slice(0,10);
@@ -112,18 +113,27 @@ function stats(r:Run){
  const pct=Number((r.score>=r.target?100n:r.score*100n/r.target));
  return '<div class="stats"><div class="stat"><small>Punti · Giro '+r.round+(r.mode==='endless'?' · Endless':'/'+maxRounds(r))+'</small><strong>'+num(r.score)+'</strong><span class="mini"> / '+num(r.target)+'</span><div class="progress"><span style="width:'+pct+'%"></span></div></div><div class="stat"><small>Lanci</small><strong>'+r.turns+'</strong></div><div class="stat"><small>Ducati</small><strong>'+r.coins+'</strong></div></div>';
 }
-function feathers(r:Run){return '<div class="feathers">'+(r.feathers.length?r.feathers.map((id,i)=>btn((i+1)+' · '+feather(id).name.replace('Piuma ',''),'feather:'+id,false,'feather')).join(''):'<span class="mini">Piume · nessuna equipaggiata</span>')+'</div>';}
+const rarityName={C:'Comune',U:'Non comune',R:'Rara',L:'Leggendaria'};
+function featherImage(id:FeatherId,cls:string){return featherArt.has(id)?'<img class="'+cls+'" src="./assets/feathers/'+id+'.webp" alt="" draggable="false">':'<span class="'+cls+' relic-fallback" aria-hidden="true">✦</span>';}
+function featherDescription(id:FeatherId){return feather(id).description.replace(/\bLAND\b/g,'atterraggio').replace(/\bP\b/g,'Passi').replace(/\bF\b/g,'Fattore').replace(/\bV finale\b/g,'valore della casella finale').replace(/\bRun\b/g,'partita').replace(/\bcommit\b/g,'fine turno');}
+function feathers(r:Run){
+ return '<div class="feathers">'+(r.feathers.length?r.feathers.map((id,i)=>'<button class="feather relic-chip rarity-'+feather(id).rarity+'" data-action="feather:'+id+'" aria-label="'+esc(feather(id).name)+'">'+featherImage(id,'relic-thumb')+'<span>'+esc(feather(id).name.replace('Piuma ',''))+'</span><small>'+String(i+1)+'</small></button>').join(''):'<span class="mini">Piume · nessuna equipaggiata</span>')+'</div>';
+}
+function featherModal(r:Run,id:FeatherId){
+ const f=feather(id),i=r.feathers.indexOf(id),canMove=['prep','roundWon'].includes(r.phase);
+ return '<div class="modal"><section class="panel relic-detail rarity-'+f.rarity+'" role="dialog" aria-modal="true" aria-label="'+esc(f.name)+'">'+featherImage(id,'relic-hero')+'<div class="rarity">'+rarityName[f.rarity]+'</div><h2>'+esc(f.name)+'</h2><p>'+esc(featherDescription(id))+'</p>'+(i>=0?'<p class="mini">Slot '+(i+1)+' · Le Piume si applicano in ordine da sinistra a destra.</p><div class="relic-move">'+btn('← Sposta','relic-left:'+id,!canMove||i===0)+btn('Sposta →','relic-right:'+id,!canMove||i===r.feathers.length-1)+'</div>':'')+btn('Chiudi','close-feather',false,'primary')+'</section></div>';
+}
 function modal(title:string,html:string){return '<div class="modal"><section class="panel" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><h2>'+esc(title)+'</h2>'+html+'</section></div>';}
 function helpModal(){return modal('Come si gioca','<p>Seleziona uno o due dadi. Raggiungi la soglia punti e poi il Giardino (63) prima di esaurire i lanci. Le Oche ripetono il movimento; al cancello chiuso rimbalzi. Un dado dà +2 Fattore, due uguali +3. Le trappole possono diventare opportunità. Tra i Giri acquista Piume e Sigilli o forgia i dadi.</p><p><strong>Legenda:</strong> Le incisioni rappresentano Oche, Ponte, Locanda, Pozzo, Labirinto, Prigione, Scheletro e Giardino. Il rombo blu indica un Sigillo. I contorni dorati indicano primi arrivi possibili, non catene complete.</p>'+btn('Torna al gioco','help',false,'primary'));}
 function shopView(r:Run){
  const s=r.shop!;const available=Object.keys(r.bag.dice).filter(id=>!r.bag.destroyed.includes(id)&&!r.bag.dice[id].loan);
  const targetOptions=BOARD.filter(t=>standardCell(r,t.position)&&!r.seals[t.position]).map(t=>'<option value="'+t.position+'">'+t.position+' · '+t.sign+'</option>').join('');
  const talOffers=(s.talismans??[]).map(id=>{const f=talisman(id);return '<article class="offer"><strong>'+esc(f.name)+'</strong><p>'+esc(f.description)+'</p>'+btn('Compra · '+merchandisePrice(r,f.price),'buy-tal:'+id,r.coins<merchandisePrice(r,f.price)||(r.talismans??[]).length>=talismanCapacity(r))+'</article>';}).join('');
- const offers=s.feathers.map(id=>{const f=feather(id);return '<article class="offer"><span class="rarity">'+f.rarity+'</span><strong>'+esc(f.name)+'</strong><p>'+esc(f.description)+'</p>'+btn('Compra · '+merchandisePrice(r,f.price),'buy:'+id,r.coins<merchandisePrice(r,f.price)||r.feathers.length>=featherSlots(pawnOf(r)))+'</article>';}).join('');
+ const offers=s.feathers.map(id=>{const f=feather(id);return '<article class="offer relic-card rarity-'+f.rarity+'"><button class="relic-art-button" data-action="feather:'+id+'" aria-label="Dettagli '+esc(f.name)+'">'+featherImage(id,'relic-art')+'</button><span class="rarity">'+rarityName[f.rarity]+'</span><strong>'+esc(f.name)+'</strong><p>'+esc(featherDescription(id))+'</p>'+btn('Compra · '+merchandisePrice(r,f.price),'buy:'+id,r.coins<merchandisePrice(r,f.price)||r.feathers.length>=featherSlots(pawnOf(r)),'primary')+'</article>';}).join('');
  const seals=s.seals.map(id=>{const f=seal(id);return '<article class="offer"><strong>'+esc(f.name)+'</strong><p>'+esc(f.description)+'</p>'+btn('Installa · '+sealCost(r,f.price),'seal:'+id,r.coins<sealCost(r,f.price)||!targetOptions)+'</article>';}).join('');
- const equipped=r.feathers.map((id,i)=>'<div class="row"><span class="mini">'+esc(feather(id).name)+'</span>'+btn('↑','up:'+id,i===0)+btn('Vendi','sell:'+id)+'</div>').join('');
+ const equipped=r.feathers.map((id,i)=>'<div class="relic-equipped">'+featherImage(id,'relic-thumb')+'<span class="mini">'+esc(feather(id).name)+'</span>'+btn('Dettagli','feather:'+id)+btn('Vendi','sell:'+id)+'</div>').join('');
  const forgePanel='<div class="offer forge"><strong>Forgia · '+merchandisePrice(r,5)+' Ducati</strong><span class="mini">Una operazione per Bottega</span><select id="forge-die" aria-label="Dado">'+available.map(id=>'<option value="'+id+'">'+id+' · '+mats[r.bag.dice[id].material]+' · '+r.bag.dice[id].faces.map(face).join('/')+'</option>').join('')+'</select><div class="row"><select id="forge-index" aria-label="Faccia">'+Array.from({length:6},(_,i)=>'<option value="'+i+'">Faccia '+(i+1)+'</option>').join('')+'</select><select id="forge-face" aria-label="Nuovo valore">'+s.faceOffers.map((f,i)=>'<option value="'+i+'">'+face(f)+'</option>').join('')+'</select>'+btn('Incidi','forge-face',s.forged||(r.challengeId==='C13'&&(r.forgeCount??0)>=1)||r.coins<merchandisePrice(r,5))+'</div><div class="row"><select id="forge-material" aria-label="Materiale">'+s.materialOffers.map((m,i)=>'<option value="'+i+'">'+mats[m]+'</option>').join('')+'</select>'+btn('Cambia materiale','forge-material',s.forged||(r.challengeId==='C13'&&(r.forgeCount??0)>=1)||r.coins<merchandisePrice(r,5))+'</div><div class="row">'+btn('Dado classico','forge-buy:classic',s.forged||(r.challengeId==='C13'&&(r.forgeCount??0)>=1)||r.coins<merchandisePrice(r,5)||available.length>=12)+btn('Dado corto','forge-buy:short',s.forged||(r.challengeId==='C13'&&(r.forgeCount??0)>=1)||r.coins<merchandisePrice(r,5)||available.length>=12)+btn('Dado lungo','forge-buy:long',s.forged||(r.challengeId==='C13'&&(r.forgeCount??0)>=1)||r.coins<merchandisePrice(r,5)||available.length>=12)+btn('Distruggi','forge-destroy',s.forged||(r.challengeId==='C13'&&(r.forgeCount??0)>=1)||r.coins<merchandisePrice(r,5)||available.length<=2,'danger')+'</div></div>';
- return '<section class="shop"><div><div class="eyebrow">Tra un giro e l’altro</div><h2>Locanda del Viandante</h2><p class="mini">Giro completato. Migliora la tua build prima del prossimo.</p><p class="rule">Prossima regola: '+esc(ruleLabel(upcomingRule(r)))+'</p></div><h3>Piume</h3><div class="shopgrid">'+offers+'</div>'+equipped+'<h3>Sigilli</h3><div class="shopgrid">'+seals+'</div><h3>Talismani · '+(r.talismans??[]).length+'/'+talismanCapacity(r)+'</h3><div class="shopgrid">'+talOffers+'</div><div class="mini">'+(r.talismans??[]).map(id=>esc(talisman(id).name)).join(' · ')+'</div>'+forgePanel+'</section><div class="shopfooter">'+btn('Rinnova · '+(merchandisePrice(r,3)+s.rerolls),'reroll',r.coins<merchandisePrice(r,3)+s.rerolls)+btn('Prossimo Giro','next',false,'primary')+'</div>'+(sealPick?modal('Installa '+seal(sealPick).name,'<p>Scegli una casella standard vuota.</p><select id="seal-target" aria-label="Casella">'+targetOptions+'</select><div class="choices">'+btn('Installa','confirm-seal',!targetOptions,'primary')+btn('Annulla','cancel-seal')+'</div>'):'');
+ return '<section class="shop"><div><div class="eyebrow">Tra un giro e l’altro</div><h2>Locanda del Viandante</h2><p class="mini">Giro completato. Migliora la tua build prima del prossimo.</p><p class="rule">Prossima regola: '+esc(ruleLabel(upcomingRule(r)))+'</p></div><nav class="shop-tabs" aria-label="Categorie della Bottega">'+([['feathers','Piume'],['seals','Sigilli'],['talismans','Talismani'],['forge','Forgia']] as const).map(([id,label])=>btn(label,'shop-tab:'+id,false,shopTab===id?'shop-tab current':'shop-tab')).join('')+'</nav><div class="shop-page">'+(shopTab==='feathers'?'<h3>Piume · '+r.feathers.length+'/'+featherSlots(pawnOf(r))+'</h3><div class="shopgrid">'+(offers||'<p class="mini">Offerte esaurite.</p>')+'</div><div class="equipped-list">'+equipped+'</div>':shopTab==='seals'?'<h3>Sigilli</h3><div class="shopgrid">'+(seals||'<p class="mini">Offerte esaurite.</p>')+'</div>':shopTab==='talismans'?'<h3>Talismani · '+(r.talismans??[]).length+'/'+talismanCapacity(r)+'</h3><div class="shopgrid">'+(talOffers||'<p class="mini">Offerte esaurite.</p>')+'</div><p class="mini">'+(r.talismans??[]).map(id=>esc(talisman(id).name)).join(' · ')+'</p>':forgePanel)+'</div></section><div class="shopfooter">'+btn('Rinnova · '+(merchandisePrice(r,3)+s.rerolls),'reroll',r.coins<merchandisePrice(r,3)+s.rerolls)+btn('Prossimo Giro','next',false,'primary')+'</div>'+(sealPick?modal('Installa '+seal(sealPick).name,'<p>Scegli una casella standard vuota.</p><select id="seal-target" aria-label="Casella">'+targetOptions+'</select><div class="choices">'+btn('Installa','confirm-seal',!targetOptions,'primary')+btn('Annulla','cancel-seal')+'</div>'):'');
 }
 function talismanBar(r:Run,phase:'PREP'|'ADJUST'){
  if(r.rule==='emptyFair')return '<div class="mini">Fiera Vuota: Talismani sospesi</div>';
@@ -147,10 +157,10 @@ function talismanModal(r:Run,id:TalismanId){
  return modal(f.name,'<p>'+esc(f.description)+'</p><div class="choices">'+fields+btn('Usa Talismano','confirm-tal',!valid,'primary')+btn('Annulla','cancel-tal')+'</div>');
 }
 function render(){
- let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell')+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.15</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
+ let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell')+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.16</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
  if(error)body+='<div class="error" role="alert">'+esc(error)+'</div>';
  if(showHome||!run){
-  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div></div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.15</span></footer></section>';
+  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div></div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.16</span></footer></section>';
  }else{
   const r=run;body+='<div class="mini pawn-run-label">'+(portraitIds.has(pawnOf(r))?portrait(pawnOf(r),'pawn-hud'):'')+esc(pawn(pawnOf(r)).name)+' · '+(r.mode==='daily'?'Giornaliera locale, non classificata':r.mode==='challenge'?'Sfida '+r.challengeId:r.mode==='endless'?'Endless':'Piumaggio '+levelOf(r))+'</div>'+stats(r)+feathers(r);
   if(r.phase==='roundWon')body+=shopView(r);
@@ -170,6 +180,7 @@ function render(){
   }
  }
  if(run&&talPick&&!showHome)body+=talismanModal(run,talPick);
+ if(run&&featherPick&&!showHome)body+=featherModal(run,featherPick);
  if(showChallenges&&showHome)body+=modal('Quindici sfide',challengesUnlocked(profile)?'<div class="pawnlist">'+CHALLENGES.map(c=>'<article class="offer"><strong>'+esc(c.name)+(profile.challenges?.[c.id]?' ✓':'')+'</strong><p>'+c.rounds+' Giri · '+esc(c.description)+'</p>'+btn('Gioca','challenge:'+c.id,false,'primary')+'</article>').join('')+'</div>'+btn('Indietro','cancel-challenges'):'<p>Completa cinque partite classiche o vinci una partita per sbloccare le sfide.</p>'+btn('Indietro','cancel-challenges'));
  if(choosePawn&&showHome){
  const p=pawn(activePawn),available=unlocked(profile,p.id),progress=p.metric?Math.min(profile.metrics[p.metric],p.goal):0;
@@ -194,7 +205,7 @@ app.addEventListener('click',e=>{
  if(action==='cancel-pawn'){choosePawn=false;render();return;}
  if(action==='pawn'){start(a as PawnId,Number((document.getElementById('asc-'+a) as HTMLSelectElement|null)?.value??0));return;}
  if(action==='resume'&&saved){run=saved;showHome=false;selected=[];render();return;}
- if(action==='home'){showHome=true;selected=[];sealPick=null;render();return;}
+ if(action==='home'){showHome=true;selected=[];sealPick=null;featherPick=null;render();return;}
  if(!run)return;const r=run;
  switch(action){
  case 'die':if(r.phase!=='prep')return;if(selected.includes(a))selected=selected.filter(x=>x!==a);else if(selected.length<selectionLimit(r))selected.push(a);else selected=[...selected.slice(1),a];render();break;
@@ -205,7 +216,7 @@ app.addEventListener('click',e=>{
  case 'confirm':apply(()=>confirmRoll(r));break;
  case 'choice':apply(()=>choose(r,r.choice!.id,a));break;
  case 'endless':apply(()=>continueEndless(r));break;
- case 'next':apply(()=>nextRound(r));break;
+ case 'next':shopTab='feathers';featherPick=null;apply(()=>nextRound(r));break;
  case 'buy-tal':apply(()=>buyTalisman(r,a as TalismanId));break;
  case 'tal':talPick=a as TalismanId;render();break;
  case 'cancel-tal':talPick=null;render();break;
@@ -213,7 +224,11 @@ app.addEventListener('click',e=>{
  case 'buy':apply(()=>buyFeather(r,a as FeatherId));break;
  case 'sell':apply(()=>sellFeather(r,a as FeatherId));break;
  case 'up':{const ids=[...r.feathers],i=ids.indexOf(a as FeatherId);if(i>0){[ids[i-1],ids[i]]=[ids[i],ids[i-1]];apply(()=>reorderFeathers(r,ids));}break;}
- case 'feather':{const f=feather(a);const ids=[...r.feathers],i=ids.indexOf(a as FeatherId);if(['prep','roundWon'].includes(r.phase)&&i>0&&window.confirm(f.description+'\n\nSpostare questa Piuma di uno slot a sinistra?')){[ids[i-1],ids[i]]=[ids[i],ids[i-1]];apply(()=>reorderFeathers(r,ids));}else if(i===0||!['prep','roundWon'].includes(r.phase))window.alert(f.description);break;}
+ case 'feather':featherPick=a as FeatherId;render();break;
+ case 'close-feather':featherPick=null;render();break;
+ case 'relic-left':
+ case 'relic-right':{const ids=[...r.feathers],i=ids.indexOf(a as FeatherId),j=i+(action==='relic-left'?-1:1);if(i>=0&&j>=0&&j<ids.length){[ids[i],ids[j]]=[ids[j],ids[i]];apply(()=>reorderFeathers(r,ids));}break;}
+ case 'shop-tab':if(['feathers','seals','talismans','forge'].includes(a)){shopTab=a as typeof shopTab;render();}break;
  case 'seal':sealPick=a as SealId;render();break;
  case 'cancel-seal':sealPick=null;render();break;
  case 'confirm-seal':{const id=sealPick!,p=Number(val('seal-target'));sealPick=null;apply(()=>buySeal(r,id,p));break;}

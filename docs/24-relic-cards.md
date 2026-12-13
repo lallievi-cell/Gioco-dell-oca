@@ -1,0 +1,2 @@
+# Alpha 0.16 — Relic cards, first art batch
+F001–F010 generated as individual illustrations cropped from a ten-panel atlas, 384×320 WebP, ~455 kB archive. User upload required. Four rarity treatments and full rarity labels, detail panel with both directions of reordering, shop tabs and independent shop-page scroll when contents require it. Art manifest supports all 80 feather IDs. No engine changes; pending full visual and shop interaction tests. Existing terminology lightly expanded for readability, not a complete rewrite. Other 70 illustrations still pending.

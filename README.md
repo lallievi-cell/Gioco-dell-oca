@@ -28,3 +28,5 @@ Art pass: optional illustrated cover at `assets/cover.webp`. Build discovers the
 Board raster atlas: place 12 named 256×256 WebP assets in `assets/tiles/`; build detects them individually. Board geometry, numbers and state overlays remain independent of art.
 
 Illustrated dice (assets/dice/*.webp), roll reveal and event-driven pawn travel. Visual effects never use engine RNG or alter saved state.
+
+First feather art batch F001–F010; manifest supports all 80. Shop categories and detail/reorder panel.
