@@ -1,4 +1,5 @@
 import {BOARD,tileAt} from '../engine/board.ts';
+import {BOARD_WIDTH,BOARD_HEIGHT,boardPoint,pawnPoint,routePoints,routePath} from './board-layout.ts';
 import {Soundscape,readAudio,normalizeAudio,DEFAULT_AUDIO,AUDIO_KEY} from '../audio/sound.ts';
 import type {AudioPrefs,Sound} from '../audio/sound.ts';
 import type {Theme} from '../audio/music.ts';
@@ -112,9 +113,9 @@ function animateTurn(before:Run,after:Run):boolean{
  if(!svg||!wrap||!last||!last.events.length)return false;
  const ns='http://www.w3.org/2000/svg';
  const point=(p:number)=>{
-  const tile=svg.querySelector<SVGRectElement>('[data-position="'+Math.max(1,p)+'"] .tile');
-  if(!tile)return null;
-  return {x:Number(tile.getAttribute('x'))+29,y:Number(tile.getAttribute('y'))+10};
+  const anchor=svg.querySelector<SVGGElement>('[data-anchor="'+p+'"]');
+  if(!anchor)return null;
+  return {x:Number(anchor.getAttribute('data-x')),y:Number(anchor.getAttribute('data-y'))};
  };
  const from=point(before.position);if(!from)return false;
  const steps:{x:number;y:number;jump:boolean;cell:number}[]=[];
@@ -123,11 +124,11 @@ function animateTurn(before:Run,after:Run):boolean{
  if(!steps.length)return false;
  motionBusy=true;
  app.querySelectorAll('.modal').forEach(x=>x.remove());
- svg.querySelectorAll('.pawn-halo,.pawn-art,.pawn-glyph').forEach(x=>x.setAttribute('visibility','hidden'));
+ svg.querySelectorAll('.atlas-pawn').forEach(x=>x.setAttribute('visibility','hidden'));
  const token=document.createElementNS(ns,'g');token.setAttribute('class','motion-token');
- const halo=document.createElementNS(ns,'circle');halo.setAttribute('r','9');halo.setAttribute('class','pawn-halo');token.append(halo);
- if(portraitIds.has(pawnOf(after))){const art=document.createElementNS(ns,'image');art.setAttribute('href','./assets/pawns/'+pawnOf(after)+'.webp');art.setAttribute('x','-8');art.setAttribute('y','-8');art.setAttribute('width','16');art.setAttribute('height','16');token.append(art);}
- else{const glyph=document.createElementNS(ns,'use');glyph.setAttribute('href','#glyph-goose');glyph.setAttribute('x','-6');glyph.setAttribute('y','-6');glyph.setAttribute('width','12');glyph.setAttribute('height','12');glyph.setAttribute('class','pawn-glyph');token.append(glyph);}
+ const halo=document.createElementNS(ns,'circle');halo.setAttribute('r','14');halo.setAttribute('class','pawn-halo');token.append(halo);
+ if(portraitIds.has(pawnOf(after))){const art=document.createElementNS(ns,'image');art.setAttribute('href','./assets/pawns/'+pawnOf(after)+'.webp');art.setAttribute('x','-14');art.setAttribute('y','-15');art.setAttribute('width','28');art.setAttribute('height','28');token.append(art);}
+ else{const glyph=document.createElementNS(ns,'use');glyph.setAttribute('href','#glyph-goose');glyph.setAttribute('x','-9');glyph.setAttribute('y','-9');glyph.setAttribute('width','18');glyph.setAttribute('height','18');glyph.setAttribute('class','pawn-glyph');token.append(glyph);}
  svg.append(token);token.setAttribute('transform','translate('+from.x+' '+from.y+')');
  const overlay=document.createElement('div');overlay.className='motion-stage';
  overlay.innerHTML='<span class="motion-label">'+(last.gooseCount>0?'Catena · '+last.gooseCount+' Oche':'In viaggio')+'</span>'+btn('Salta','skip-motion',false,'motion-skip');
@@ -163,17 +164,34 @@ function oddsModal(r:Run){
  const p=movementPreview(ids.map(id=>r.bag.dice[id])),max=Math.max(1,...p.outcomes.map(x=>x.count));
  return modal('Probabilità del lancio','<p class="mini">Distribuzione delle '+p.total+' combinazioni di facce. Prima di regole, Piume, Sigilli, rimbalzi e catene. Non è una previsione della casella finale.</p><div class="odds-list">'+p.outcomes.map(x=>'<div class="odds-row"><strong>'+ (x.movement>0?'+':'')+x.movement+'</strong><span class="odds-bar"><i style="width:'+100*x.count/max+'%"></i></span><span>'+((100*x.count/p.total).toFixed(1)).replace('.',',')+'%</span></div>').join('')+(p.conditionalCount?'<p>Jolly: '+(100*p.conditionalCount/p.total).toFixed(1).replace('.',',')+'% delle combinazioni; scegli il valore dopo il tiro.</p>':'')+'</div>'+btn('Chiudi','close-odds',false,'primary'));
 }
+const atlasDefs='<defs><radialGradient id="atlas-wood" cx="48%" cy="47%" r="75%"><stop stop-color="#544332"/><stop offset=".65" stop-color="#30271e"/><stop offset="1" stop-color="#1b1917"/></radialGradient><linearGradient id="atlas-brass" x2="0" y2="1"><stop stop-color="#e6c88c"/><stop offset=".47" stop-color="#947047"/><stop offset="1" stop-color="#5a402a"/></linearGradient><radialGradient id="atlas-halo"><stop stop-color="#ffebb0" stop-opacity=".85"/><stop offset="1" stop-color="#e8b650" stop-opacity="0"/></radialGradient><pattern id="atlas-grain" width="17" height="13" patternUnits="userSpaceOnUse"><path d="M0 4 Q8 2 17 4 M0 10 Q7 12 17 10" fill="none" stroke="#d6b883" stroke-opacity=".055" stroke-width=".6"/></pattern></defs>';
 function board(r:Run,targets:number[]=[]){
- return '<svg class="board" viewBox="0 0 374 292" role="img" aria-label="Tabellone, posizione '+r.position+'">'+boardDefs+BOARD.map(t=>{
-  const kind=cellKind(r,t.position);
-  const visual=r.challengeId==='C02'?BOARD[63-t.position]:t;
-  const x=7+visual.x*40,y=7+visual.y*40,active=t.position===r.position,possible=targets.includes(t.position),sealed=!!r.seals[t.position];
-  const front=threat(r.rule,r.rollNumber??0),danger=front!==null&&t.position<=front;
-  const sign=kind==='standard'?t.sign:null,glyph=kind==='standard'?(sign??'stone'):kind,painted=tileArt.has(glyph);
+ const mirror=r.challengeId==='C02',points=routePoints(mirror),route=routePath(points),progress=routePath(points.slice(0,r.position+1));
+ const arrows=points.slice(1).map((p,i)=>{const a=points[i],x=(p.x+a.x)/2,y=(p.y+a.y)/2,angle=Math.atan2(p.y-a.y,p.x-a.x)*180/Math.PI;return '<path class="atlas-arrow" d="M-2.8 -3 L2.8 0 -2.8 3" transform="translate('+x+' '+y+') rotate('+angle+')"/>';}).join('');
+ const cells=BOARD.map(t=>{
+  const kind=cellKind(r,t.position),p=boardPoint(t.position,mirror),token=pawnPoint(t.position,mirror);
+  const active=t.position===r.position,possible=targets.includes(t.position),sealed=!!r.seals[t.position],front=threat(r.rule,r.rollNumber??0),danger=front!==null&&t.position<=front;
+  const sign=kind==='standard'?t.sign:null,glyph=kind==='standard'?(sign??'stone'):kind,painted=tileArt.has(glyph),special=kind!=='standard',garden=kind==='garden';
+  const size=garden?43:special?38:29,inner=size-4,x=p.x-size/2,y=p.y-size/2-2,rx=garden?8:special?9:size/2,clip='atlas-cell-'+t.position;
   const state=(active?' active':'')+(possible?' possible':'')+(sealed?' sealed':'')+(danger?' threatened':'')+(sealed&&r.rule==='blackWax'&&t.position%2===0?' dormant':'');
-  const badge=painted?'<rect class="tile-number-plate" x="'+(x+2)+'" y="'+(y+2)+'" width="17" height="14" rx="2"/>':'';
-  return '<g data-position="'+t.position+'" data-glyph="'+glyph+'" class="cell '+(sign??'')+(painted?' painted':'')+'"><title>'+t.position+' · '+names[kind]+(sign?' · '+signNames[sign]:'')+(sealed?' · '+esc(seal(r.seals[t.position]!).name):'')+'</title><rect class="tile '+kind+state+'" x="'+x+'" y="'+y+'" width="38" height="38" rx="3"/>'+(painted?'<image class="tile-art" href="./assets/tiles/'+glyph+'.webp" x="'+(x+1)+'" y="'+(y+1)+'" width="36" height="36" preserveAspectRatio="xMidYMid slice"/><rect class="tile-outline'+state+'" x="'+(x+1)+'" y="'+(y+1)+'" width="36" height="36" rx="2"/>':'<rect class="tile-inset" x="'+(x+2.6)+'" y="'+(y+2.6)+'" width="32.8" height="32.8" rx="1.5"/><use class="tile-glyph" href="#glyph-'+glyph+'" x="'+(x+10)+'" y="'+(y+15)+'" width="18" height="18"/>')+badge+'<text class="num" x="'+(x+(painted?10.5:19))+'" y="'+(y+13)+'" text-anchor="middle">'+t.position+'</text>'+(sealed?(sealArt.has(r.seals[t.position]!)?'<image class="seal-medallion'+(r.rule==='blackWax'&&t.position%2===0?' dormant-medallion':'')+'" href="./assets/seals/'+r.seals[t.position]+'.webp" x="'+(x+20)+'" y="'+(y+20)+'" width="17" height="17"/>':'<path class="seal-badge" d="M'+(x+31)+' '+(y+24)+'l5 5 -5 5 -5 -5z"/>'):'')+(active?'<circle class="pawn-halo" cx="'+(x+29)+'" cy="'+(y+10)+'" r="8"/>'+(portraitIds.has(pawnOf(r))?'<image class="pawn-art" href="./assets/pawns/'+pawnOf(r)+'.webp" x="'+(x+21)+'" y="'+(y+2)+'" width="16" height="16"/>':'<use class="pawn-glyph" href="#glyph-goose" x="'+(x+23)+'" y="'+(y+4)+'" width="12" height="12"/>'):'')+'</g>';
- }).join('')+'</svg>';
+  const title=t.position+' · '+names[kind]+(sign?' · '+signNames[sign]:'')+(sealed?' · '+seal(r.seals[t.position]!).name:'');
+  return '<g data-position="'+t.position+'" data-anchor="'+t.position+'" data-x="'+token.x+'" data-y="'+token.y+'" data-glyph="'+glyph+'" class="cell atlas-cell '+(special?'landmark ':'waypoint ')+(sign??'')+(painted?' painted':'')+'"><title>'+esc(title)+'</title>'+
+   '<rect class="atlas-hit" x="'+(p.x-22)+'" y="'+(p.y-23)+'" width="44" height="46" rx="8"/>'+
+   (garden?'<circle class="garden-glow" cx="'+p.x+'" cy="'+(p.y-2)+'" r="31"/>':'')+
+   '<rect class="tile '+kind+state+'" x="'+x+'" y="'+y+'" width="'+size+'" height="'+size+'" rx="'+rx+'"/>'+
+   (painted?'<clipPath id="'+clip+'"><rect x="'+(x+2)+'" y="'+(y+2)+'" width="'+inner+'" height="'+inner+'" rx="'+Math.max(3,rx-2)+'"/></clipPath><image class="tile-art" href="./assets/tiles/'+glyph+'.webp" x="'+(x+2)+'" y="'+(y+2)+'" width="'+inner+'" height="'+inner+'" preserveAspectRatio="xMidYMid slice" clip-path="url(#'+clip+')"/>':'<use class="tile-glyph" href="#glyph-'+glyph+'" x="'+(p.x-10)+'" y="'+(p.y-12)+'" width="20" height="20"/>')+
+   '<rect class="tile-outline'+state+'" x="'+x+'" y="'+y+'" width="'+size+'" height="'+size+'" rx="'+rx+'"/>'+
+   '<rect class="'+(painted?'tile-number-plate':'atlas-number-plate')+'" x="'+(p.x-11.5)+'" y="'+(p.y+5)+'" width="23" height="16" rx="4"/><text class="num" x="'+p.x+'" y="'+(p.y+17.1)+'" text-anchor="middle">'+t.position+'</text>'+
+   (sealed?(sealArt.has(r.seals[t.position]!)?'<image class="seal-medallion'+(r.rule==='blackWax'&&t.position%2===0?' dormant-medallion':'')+'" href="./assets/seals/'+r.seals[t.position]+'.webp" x="'+(p.x+8)+'" y="'+(p.y+4)+'" width="14" height="14"/>':'<path class="seal-badge" d="M'+(p.x+15)+' '+(p.y+5)+'l5 5 -5 5 -5 -5z"/>'):'')+'</g>';
+ }).join('');
+ const start=points[0],token=pawnPoint(r.position,mirror);
+ const pawnArt=portraitIds.has(pawnOf(r))?'<image class="pawn-art" href="./assets/pawns/'+pawnOf(r)+'.webp" x="-14" y="-15" width="28" height="28"/>':'<use class="pawn-glyph" href="#glyph-goose" x="-9" y="-9" width="18" height="18"/>';
+ return '<svg class="board atlas-board" viewBox="0 0 '+BOARD_WIDTH+' '+BOARD_HEIGHT+'" role="img" aria-label="Percorso a spirale, posizione '+r.position+' di 63">'+boardDefs+atlasDefs+
+ '<rect class="atlas-back" x="1" y="1" width="464" height="363" rx="12"/><rect x="3" y="3" width="460" height="359" rx="10" fill="url(#atlas-grain)"/><rect class="atlas-frame" x="5" y="5" width="456" height="355" rx="9"/><rect class="atlas-inner-frame" x="9" y="9" width="448" height="347" rx="6"/>'+
+ '<g class="atlas-route" aria-hidden="true"><path class="route-shadow" d="'+route+'"/><path class="route-edge" d="'+route+'"/><path class="route-bed" d="'+route+'"/><path class="route-progress" d="'+progress+'"/>'+arrows+'</g>'+
+ '<g data-anchor="0" data-x="'+start.x+'" data-y="'+start.y+'"><circle class="atlas-start" cx="'+start.x+'" cy="'+start.y+'" r="7"/><path class="atlas-start-mark" d="M'+(start.x-3)+' '+(start.y-3)+'l5 3 -5 3z"/></g>'+cells+
+ '<g class="atlas-pawn" transform="translate('+token.x+' '+token.y+')" pointer-events="none"><circle class="pawn-halo" r="14"/>'+pawnArt+'</g>'+
+ '<g class="atlas-footer" aria-hidden="true"><text x="19" y="350">INGRESSO</text><text x="233" y="350" text-anchor="middle">✦  IL CAMMINO DEL VIANDANTE  ✦</text><text x="447" y="350" text-anchor="end">'+r.position+' / 63</text></g></svg>';
 }
 function currentPreview(r:Run){if(!selected.length)return {text:'Scegli fino a '+selectionLimit(r)+' dadi. Un dado dà +2 Fattore.',targets:[]};
  if(r.prepBonus?.lock)return {text:'Bussola attiva: seleziona '+r.prepBonus.lock.id+' (faccia '+(r.prepBonus.lock.index+1)+').',targets:[]};
@@ -318,10 +336,10 @@ function tutorialView(){
 function render(){
  soundscape.setTheme(audioTheme());
  if(tutorial||tutorialFinished){app.innerHTML=tutorialView();return;}
- let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell')+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.25</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
+ let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell')+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.26</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
  if(error)body+='<div class="error" role="alert">'+esc(error)+'</div>';
  if(showHome||!run){
-  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.25</span></footer></section>';
+  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.26</span></footer></section>';
  }else{
   const r=run;body+='<div class="mini pawn-run-label">'+(portraitIds.has(pawnOf(r))?portrait(pawnOf(r),'pawn-hud'):'')+esc(pawn(pawnOf(r)).name)+' · '+(r.mode==='daily'?'Giornaliera locale, non classificata':r.mode==='challenge'?'Sfida '+r.challengeId:r.mode==='endless'?'Endless':'Piumaggio '+levelOf(r))+'</div>'+stats(r)+feathers(r);
   if(r.phase==='roundWon')body+=shopView(r);

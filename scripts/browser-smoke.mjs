@@ -72,6 +72,14 @@ try{
   await page.screenshot({path:'reports/screenshots/pawns-'+width+'x'+height+'.png'});
   await page.locator('[data-action="pawn:P01"]').click();
   assert.equal(await page.locator('.tile').count(),63);
+  assert.equal(await page.locator('.atlas-route .route-bed').count(),1);
+  assert.equal(await page.locator('.atlas-arrow').count(),63);
+  assert.equal(await page.locator('.atlas-cell.landmark').count(),20);
+  assert.equal(await page.locator('.atlas-cell.waypoint').count(),43);
+  assert.equal(await page.locator('.atlas-pawn').count(),1);
+  assert.equal(await page.locator('[data-anchor="0"]').count(),1);
+  const atlas=await page.locator('.atlas-board').boundingBox();
+  assert.ok(atlas&&atlas.width>=280&&atlas.height>=170&&atlas.y+atlas.height<=height+1,'atlas too small or clipped');
   const expected=await page.locator('.cell').evaluateAll((nodes,keys)=>nodes.filter(n=>keys.includes(n.getAttribute('data-glyph'))).length,art.tiles);
   assert.equal(await page.locator('.tile-art').count(),expected);
   assert.equal(await page.locator('.tile-number-plate').count(),expected);

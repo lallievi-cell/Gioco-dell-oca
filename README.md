@@ -47,3 +47,5 @@ Original procedural Web Audio score (four eight-bar themes), 16 event sound cues
 Compact gameplay inventory, interactive tile inspection, initial-movement probability distribution and refined dice selection.
 
 Market redesign: illustrated stock, fixed equipment rack, next-rule inspection, and four operation-specific forge views with live die preview.
+
+Atlas board renderer: connected engraved spiral, visual hierarchy, raster medallions, explicit start, player token above all cells and shared animation anchors. No gameplay changes.

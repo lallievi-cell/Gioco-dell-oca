@@ -296,3 +296,40 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 .forge-preview{display:grid;grid-template-columns:56px minmax(0,1fr);gap:7px;align-items:center;background:#e7d2a7;border:1px solid #a68a58;padding:4px}.forge-die-art{width:56px;height:56px;object-fit:contain}.forge-preview strong{font:600 12px system-ui}.forge-faces{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;margin-top:3px}.forge-face-chip{padding:1px;min-height:32px;font:bold 13px Georgia}.forge-face-chip.current{background:#285564;color:#fff0d2}.forge-change{margin:0;text-align:center;font:600 14px Georgia;color:#285564}
 .forge-material-preview{display:flex;align-items:center;justify-content:center;gap:8px}.forge-material-art{height:45px;width:45px;object-fit:contain}.forge-buy-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.forge-buy-grid article{min-width:0;display:grid;gap:4px;justify-items:center;text-align:center;background:#f6e8c8;border:1px solid #aa8c59;padding:3px}.forge-buy-art{width:100%;height:55px;object-fit:contain}.forge-buy-grid small{font:10px system-ui}.forge-buy-grid button{width:100%;font:12px system-ui;padding:3px}.forge-blocked{margin:0;color:#8e3026}
 @media(max-height:700px){.market .story-teaser{min-height:28px;padding:2px 5px}.market-heading h2{font-size:17px}.market-offers .relic-card strong{font-size:12px}.market-offers .shop-feature p{font-size:11px}.forge-editor{gap:3px}.forge-editor select{min-height:36px}.forge-mode{min-height:36px}.forge-preview{grid-template-columns:44px minmax(0,1fr)}.forge-die-art{width:44px;height:44px}.forge-face-chip{min-height:28px}}
+
+/* Atlas board: engraved connected track, raster medallions and a distinct player token. */
+.playable-board{padding:0;border:0;background:transparent;box-shadow:none;overflow:visible}
+.board.atlas-board{filter:drop-shadow(0 5px 5px #34241655);width:100%;height:100%;max-height:100%}
+.atlas-back{fill:url(#atlas-wood);stroke:#392a20;stroke-width:2}
+.atlas-frame{fill:none;stroke:url(#atlas-brass);stroke-width:2.2}
+.atlas-inner-frame{fill:none;stroke:#aa8453;stroke-opacity:.55;stroke-width:.7}
+.atlas-route{pointer-events:none;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.route-shadow{stroke:#130f0d;stroke-width:17;opacity:.72}
+.route-edge{stroke:#917149;stroke-width:13}
+.route-bed{stroke:#695239;stroke-width:10}
+.route-progress{stroke:#d9b66f;stroke-width:6;opacity:.9}
+.atlas-arrow{stroke:#e2c48e;stroke-width:1.6;opacity:.85}
+.atlas-hit{fill:transparent;stroke:none;pointer-events:all}
+.atlas-board .atlas-cell .tile{fill:#34291f;stroke:#b29260;stroke-width:1.5}
+.atlas-board .waypoint .tile-art{filter:saturate(.76) brightness(.93)}
+.atlas-board .landmark .tile{stroke:#e5c27b;stroke-width:2.2}
+.atlas-board .landmark .tile-art{filter:saturate(1.13) contrast(1.04)}
+.atlas-board .atlas-cell.grain .tile{stroke:#c5a35b}.atlas-board .atlas-cell.water .tile{stroke:#72aaa9}.atlas-board .atlas-cell.fire .tile{stroke:#c47b58}.atlas-board .atlas-cell.stone .tile{stroke:#b2b1a1}
+.atlas-board .tile-outline{fill:none;stroke:#241c16;stroke-width:.9}
+.atlas-board .landmark .tile-outline{stroke:#d9b87b;stroke-width:1.2}
+.atlas-board .tile-outline.possible{stroke:#fff1a0;stroke-width:2.7;filter:drop-shadow(0 0 2px #f4cd60)}
+.atlas-board .tile-outline.sealed{stroke:#7bc9ca;stroke-width:2.2}
+.atlas-board .tile-outline.dormant{stroke:#afa298;stroke-dasharray:3 2}
+.atlas-board .tile-outline.threatened{fill:#8c241b80;stroke:#e47c62;stroke-width:2}
+.atlas-board .tile-outline.active{stroke:#d5ffff;stroke-width:3}
+.atlas-board .tile-number-plate,.atlas-board .atlas-number-plate{fill:#241c17;stroke:#b89a65;stroke-width:.75}
+.atlas-board .painted .num,.atlas-board .num{fill:#fff0ca;font:bold 14.2px Georgia;stroke:none;paint-order:normal}
+.atlas-board .landmark .tile-number-plate{fill:#71512d;stroke:#e4c384}
+.atlas-board .atlas-pawn,.atlas-board .motion-token{filter:drop-shadow(0 2px 2px #000b)}
+.atlas-board .pawn-halo{fill:#1e4d59;stroke:#ffedb7;stroke-width:2.3}
+.atlas-board .pawn-art{filter:drop-shadow(0 1px 1px #000)}
+.atlas-board .tile-glyph{color:#e2c289}.atlas-start{fill:#c4a164;stroke:#f3d9a5;stroke-width:1}.atlas-start-mark{fill:#392a20}
+.garden-glow{fill:url(#atlas-halo);pointer-events:none}
+.atlas-footer{fill:#bda176;font:600 8px Georgia;letter-spacing:1px;pointer-events:none}
+.atlas-board .motion-visit .tile-outline,.atlas-board .motion-visit .tile{stroke:#fff1ad;stroke-width:3}
+@media(prefers-reduced-motion:no-preference){.playable-board .atlas-cell:hover .tile-outline{stroke:#fff1ad;stroke-width:2.4}}
