@@ -58,7 +58,7 @@ export function startRoll(run:Run,ids:readonly string[]):Run {
   const rollNumber=(run.rollNumber??0)+1;
   let effectState=run.rng.effects,activeFeathers=run.feathers;
   if(run.rule==='brokenSpiral'&&!run.prepBonus?.cloak&&rollNumber%3===0&&activeFeathers.length){const x=bounded(effectState,activeFeathers.length);effectState=x.state;activeFeathers=activeFeathers.filter((_,i)=>i!==x.value);}
-  const input:TurnInput={rollNumber,extraPrison:run.extraPrison,position:run.position,score:run.score,target:run.target,turns:run.turns-1,coins:run.coins,roundBonus:run.roundBonus,resets:run.resets,contract:run.contract,roll:faces,rule:run.rule,previousMovement:run.previousMovement,feathers:activeFeathers,seals:run.seals,counters:run.counters??{},usedMeridians:run.usedMeridians??[],previousEcho:run.previousEcho,talismanBonus:run.prepBonus??{},galeotto:pawnOf(run)==='P03',becchino:pawnOf(run)==='P05',runResets:run.runResets??0};
+  const input:TurnInput={rollNumber,...(run.extraPrison===undefined?{}:{extraPrison:run.extraPrison}),position:run.position,score:run.score,target:run.target,turns:run.turns-1,coins:run.coins,roundBonus:run.roundBonus,resets:run.resets,contract:run.contract,roll:faces,rule:run.rule,previousMovement:run.previousMovement,feathers:activeFeathers,seals:run.seals,counters:run.counters??{},usedMeridians:run.usedMeridians??[],previousEcho:run.previousEcho,talismanBonus:run.prepBonus??{},galeotto:pawnOf(run)==='P03',becchino:pawnOf(run)==='P05',runResets:run.runResets??0};
   const pending={input,choices:[],unresolved:faces.filter(f=>f.face==='wild').map(f=>f.id)};
   return {...run,rollNumber,phase:'adjust',turns:run.turns-1,pending,rng:{...run.rng,roll:roll.state,effects:effectState}};
 }
