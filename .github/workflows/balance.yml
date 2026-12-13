@@ -1,0 +1,33 @@
+name: Balance audit
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/balance.mjs'
+      - '.github/workflows/balance.yml'
+  workflow_dispatch:
+    inputs:
+      seeds:
+        description: Common seeds per policy (1–10000)
+        required: true
+        default: '10000'
+permissions:
+  contents: read
+jobs:
+  simulation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Run seeded balance simulation
+        env:
+          SEEDS: ${{ inputs.seeds || '250' }}
+        run: node --experimental-strip-types scripts/balance.mjs "$SEEDS"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: balance-report
+          path: reports/balance.json
