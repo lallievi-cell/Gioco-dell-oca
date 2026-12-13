@@ -82,7 +82,17 @@ try{
   for(const key of art.talismans)await page.evaluate(async k=>{const img=new Image();img.src='./assets/talismans/'+k+'.webp';await img.decode();if(img.naturalWidth!==320||img.naturalHeight!==320)throw Error('wrong talisman dimensions '+k);},key);
   for(const key of art.rules)await page.evaluate(async k=>{const img=new Image();img.src='./assets/rules/'+k+'.webp';await img.decode();if(img.naturalWidth!==768||img.naturalHeight!==576)throw Error('wrong rule dimensions '+k);},key);
   for(const key of art.dice)await page.evaluate(async k=>{const img=new Image();img.src='./assets/dice/'+k+'.webp';await img.decode();if(img.naturalWidth!==256||img.naturalHeight!==256)throw Error('wrong die dimensions '+k);},key);
+  await page.locator('[data-action="inspect-cell"]').click();
+  await page.locator('#inspect-position').selectOption('5');
+  assert.ok(await page.locator('.cell-inspect').isVisible());
+  assert.ok((await page.locator('.panel h2').textContent()).includes('5'));
+  await page.locator('[data-action="close-cell"]').click();
   await page.locator('[data-action^="die:"]').first().click();
+  await page.locator('[data-action="odds"]').click();
+  assert.ok(await page.locator('.odds-row').count()>0);
+  await page.screenshot({path:'reports/screenshots/odds-'+width+'x'+height+'.png'});
+  await page.locator('[data-action="close-odds"]').click();
+  assert.equal(await page.locator('.tray .die.selected').count(),1);
   await page.locator('[data-action="roll"]').click();
   assert.equal(await page.locator('.rolled-value').count(),1);
   await page.screenshot({path:'reports/screenshots/roll-'+width+'x'+height+'.png'});
