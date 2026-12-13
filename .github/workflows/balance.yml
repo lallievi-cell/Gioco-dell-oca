@@ -17,6 +17,10 @@ jobs:
   simulation:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        curve: [gradual, moderate]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,9 +29,10 @@ jobs:
       - name: Run seeded balance simulation
         env:
           SEEDS: ${{ inputs.seeds || '250' }}
-        run: node --experimental-strip-types scripts/balance.mjs "$SEEDS"
+          CURVE: ${{ matrix.curve }}
+        run: node --experimental-strip-types scripts/balance.mjs "$SEEDS" "$CURVE"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: balance-report
-          path: reports/balance.json
+          name: balance-report-${{ matrix.curve }}
+          path: reports/balance-*.json
