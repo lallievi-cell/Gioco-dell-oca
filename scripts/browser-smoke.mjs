@@ -267,6 +267,29 @@ try{
   await page.reload();await page.locator('[data-action="story"]').click();
   assert.equal(await page.locator('[data-action="story-quiet"]').textContent(),'Mostra battute');
   await page.locator('[data-action="story-close"]').click();
+  // Three nonstandard dice, including repeated faces and exact physical face indices.
+  await page.evaluate(async()=>{
+    const {newRun}=await import('./src/engine/run.js');
+    const {save}=await import('./src/persist/save.js');
+    const r=newRun('three-special-dice'),dice={...r.bag.dice},faces=['wild',-3,'2x'],materials=['jade','lead','brass'];
+    r.bag.tray.forEach((id,i)=>dice[id]={...dice[id],faces:Array(6).fill(faces[i]),material:materials[i]});
+    save(localStorage,{...r,feathers:['F020'],bag:{...r.bag,dice}});
+  });
+  await page.reload();await page.locator('[data-action="resume"]').click();
+  for(const die of await page.locator('.tray [data-action^="die:"]').all())await die.click();
+  await page.locator('[data-action="roll"]').click();
+  await page.waitForFunction(()=>document.querySelector('.dice-stage')?.getAttribute('data-dice-settled')==='true',{},{timeout:20000});
+  const special=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');return load(localStorage).pending.input.roll.map(x=>({index:x.index,face:x.face}));});
+  assert.deepEqual(special.map(x=>x.face),['wild',-3,'2x']);
+  assert.equal(await page.locator('.dice-stage').getAttribute('data-top-indices'),special.map(x=>x.index).join(','));
+  assert.ok(await page.locator('[data-action="confirm"]').isDisabled());
+  await page.screenshot({path:'reports/screenshots/dice-three-'+width+'x'+height+'.png'});
+  // Reload preserves the same roll; force the non-WebGL presentation.
+  await page.goto('http://127.0.0.1:4173/?renderer=svg&dice=flat');
+  await page.locator('[data-action="resume"]').click();
+  assert.equal(await page.locator('.dice-stage').getAttribute('data-dice-renderer'),'fallback');
+  const persisted=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');return load(localStorage).pending.input.roll.map(x=>({index:x.index,face:x.face}));});
+  assert.deepEqual(persisted,special);
   await page.goto('http://127.0.0.1:4173/?renderer=svg');
   await page.locator('[data-action="resume"]').click();
   assert.equal(await page.locator('.pixi-board-canvas').count(),0);

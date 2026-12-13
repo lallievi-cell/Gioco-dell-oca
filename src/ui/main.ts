@@ -56,11 +56,12 @@ let diceScene:ReturnType<typeof import('./dice-scene.js').mountDice>|null=null,d
 function clearDiceScene(){++diceEpoch;clearTimeout(diceTimeout);diceScene?.dispose();diceScene=null;diceRolling=false;}
 function showDiceScene(){
  const host=app.querySelector<HTMLElement>('.dice-stage'),p=run?.pending;if(!host||!p||showHome||run?.phase!=='adjust')return;
- const stamp=diceEpoch,animate=revealRoll&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const stamp=diceEpoch,animate=revealRoll&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&new URLSearchParams(location.search).get('dice')!=='flat';
  const finish=()=>{if(stamp!==diceEpoch||!host.isConnected)return;clearTimeout(diceTimeout);diceRolling=false;host.closest('.panel')?.classList.remove('dice-is-rolling');const controls=host.parentElement?.querySelector<HTMLElement>('.choices');if(controls)controls.inert=false;host.parentElement?.querySelector('[data-action="skip-dice"]')?.remove();const status=host.parentElement?.querySelector('.dice-stage-status');if(status)status.textContent='Risultato del lancio';};
  diceRolling=animate;if(animate){host.closest('.panel')?.classList.add('dice-is-rolling');const controls=host.parentElement?.querySelector<HTMLElement>('.choices');if(controls)controls.inert=true;}
  const data=p.input.roll.map(x=>({id:x.id,faces:x.faces??run!.bag.dice[x.id].faces,index:x.index??(x.faces??run!.bag.dice[x.id].faces).indexOf(x.face),material:x.material}));
- diceTimeout=window.setTimeout(()=>{if(stamp!==diceEpoch)return;++diceEpoch;diceScene?.dispose();diceScene=null;diceEpoch=stamp;host.dataset.diceRenderer='fallback';finish();},6500);
+ if(new URLSearchParams(location.search).get('dice')==='flat'){host.dataset.diceRenderer='fallback';finish();return;}
+ diceTimeout=window.setTimeout(()=>{if(stamp!==diceEpoch)return;host.dataset.diceRenderer='fallback';diceScene?.dispose();diceScene=null;finish();},6500);
  void import('./dice-scene.js').then(m=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback')return;diceScene=m.mountDice(host,data,animate,finish,()=>sound('step'));}).catch(()=>{host.dataset.diceRenderer='fallback';finish();});
 }
 let inspectCell:number|null=null,oddsOpen=false,nextRuleOpen=false,diceGuideOpen=false,contractOpen=false;

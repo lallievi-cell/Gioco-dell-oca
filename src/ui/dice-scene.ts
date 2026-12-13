@@ -34,7 +34,7 @@ export function mountDice(host:HTMLElement,dice:readonly VisualDie[],animate:boo
   renderer.setPixelRatio(Math.min(1.5,window.devicePixelRatio||1));renderer.setSize(Math.max(240,host.clientWidth),Math.max(150,host.clientHeight),false);
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.35;
   renderer.domElement.className='dice-3d-canvas';renderer.domElement.setAttribute('aria-hidden','true');
-  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();host.dataset.diceRenderer='fallback';dispose();onDone();},{once:true});
+  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();if(disposed)return;host.dataset.diceRenderer='fallback';dispose();onDone();},{once:true});
   host.append(renderer.domElement);
   scene=new THREE.Scene();scene.background=new THREE.Color(0x171c19);
   const aspect=renderer.domElement.width/renderer.domElement.height,halfW=Math.max(4.3,3.1*aspect),halfH=halfW/aspect;
@@ -48,10 +48,16 @@ export function mountDice(host:HTMLElement,dice:readonly VisualDie[],animate:boo
   const groups=dice.map(d=>makeDie(d));groups.forEach(g=>scene!.add(g));
   host.dataset.diceRenderer='three-webgl';
   function draw(){renderer!.render(scene!,camera);}
+  // Final close-up: preserve perspective and fit every die, including separated dice.
+  const destination=sim?sim.frames.at(-1)!.map(p=>p.position):dice.map((_,i)=>[(i-(dice.length-1)/2)*1.65,.5,0]);
+  const minX=Math.min(...destination.map(p=>p[0])),maxX=Math.max(...destination.map(p=>p[0])),minZ=Math.min(...destination.map(p=>p[2])),maxZ=Math.max(...destination.map(p=>p[2]));
+  const cx=(minX+maxX)/2,cz=(minZ+maxZ)/2;
+  const zoom=Math.max(1,Math.min(2.35,2*halfW/(maxX-minX+2.2),2*halfH/(maxZ-minZ+2.1)));
+  function focus(amount:number){const t=amount*amount*(3-2*amount);camera.zoom=1+(zoom-1)*t;camera.position.set(cx*t,11,7+cz*t);camera.lookAt(cx*t,0,cz*t);camera.updateProjectionMatrix();}
   function final(){
    if(sim){const poses=sim.frames.at(-1)!;groups.forEach((g,i)=>{g.position.set(...poses[i].position);g.quaternion.set(...poses[i].quaternion).multiply(sim.offsets[i]);});}
    else groups.forEach((g,i)=>{g.position.set((i-(groups.length-1)/2)*1.65,.5,0);g.quaternion.copy(restingQuaternion(dice[i].index));});
-   host.dataset.topIndices=groups.map(g=>topIndex(g.quaternion)).join(',');
+   focus(1);host.dataset.topIndices=groups.map(g=>topIndex(g.quaternion)).join(',');
    host.dataset.diceSettled='true';draw();finish();
   }
   if(!animate){final();return {dispose,skip:final};}
@@ -67,7 +73,7 @@ export function mountDice(host:HTMLElement,dice:readonly VisualDie[],animate:boo
      if(g.position.y<.73&&previousY[j]>.78&&now-previousImpact>110){previousImpact=now;onImpact();}
      previousY[j]=g.position.y;
     });
-    draw();if(frac>=1)final();else raf=requestAnimationFrame(tick);
+    focus(Math.max(0,Math.min(1,(frac-.70)/.30)));draw();if(frac>=1)final();else raf=requestAnimationFrame(tick);
    }catch{host.dataset.diceRenderer='fallback';dispose();onDone();}
   };raf=requestAnimationFrame(tick);return {dispose,skip:final};
  }catch{host.dataset.diceRenderer='fallback';dispose();onDone();return {dispose,skip:()=>{}};}
