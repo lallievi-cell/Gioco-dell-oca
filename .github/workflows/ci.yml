@@ -1,4 +1,4 @@
-name: Engine checks
+name: Engine and web checks
 on:
   push:
   pull_request:
@@ -13,3 +13,8 @@ jobs:
         with:
           node-version: '22.16.0'
       - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spirale63-web
+          path: dist/

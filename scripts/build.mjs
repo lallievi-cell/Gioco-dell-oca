@@ -1,0 +1,17 @@
+import {stripTypeScriptTypes} from 'node:module';
+import {mkdir,readdir,readFile,writeFile,copyFile,rm} from 'node:fs/promises';
+await rm('dist',{recursive:true,force:true});await mkdir('dist',{recursive:true});
+for(const f of ['index.html','style.css'])await copyFile(f,'dist/'+f);
+async function walk(dir){
+ for(const e of await readdir(dir,{withFileTypes:true})){
+  const p=dir+'/'+e.name;
+  if(e.isDirectory())await walk(p);
+  else if(e.name.endsWith('.ts')){
+   const out='dist/'+p.replace(/\.ts$/,'.js');await mkdir(out.slice(0,out.lastIndexOf('/')),{recursive:true});
+   const js=stripTypeScriptTypes(await readFile(p,'utf8'),{mode:'strip'}).replace(/(from\s*['"])([^'"]+)\.ts(['"])/g,'$1$2.js$3');
+   await writeFile(out,js);
+  }
+ }
+}
+await walk('src');await writeFile('dist/.nojekyll','');
+console.log('Static browser build ready in dist/');
