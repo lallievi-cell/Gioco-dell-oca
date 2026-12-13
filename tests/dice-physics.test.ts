@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Quaternion,Vector3} from 'three';
-import {NORMALS,topIndex,faceOffset,simulateThrow,restingQuaternion} from '../src/ui/dice-physics.ts';
+import {NORMALS,topIndex,faceOffset,simulateThrow,restingQuaternion,playbackFraction} from '../src/ui/dice-physics.ts';
 test('all six fixed faces preserve opposite index, and exact result is visible',()=>{
  for(let i=0;i<6;i++){assert.deepEqual(NORMALS[i].map(v=>v===0?0:-v),[...NORMALS[5-i]]);assert.equal(topIndex(restingQuaternion(i)),i);
  for(let j=0;j<6;j++){const q=new Quaternion().setFromUnitVectors(new Vector3(...NORMALS[j]),new Vector3(0,1,0));assert.equal(topIndex(q.clone().multiply(faceOffset(q,i))),i);}}
@@ -12,3 +12,5 @@ test('real physics simulation lands on each requested face without changing the 
  for(let i=0;i<wanted.length;i++){assert.equal(topIndex(new Quaternion(...end[i].quaternion).multiply(sim.offsets[i])),wanted[i]);assert.ok(end[i].position[1]<.56);}
  }
 });
+
+test('first animation frame can predate the playback start without a negative index',()=>{assert.equal(playbackFraction(90,100,1900),0);assert.equal(playbackFraction(100,100,1900),0);assert.equal(playbackFraction(1050,100,1900),.5);assert.equal(playbackFraction(3000,100,1900),1);});

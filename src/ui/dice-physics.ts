@@ -58,3 +58,6 @@ export function simulateThrow(indices:readonly number[],seed=9137):Throw|null{
  return {frames,offsets,topIndices};
 }
 export function restingQuaternion(index:number){return faceOffset(new Quaternion(),index);}
+
+// RAF timestamps may be older than performance.now() during an expensive first frame.
+export function playbackFraction(now:number,start:number,duration:number){return Math.max(0,Math.min(1,(now-start)/duration));}

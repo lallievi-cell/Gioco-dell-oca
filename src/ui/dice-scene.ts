@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {NORMALS,simulateThrow,restingQuaternion,topIndex} from './dice-physics.ts';
+import {NORMALS,simulateThrow,restingQuaternion,topIndex,playbackFraction} from './dice-physics.ts';
 import type {Face,Material} from '../engine/bag.ts';
 export type VisualDie={id:string;faces:readonly Face[];index:number;material:Material};
 const palettes:Record<Material,{body:number;ink:string;metal:number;rough:number}>={
@@ -63,11 +63,12 @@ export function mountDice(host:HTMLElement,dice:readonly VisualDie[],animate:boo
   }
   if(!animate){final();return {dispose,skip:final};}
   const start=performance.now(),duration=1900;let previousY=groups.map(()=>2),previousImpact=-100;
+  groups.forEach((g,i)=>{const pose=sim!.frames[0][i];g.position.set(...pose.position);g.quaternion.set(...pose.quaternion).multiply(sim!.offsets[i]);});draw();
   const tick=(now:number)=>{
    if(disposed||ended)return;
    try{
     if(!host.isConnected){dispose();return;}
-    const frac=Math.min(1,(now-start)/duration),n=frac*(sim!.frames.length-1),i=Math.floor(n),t=n-i,a=sim!.frames[i],b=sim!.frames[Math.min(i+1,sim!.frames.length-1)];
+    const frac=playbackFraction(now,start,duration),n=frac*(sim!.frames.length-1),i=Math.floor(n),t=n-i,a=sim!.frames[i],b=sim!.frames[Math.min(i+1,sim!.frames.length-1)];
     groups.forEach((g,j)=>{
      g.position.set(...a[j].position).lerp(new THREE.Vector3(...b[j].position),t);
      g.quaternion.set(...a[j].quaternion).slerp(new THREE.Quaternion(...b[j].quaternion),t).multiply(sim!.offsets[j]);
@@ -75,7 +76,7 @@ export function mountDice(host:HTMLElement,dice:readonly VisualDie[],animate:boo
      previousY[j]=g.position.y;
     });
     focus(Math.max(0,Math.min(1,(frac-.70)/.30)));draw();if(frac>=1)final();else raf=requestAnimationFrame(tick);
-   }catch(e){host.dataset.diceError=String(e);console.warn('Dice frame fallback',e);host.dataset.diceRenderer='fallback';dispose();onDone();}
+   }catch(e){host.dataset.diceError=e instanceof Error?(e.stack??e.message):String(e);console.warn('Dice frame fallback',e);host.dataset.diceRenderer='fallback';dispose();onDone();}
   };raf=requestAnimationFrame(tick);return {dispose,skip:final};
- }catch(e){host.dataset.diceError=String(e);console.warn('Dice setup fallback',e);host.dataset.diceRenderer='fallback';dispose();onDone();return {dispose,skip:()=>{}};}
+ }catch(e){host.dataset.diceError=e instanceof Error?(e.stack??e.message):String(e);console.warn('Dice setup fallback',e);host.dataset.diceRenderer='fallback';dispose();onDone();return {dispose,skip:()=>{}};}
 }
