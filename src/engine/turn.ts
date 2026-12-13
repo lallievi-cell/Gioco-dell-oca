@@ -1,7 +1,7 @@
 import {tileAt} from './board.ts';
 import {score} from './score.ts';
 import type {FactorEffect} from './score.ts';
-import {rat} from './rational.ts';
+import {rat,mul} from './rational.ts';
 import {resolveMovement} from './preview.ts';
 import type {Face,Material} from './bag.ts';
 import type {FeatherId,Seals} from './content.ts';
@@ -9,10 +9,11 @@ import {featherEffects} from './modifiers.ts';
 
 export type Contract='even'|'single'|'seven'|'double';
 export type RollFace=Readonly<{id:string;index?:number;faces?:readonly Face[];face:Face;resolved:number|'2x';material:Material;maximum:number|null;loan:boolean}>;
-export type TurnInput=Readonly<{position:number;score:bigint;target:bigint;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;roll:readonly RollFace[];rule?:'none'|'wind'|'silence'|'heavy'|'inquisitor';previousMovement?:number|null;galeotto?:boolean;becchino?:boolean;feathers?:readonly FeatherId[];seals?:Seals;counters?:Readonly<Partial<Record<FeatherId,number>>>}>;
-export type Choice=Readonly<{id:string;kind:'gate'|'inn'|'prison';options:readonly string[]}>;
+export type LandEcho=Readonly<{bonusP:number;effects:readonly FactorEffect[]}>;
+export type TurnInput=Readonly<{position:number;score:bigint;target:bigint;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;roll:readonly RollFace[];rule?:'none'|'wind'|'silence'|'heavy'|'inquisitor';previousMovement?:number|null;galeotto?:boolean;becchino?:boolean;feathers?:readonly FeatherId[];seals?:Seals;counters?:Readonly<Partial<Record<FeatherId,number>>>;usedMeridians?:readonly number[];previousEcho?:LandEcho}>;
+export type Choice=Readonly<{id:string;kind:'gate'|'inn'|'prison'|'fork';options:readonly string[]}>;
 export type TurnEvent=Readonly<{type:string;position:number;detail?:string}>;
-export type TurnResult=Readonly<{kind:'done';position:number;score:bigint;passi:string;factor:string;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;movement:number;entered:boolean;exact:boolean;distance:number;secondary:number;gooseCount:number;recover:boolean;events:readonly TurnEvent[]}>;
+export type TurnResult=Readonly<{kind:'done';position:number;score:bigint;passi:string;factor:string;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;movement:number;entered:boolean;exact:boolean;distance:number;secondary:number;gooseCount:number;recover:boolean;usedMeridians:readonly number[];echo:LandEcho;events:readonly TurnEvent[]}>;
 export type TurnPending=Readonly<{kind:'choice';choice:Choice;events:readonly TurnEvent[]}>;
 export type TurnResolution=TurnResult|TurnPending;
 const MAX_SECONDARY=8;
@@ -38,6 +39,8 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
   let position=input.position,turns=input.turns,coins=input.coins,roundBonus=input.roundBonus,resets=input.resets,contract:Contract|null=null;
   let distance=0,secondary=0,gooseCount=0,bonusP=0n,coinGain=0,choiceIndex=0,entered=false,exact=false,virtual=input.roll.some(x=>x.face==='goose');
   const events:TurnEvent[]=[],effects:FactorEffect[]=[];
+  const usedMeridians=new Set(input.usedMeridians??[]);
+  let echo:LandEcho={bonusP:0,effects:[]};let finalLand:number|null=null;
   const ev=(type:string,detail?:string)=>events.push({type,position,...(detail===undefined?{}:{detail})});
   const plus=(n:number,source:string)=>effects.push({op:'add',amount:rat(BigInt(n)),source});
   const times=(n:number,d:number,source:string)=>effects.push({op:'multiply',amount:rat(BigInt(n),BigInt(d)),source});
@@ -70,13 +73,20 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
     }else{ev('contract','failure');if(!input.galeotto)zero=true;}
   }
   const modifiers=(p:number)=>featherEffects(input,events,p,movement,gooseCount);
-  const calculate=(p:number)=>{const f=modifiers(p);return score({position:p,distance,bonusPassi:bonusP+f.bonusP,valueMultiplier:f.valueMultiplier,roundBase:rat(BigInt(1+input.roundBonus)),nonFeather:effects,feathers:f.effects,zero});};
+  const calculate=(p:number)=>{const f=modifiers(p);return score({position:p,distance,bonusPassi:bonusP+f.bonusP,valueMultiplier:finalLand===p&&input.seals?.[p]==='S04'?mul(f.valueMultiplier,rat(2n)):f.valueMultiplier,roundBase:rat(BigInt(1+input.roundBonus)),nonFeather:effects,feathers:f.effects,zero});};
+  function landBonus(n:number){bonusP+=BigInt(n);echo={...echo,bonusP:echo.bonusP+n};}
+  function landFactor(op:'add'|'multiply',n:number,d:number,source:string){
+    const e:FactorEffect={op,amount:rat(BigInt(n),BigInt(d)),source};effects.push(e);echo={...echo,effects:[...echo.effects,e]};
+  }
   function sealEffect(land:boolean){
     switch(input.seals?.[position]){
       case 'S03':grant(land?4:2);break;
-      case 'S08':bonusP+=land?70n:15n;break;
-      case 'S09':plus(land?6:1,'S09');break;
-      case 'S12':if(land){if(input.roll.length===1)times(3,2,'S12');else bonusP+=25n;}break;
+      case 'S04':if(land)ev('anvil');break;
+      case 'S06':if(land&&input.previousEcho){bonusP+=BigInt(input.previousEcho.bonusP);effects.push(...input.previousEcho.effects.map(e=>({...e,source:'S06'})));ev('echo');}break;
+      case 'S08':if(land)landBonus(70);else bonusP+=15n;break;
+      case 'S09':if(land)landFactor('add',6,1,'S09');else plus(1,'S09');break;
+      case 'S10':if(land&&!usedMeridians.has(position)){usedMeridians.add(position);addTurns(1);ev('meridian');}break;
+      case 'S12':if(land){if(input.roll.length===1)landFactor('multiply',3,2,'S12');else landBonus(25);}break;
     }
   }
   function reserve():boolean {
@@ -84,9 +94,10 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
     secondary++;return true;
   }
   // segment carries the signed planned displacement; reflected segments are new.
-  let segment=movement;
+  let segment=movement,skipMagnet=false;
   for(;;){
     let incoming=segment,segmentStarted=false;
+    const magneticSegment=skipMagnet;skipMagnet=false;
     let remaining=Math.abs(segment),dir=Math.sign(segment),redirect=false;
     while(remaining>0){
       if(distance>=MAX_DISTANCE){ev('cap','distance');remaining=0;break;}
@@ -105,7 +116,7 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
           if(typeof selected!=='string')return selected;
           enter=selected==='enter';
         }
-        if(enter){entered=true;exact=remaining===0;ev('land','garden');break;}
+        if(enter){entered=true;exact=remaining===0;finalLand=63;echo={bonusP:0,effects:[]};ev('land','garden');break;}
         ev('bounce','garden');plus(2,'bounce');
         const back=remaining||Math.abs(incoming);
         if(!reserve()){position=62;remaining=0;redirect=false;break;}
@@ -115,27 +126,43 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
     }
     if(entered)break;
     if(redirect)continue;
-    if(position===0){ev('land','start');break;}
+    if(position===0){echo={bonusP:0,effects:[]};finalLand=null;ev('land','start');break;}
     if(events.at(-1)?.type==='cap')break;
+    // Attraction precedes LAND. The originally intended endpoint becomes PASS.
+    if(!magneticSegment&&incoming!==0&&tileAt(position).kind==='standard'&&!(input.becchino&&position===35)&&input.seals?.[position]!=='S05'){
+      const magnet=[position-1,position+1].find(p=>p>=1&&p<=62&&tileAt(p).kind==='standard'&&!(input.becchino&&p===35)&&input.seals?.[p]==='S05');
+      if(magnet!==undefined&&secondary<MAX_SECONDARY&&distance<MAX_DISTANCE){
+        reserve();ev('pass');sealEffect(false);ev('magnet',String(magnet));segment=magnet-position;skipMagnet=true;continue;
+      }
+    }
     const tile=tileAt(position);
     const kind=input.becchino&&position===35?'skeleton':tile.kind;
-    ev('land',kind);sealEffect(true);
+    finalLand=position;echo={bonusP:0,effects:[]};ev('land',kind);sealEffect(true);
     const asleep=input.rule==='silence'&&[5,14,23,32,41,50,59].includes(position);
     const virtualGoose=kind==='standard'&&virtual;
     if(virtualGoose)virtual=false;
     if((kind==='goose'&&!asleep)||virtualGoose){
-      gooseCount++;times(3,2,'goose');ev('goose');
+      gooseCount++;landFactor('multiply',3,2,'goose');ev('goose');
       if(incoming!==0&&reserve()){ev('goose_hop');segment=incoming;continue;}
       break;
     }
     if(input.seals?.[position]==='S01'&&kind==='standard'){
-      times(5,4,'S01');
+      landFactor('multiply',5,4,'S01');
       if(incoming!==0&&reserve()){segment=Math.sign(incoming)*Math.ceil(Math.abs(incoming)/2);continue;}
       break;
     }
+    if(kind==='standard'&&input.seals?.[position]==='S02'&&secondary<MAX_SECONDARY){
+      reserve();landFactor('add',2,1,'S02');ev('bounce','spring');segment=-3;continue;
+    }
+    if(kind==='standard'&&input.seals?.[position]==='S11'&&secondary<MAX_SECONDARY){
+      const option=choose('fork',['stop','advance']);
+      if(typeof option!=='string')return option;
+      if(option==='advance'){reserve();segment=2;continue;}
+      break;
+    }
     if(kind==='bridge'){
-      bonusP+=30n;ev('bridge','free');
-      if(reserve()){position=12;ev('teleport','bridge');ev('land','standard');sealEffect(true);}
+      landBonus(30);ev('bridge','free');
+      if(reserve()){position=12;ev('teleport','bridge');segment=0;skipMagnet=true;continue;}
       break;
     }
     if(kind==='inn'){
@@ -156,12 +183,12 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
       break;
     }
     if(kind==='maze'){
-      plus(4,'maze');
+      landFactor('add',4,1,'maze');
       if(reserve()){segment=-3;continue;}
       break;
     }
     if(kind==='skeleton'){
-      if(resets<2&&reserve()){resets++;addTurns(input.feathers?.includes('F048')?10:6);position=1;ev('teleport','skeleton');}
+      if(resets<2&&reserve()){resets++;addTurns(input.feathers?.includes('F048')?10:6);position=1;finalLand=null;echo={bonusP:0,effects:[]};ev('teleport','skeleton');}
       break;
     }
     break;
@@ -170,5 +197,5 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
   const out=calculate(position);
   const f=modifiers(position);grant(f.coins);roundBonus+=f.roundBonus;
   ev('score',out.total.toString());
-  return {kind:'done',position,score:out.total,passi:out.passi.n+'/'+out.passi.d,factor:out.factor.n+'/'+out.factor.d,turns,coins,roundBonus,resets,contract,movement,entered,exact,distance,secondary,gooseCount,recover:f.recover,events};
+  return {kind:'done',position,score:out.total,passi:out.passi.n+'/'+out.passi.d,factor:out.factor.n+'/'+out.factor.d,turns,coins,roundBonus,resets,contract,movement,entered,exact,distance,secondary,gooseCount,recover:f.recover,usedMeridians:[...usedMeridians],echo:finalLand===position?echo:{bonusP:0,effects:[]},events};
 }

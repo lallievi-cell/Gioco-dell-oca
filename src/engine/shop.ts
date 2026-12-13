@@ -20,6 +20,13 @@ export function stock(rng:RngState,owned:readonly FeatherId[],retired:readonly F
     const matching=pool.filter(f=>f.rarity===rarity);
     const chosen=pick(matching,1)[0];offers.push(chosen.id);pool.splice(pool.indexOf(chosen),1);
   }
-  const shop:Shop={feathers:offers,seals:pick(SEALS.map(x=>x.id),2),faceOffers:pick<Face>([-4,-3,-2,0,1,2,3,4,5,6,8,9,'goose','wild','2x'],3),materialOffers:pick<Material>(['wood','brass','glass','lead','ivory','jade'],3),forged,rerolls};
+  const sealPool=SEALS.map(x=>x.id),sealOffers:SealId[]=[];
+  while(sealPool.length&&sealOffers.length<2){
+    const weights=sealPool.map(id=>id==='S06'||id==='S07'?1:2);
+    const x=bounded(state,weights.reduce((a,b)=>a+b,0));state=x.state;let v=x.value,i=0;
+    for(;i<weights.length-1;i++){if(v<weights[i])break;v-=weights[i];}
+    sealOffers.push(sealPool.splice(i,1)[0]);
+  }
+  const shop:Shop={feathers:offers,seals:sealOffers,faceOffers:pick<Face>([-4,-3,-2,0,1,2,3,4,5,6,8,9,'goose','wild','2x'],3),materialOffers:pick<Material>(['wood','brass','glass','lead','ivory','jade'],3),forged,rerolls};
   return {shop,state};
 }

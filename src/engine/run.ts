@@ -10,18 +10,18 @@ import {stock} from './shop.ts';
 import type {Shop} from './shop.ts';
 import {roundTarget,reward} from './score.ts';
 import {resolveTurn} from './turn.ts';
-import type {TurnInput,TurnResult,TurnPending,RollFace,Contract} from './turn.ts';
+import type {TurnInput,TurnResult,TurnPending,RollFace,Contract,LandEcho} from './turn.ts';
 
 type Rule=NonNullable<TurnInput['rule']>;
 type Pending=Readonly<{input:TurnInput;choices:readonly string[];unresolved:readonly string[]}>;
-export type Run=Readonly<{seed:string;phase:'prep'|'adjust'|'choice'|'roundWon'|'won'|'lost';round:number;position:number;score:bigint;target:bigint;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;previousMovement:number|null;rule:Rule;bag:Bag;rng:Streams;completed:readonly bigint[];pending:Pending|null;choice:TurnPending['choice']|null;last:TurnResult|null;feathers:readonly FeatherId[];retired:readonly FeatherId[];seals:Seals;shop:Shop|null;blows:number;counters?:Readonly<Partial<Record<FeatherId,number>>>}>;
+export type Run=Readonly<{seed:string;phase:'prep'|'adjust'|'choice'|'roundWon'|'won'|'lost';round:number;position:number;score:bigint;target:bigint;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;previousMovement:number|null;rule:Rule;bag:Bag;rng:Streams;completed:readonly bigint[];pending:Pending|null;choice:TurnPending['choice']|null;last:TurnResult|null;feathers:readonly FeatherId[];retired:readonly FeatherId[];seals:Seals;shop:Shop|null;blows:number;counters?:Readonly<Partial<Record<FeatherId,number>>>;usedMeridians?:readonly number[];previousEcho?:LandEcho}>;
 export const trayCapacity=(run:Run)=>run.feathers.includes('F020')?4:3;
 export const selectionLimit=(run:Run)=>run.rule==='heavy'?2:run.feathers.includes('F020')?3:2;
 const rules:Rule[]=['none','wind','none','silence','wind','heavy','inquisitor','silence'];
 function ruleFor(round:number):Rule{return rules[round-1]??'none';}
 export function newRun(seed:string):Run {
   const rng=createStreams(seed),start=startingBag(rng.bag),d=draw(start.bag,start.state);
-  return {seed,phase:'prep',round:1,position:0,score:0n,target:roundTarget(1),turns:13,coins:4,roundBonus:0,resets:0,contract:null,previousMovement:null,rule:'none',bag:d.bag,rng:{...rng,bag:d.state},completed:[],pending:null,choice:null,last:null,feathers:[],retired:[],seals:{},shop:null,blows:2,counters:{}};
+  return {seed,phase:'prep',round:1,position:0,score:0n,target:roundTarget(1),turns:13,coins:4,roundBonus:0,resets:0,contract:null,previousMovement:null,rule:'none',bag:d.bag,rng:{...rng,bag:d.state},completed:[],pending:null,choice:null,last:null,feathers:[],retired:[],seals:{},shop:null,blows:2,counters:{},usedMeridians:[],previousEcho:{bonusP:0,effects:[]}};
 }
 export function startRoll(run:Run,ids:readonly string[]):Run {
   if(run.phase!=='prep'||run.turns<=0)throw Error('not ready');
@@ -31,7 +31,7 @@ export function startRoll(run:Run,ids:readonly string[]):Run {
     const die=run.bag.dice[r.id],nums=die.faces.filter((f):f is number=>typeof f==='number');
     return {id:r.id,index:r.index,faces:die.faces,face:r.face,resolved:r.face==='wild'?1:r.face==='goose'?3:r.face,material:r.material,maximum:nums.length?Math.max(...nums):null,loan:die.loan};
   });
-  const input:TurnInput={position:run.position,score:run.score,target:run.target,turns:run.turns-1,coins:run.coins,roundBonus:run.roundBonus,resets:run.resets,contract:run.contract,roll:faces,rule:run.rule,previousMovement:run.previousMovement,feathers:run.feathers,seals:run.seals,counters:run.counters??{}};
+  const input:TurnInput={position:run.position,score:run.score,target:run.target,turns:run.turns-1,coins:run.coins,roundBonus:run.roundBonus,resets:run.resets,contract:run.contract,roll:faces,rule:run.rule,previousMovement:run.previousMovement,feathers:run.feathers,seals:run.seals,counters:run.counters??{},usedMeridians:run.usedMeridians??[],previousEcho:run.previousEcho};
   const pending={input,choices:[],unresolved:faces.filter(f=>f.face==='wild').map(f=>f.id)};
   return {...run,phase:'adjust',turns:run.turns-1,pending,rng:{...run.rng,roll:roll.state}};
 }
@@ -51,6 +51,11 @@ function advance(run:Run,p:Pending):Run {
     if(r.material==='jade'&&result.gooseCount>0&&typeof r.face==='number'&&r.face<9){
       if(r.index!==undefined){const die=dice[r.id];dice[r.id]={...die,faces:die.faces.map((f,i)=>i===r.index&&typeof f==='number'?Math.min(9,f+1):f)};}
     }
+  }
+  // One random eligible numerical face per distinct visited anvil.
+  for(const _ of new Set(result.events.filter(e=>e.type==='anvil').map(e=>e.position))){
+    const pool=p.input.roll.filter(x=>!x.loan&&!broken.includes(x.id)).flatMap(x=>dice[x.id].faces.map((face,index)=>({id:x.id,face,index})).filter(f=>typeof f.face==='number'&&f.face<9));
+    if(pool.length){const x=bounded(effects,pool.length);effects=x.state;const {id,index}=pool[x.value];const d=dice[id];dice[id]={...d,faces:d.faces.map((v,i)=>i===index&&typeof v==='number'?v+1:v)};}
   }
   const counters={...run.counters};
   const increase=(id:FeatherId,n:number,cap=Number.MAX_SAFE_INTEGER)=>{if(run.feathers.includes(id)&&n>0)counters[id]=Math.min(cap,(counters[id]??0)+n);};
@@ -81,7 +86,7 @@ function advance(run:Run,p:Pending):Run {
   let shop:Shop|null=null;
   if(phase==='roundWon'){const s=stock(rng.shop,run.feathers,run.retired);shop=s.shop;rng={...rng,shop:s.state};}
   assertBag(bag);
-  return {...run,counters,seals,shop,phase,position:result.position,score:nextScore,turns:result.turns,coins:result.coins+payout,roundBonus:result.roundBonus,resets:result.resets,contract:result.contract,previousMovement:result.movement,completed,bag,rng,pending:null,choice:null,last:result};
+  return {...run,usedMeridians:result.usedMeridians,previousEcho:result.echo,counters,seals,shop,phase,position:result.position,score:nextScore,turns:result.turns,coins:result.coins+payout,roundBonus:result.roundBonus,resets:result.resets,contract:result.contract,previousMovement:result.movement,completed,bag,rng,pending:null,choice:null,last:result};
 }
 export function confirmRoll(run:Run):Run {
   if(run.phase!=='adjust'||!run.pending||run.pending.unresolved.length)throw Error('roll not ready');
@@ -94,7 +99,7 @@ export function choose(run:Run,id:string,option:string):Run {
 export function nextRound(run:Run):Run {
   if(run.phase!=='roundWon'||run.round>=8)throw Error('round not complete');
   const round=run.round+1,reset=resetBag(run.bag,run.rng.bag),d=draw(reset.bag,reset.state,trayCapacity(run));
-  return {...run,phase:'prep',round,position:0,score:0n,target:roundTarget(round),turns:13,roundBonus:0,resets:0,contract:null,previousMovement:null,rule:ruleFor(round),bag:d.bag,rng:{...run.rng,bag:d.state},pending:null,choice:null,last:null,shop:null,blows:2};
+  return {...run,phase:'prep',round,position:0,score:0n,target:roundTarget(round),turns:13,roundBonus:0,resets:0,contract:null,previousMovement:null,rule:ruleFor(round),bag:d.bag,rng:{...run.rng,bag:d.state},pending:null,choice:null,last:null,shop:null,blows:2,usedMeridians:[],previousEcho:{bonusP:0,effects:[]}};
 }
 
 export function useBlow(run:Run,ids:readonly string[]):Run {

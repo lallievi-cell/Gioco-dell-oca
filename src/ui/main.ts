@@ -49,10 +49,10 @@ function shopView(r:Run){
  return '<section class="shop"><div><div class="eyebrow">Tra un giro e l’altro</div><h2>Locanda del Viandante</h2><p class="mini">Giro completato. Migliora la tua build prima del prossimo.</p></div><h3>Piume</h3><div class="shopgrid">'+offers+'</div>'+equipped+'<h3>Sigilli</h3><div class="shopgrid">'+seals+'</div>'+forgePanel+'</section><div class="shopfooter">'+btn('Rinnova · '+(3+s.rerolls),'reroll',r.coins<3+s.rerolls)+btn('Prossimo Giro','next',false,'primary')+'</div>'+(sealPick?modal('Installa '+seal(sealPick).name,'<p>Scegli una casella standard vuota.</p><select id="seal-target" aria-label="Casella">'+targetOptions+'</select><div class="choices">'+btn('Installa','confirm-seal',!targetOptions,'primary')+btn('Annulla','cancel-seal')+'</div>'):'');
 }
 function render(){
- let body='<div class="shell"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.3</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
+ let body='<div class="shell"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.4</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
  if(error)body+='<div class="error" role="alert">'+esc(error)+'</div>';
  if(showHome||!run){
-  body+='<section class="landing"><div class="ornament">✦</div><div class="eyebrow">Un viaggio in otto tavole</div><h1>Spirale<br>63</h1><p>Piega la fortuna. Forgiati i dadi, incidi il tabellone e raggiungi il Giardino d’Oro.</p>'+btn('Nuova partita','new',false,'primary')+(saved?btn('Continua partita · Giro '+saved.round,'resume'):'')+'<p class="muted">Prototipo giocabile: 80 Piume, 6 Sigilli. Grafica e bilanciamento provvisori.</p></section>';
+  body+='<section class="landing"><div class="ornament">✦</div><div class="eyebrow">Un viaggio in otto tavole</div><h1>Spirale<br>63</h1><p>Piega la fortuna. Forgiati i dadi, incidi il tabellone e raggiungi il Giardino d’Oro.</p>'+btn('Nuova partita','new',false,'primary')+(saved?btn('Continua partita · Giro '+saved.round,'resume'):'')+'<p class="muted">Prototipo giocabile: 80 Piume, 12 Sigilli. Grafica e bilanciamento provvisori.</p></section>';
  }else{
   const r=run;body+=stats(r)+feathers(r);
   if(r.phase==='roundWon')body+=shopView(r);
@@ -66,8 +66,8 @@ function render(){
     body+=modal('Il lancio','<p>'+p.input.roll.map(x=>esc(x.id)+' : '+esc(face(x.face))+(x.face==='wild'&&!p.unresolved.includes(x.id)?' → '+x.resolved:'')).join(' · ')+'</p><div class="choices">'+(wild?'<p>Scegli il valore del Jolly</p>'+Array.from({length:6},(_,i)=>btn(String(i+1),'wild:'+wild+':'+(i+1))).join(''):btn('Avanza','confirm',false,'primary'))+'</div>');
    }
    if(r.phase==='choice'){
-    const c=r.choice!;const labels={enter:'Entra nel Giardino',overkill:'Rimbalza per altri punti',rest:'Prosegui',coins:'Spendi 1 lancio: +5 Ducati',factor:'Spendi 1 lancio: +1 Fattore dal prossimo turno',both:'Spendi 2 lanci: entrambi',contract:'Accetta la sfida',bail:'Paga 5 Ducati'};
-    body+=modal(({gate:'Il cancello è aperto',inn:'La Locanda',prison:'La Prigione'})[c.kind],'<div class="choices">'+c.options.map((x,i)=>btn(labels[x as keyof typeof labels]??x,'choice:'+x,false,i===0?'primary':'')).join('')+'</div>');
+    const c=r.choice!;const labels={enter:'Entra nel Giardino',overkill:'Rimbalza per altri punti',rest:'Prosegui',coins:'Spendi 1 lancio: +5 Ducati',factor:'Spendi 1 lancio: +1 Fattore dal prossimo turno',both:'Spendi 2 lanci: entrambi',contract:'Accetta la sfida',bail:'Paga 5 Ducati',stop:'Fermati qui',advance:'Avanza di 2 caselle'};
+    body+=modal(({gate:'Il cancello è aperto',inn:'La Locanda',prison:'La Prigione',fork:'Il Bivio'})[c.kind],'<div class="choices">'+c.options.map((x,i)=>btn(labels[x as keyof typeof labels]??x,'choice:'+x,false,i===0?'primary':'')).join('')+'</div>');
    }
   }
  }

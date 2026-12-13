@@ -10,7 +10,7 @@ const input:TurnInput={position:1,score:0n,target:100000n,turns:10,coins:10,roun
 function done(i:TurnInput){const x=resolveTurn(i);assert.equal(x.kind,'done');return x as TurnResult;}
 function shopRun():Run{const r=newRun('shop');const s=stock(r.rng.shop,[],[]);return {...r,phase:'roundWon',position:63,coins:100,shop:{...s.shop,feathers:['F013','F015'],seals:['S08','S03'],faceOffers:[9,0,'wild'],materialOffers:['glass','lead','jade']},rng:{...r.rng,shop:s.state}};}
 test('catalog unique and deterministic shop stock',()=>{
- assert.equal(new Set(FEATHERS.map(f=>f.id)).size,80);assert.equal(SEALS.length,6);
+ assert.equal(new Set(FEATHERS.map(f=>f.id)).size,80);assert.equal(SEALS.length,12);
  const r=newRun('stock');assert.deepEqual(stock(r.rng.shop,[],[]),stock(r.rng.shop,[],[]));
  const s=stock(r.rng.shop,FEATHERS.map(f=>f.id),[]);assert.equal(s.shop.feathers.length,0);
 });

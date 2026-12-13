@@ -8,7 +8,7 @@ import {FEATHERS,SEALS} from '../src/engine/content.ts';
 import type {Run} from '../src/engine/run.ts';
 import type {TurnInput} from '../src/engine/turn.ts';
 const base:TurnInput={position:10,score:0n,target:100000n,turns:10,coins:0,roundBonus:0,resets:0,contract:null,roll:[{id:'d1',face:-3,resolved:-3,material:'wood',maximum:6,loan:false}]};
-test('catalog 80 unique feathers and six seals',()=>{assert.equal(new Set(FEATHERS.map(f=>f.id)).size,80);assert.equal(SEALS.length,6);});
+test('catalog 80 unique feathers and twelve seals',()=>{assert.equal(new Set(FEATHERS.map(f=>f.id)).size,80);assert.equal(SEALS.length,12);});
 test('backward movement facts and factors',()=>{
  const x=resolveTurn({...base,feathers:['F051','F058']});assert.equal(x.kind,'done');
  if(x.kind==='done'){assert.equal(x.position,7);assert.equal(x.score,442n);assert.equal(x.events.filter(e=>e.type==='step'&&e.detail==='-1').length,3);}

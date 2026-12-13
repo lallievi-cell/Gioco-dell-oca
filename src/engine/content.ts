@@ -562,12 +562,41 @@ export const FEATHERS = [
   }
 ] as const;
 export const SEALS = [
-  {"id":"S01","name":"Oca di Legno","price":5,"description":"LAND: ×1.25 F e ripeti metà magnitudine segmento entrante arrotondata per eccesso, stessa direzione; zero non muove."},
+  {
+    "id": "S01",
+    "name": "Oca di Legno",
+    "price": 5,
+    "description": "LAND: ×1.25 F e ripeti metà magnitudine segmento entrante arrotondata per eccesso, stessa direzione; zero non muove."
+  },
+  {
+    "id": "S02",
+    "name": "Molla",
+    "price": 4,
+    "description": "LAND: -3 passi e +2 F, bounce."
+  },
   {
     "id": "S03",
     "name": "Zecca",
     "price": 5,
     "description": "PASS +2 Ducati, LAND +4, una sola ricompensa per evento."
+  },
+  {
+    "id": "S04",
+    "name": "Incudine",
+    "price": 6,
+    "description": "LAND: V finale ×2 se è LAND finale; al commit +1 a faccia numerica casuale di dado lanciato permanente, max 9, una volta per turno per sigillo."
+  },
+  {
+    "id": "S05",
+    "name": "Calamita",
+    "price": 5,
+    "description": "PRE-LAND: attrae da standard adiacente; precedenze master."
+  },
+  {
+    "id": "S06",
+    "name": "Specchio",
+    "price": 6,
+    "description": "LAND: ripete bonus P/F intrinseci non-movimento del LAND finale precedente, senza V, contatori o ricorsione."
   },
   {
     "id": "S07",
@@ -586,6 +615,18 @@ export const SEALS = [
     "name": "Braciere",
     "price": 4,
     "description": "LAND +6 F; PASS +1 F."
+  },
+  {
+    "id": "S10",
+    "name": "Meridiana",
+    "price": 6,
+    "description": "LAND +1 lancio, max 1 per Giro per sigillo."
+  },
+  {
+    "id": "S11",
+    "name": "Bivio",
+    "price": 4,
+    "description": "LAND: scegli fermati o avanza 2 passi (cap movimento); se non può muovere resta."
   },
   {
     "id": "S12",
