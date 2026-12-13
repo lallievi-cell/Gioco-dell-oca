@@ -37,3 +37,5 @@ Talisman artwork: `assets/talismans/T01.webp`–`T15.webp` (320×320). Illustrat
 
 Encounter theatre: 20 readable rule descriptions, automatic boss introduction on entering a new boss round, manual rule review, and optional illustrated artwork at `assets/rules/R01.webp`–`R20.webp` (768×576).
 Narrative codex: 31 original passages, classic-run chapter progression, character motivations and returns, event memories, loss and victory revelations. Separate local story storage, no gameplay advantages.
+
+Interactive six-lesson tutorial, available from home and help. Independent in-memory practice state, predetermined demonstration dice, real engine actions, completion flag only.

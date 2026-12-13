@@ -1,4 +1,6 @@
 import {BOARD,tileAt} from '../engine/board.ts';
+import {LESSONS,newTutorial,selectDie,ready,perform,advanceLesson} from '../tutorial/lesson.ts';
+import type {Tutorial} from '../tutorial/lesson.ts';
 import {PASSAGES,newStory,loadStory,saveStory,discover,unread,readPassage,passage,contextual} from '../story/story.ts';
 import {newRun,startRoll,chooseWild,confirmRoll,choose,nextRound,useBlow,buyFeather,buySeal,sellFeather,reorderFeathers,forge,rerollShop,selectionLimit,buyTalisman,useTalisman,pawnOf,baroFlip,upcomingRule,levelOf,merchandisePrice,sealCost,talismanCapacity,standardCell,startChallenge,startDaily,continueEndless,maxRounds,baroAvailable,requiredDice} from '../engine/run.ts';
 import type {Run} from '../engine/run.ts';
@@ -22,6 +24,8 @@ const tileKeys=["grain","water","fire","stone","goose","bridge","inn","well","ma
 let tileArt=new Set<string>(),diceArt=new Set<string>(),featherArt=new Set<string>(),sealArt=new Set<string>(),talismanArt=new Set<string>(),ruleArt=new Set<string>();
 let encounterOpen=false,storyOpen=false,storyId='';
 let story=newStory();
+let tutorial:Tutorial|null=null,tutorialFinished=false,tutorialComplete=false;
+try{tutorialComplete=localStorage.getItem('spirale63.tutorial.v1')==='done';}catch{}
 let featherPick:FeatherId|null=null,shopTab:'feathers'|'seals'|'talismans'|'forge'='feathers';
 const diceKeys=["wood","brass","glass","lead","ivory","jade"];
 let motionBusy=false,revealRoll=false,skipMotion:(()=>void)|null=null;
@@ -152,7 +156,7 @@ function featherModal(r:Run,id:FeatherId){
  return '<div class="modal"><section class="panel relic-detail rarity-'+f.rarity+'" role="dialog" aria-modal="true" aria-label="'+esc(f.name)+'">'+featherImage(id,'relic-hero')+'<div class="rarity">'+rarityName[f.rarity]+'</div><h2>'+esc(f.name)+'</h2><p>'+esc(featherDescription(id))+'</p>'+(i>=0?'<p class="mini">Slot '+(i+1)+' · Le Piume si applicano in ordine da sinistra a destra.</p><div class="relic-move">'+btn('← Sposta','relic-left:'+id,!canMove||i===0)+btn('Sposta →','relic-right:'+id,!canMove||i===r.feathers.length-1)+'</div>':'')+btn('Chiudi','close-feather',false,'primary')+'</section></div>';
 }
 function modal(title:string,html:string){return '<div class="modal"><section class="panel" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><h2>'+esc(title)+'</h2>'+html+'</section></div>';}
-function helpModal(){return modal('Come si gioca','<p>Seleziona uno o due dadi. Raggiungi la soglia punti e poi il Giardino (63) prima di esaurire i lanci. Le Oche ripetono il movimento; al cancello chiuso rimbalzi. Un dado dà +2 Fattore, due uguali +3. Le trappole possono diventare opportunità. Tra i Giri acquista Piume e Sigilli o forgia i dadi.</p><p><strong>Legenda:</strong> Le incisioni rappresentano Oche, Ponte, Locanda, Pozzo, Labirinto, Prigione, Scheletro e Giardino. Il rombo blu indica un Sigillo. I contorni dorati indicano primi arrivi possibili, non catene complete.</p>'+btn('Torna al gioco','help',false,'primary'));}
+function helpModal(){return modal('Come si gioca','<p>Seleziona uno o due dadi. Raggiungi la soglia punti e poi il Giardino (63) prima di esaurire i lanci. Le Oche ripetono il movimento; al cancello chiuso rimbalzi. Un dado dà +2 Fattore, due uguali +3. Le trappole possono diventare opportunità. Tra i Giri acquista Piume e Sigilli o forgia i dadi.</p><p><strong>Legenda:</strong> Le incisioni rappresentano Oche, Ponte, Locanda, Pozzo, Labirinto, Prigione, Scheletro e Giardino. Il rombo blu indica un Sigillo. I contorni dorati indicano primi arrivi possibili, non catene complete.</p>'+btn('Tutorial interattivo','tutorial-start')+btn('Torna al gioco','help',false,'primary'));}
 const sealDescriptions=["Quando ti fermi qui: ×1,25 Fattore e ripeti metà del movimento entrante (arrotondata per eccesso), nella stessa direzione. Con movimento zero non riparti.","Quando ti fermi qui: torna indietro di 3 caselle e ottieni +2 Fattore; conta come rimbalzo.","Attraversamento: +2 Ducati. Atterraggio: +4 Ducati. Una sola ricompensa per evento.","Se è l'ultima casella del turno, raddoppia il suo valore. A fine turno, potenzia di +1 una faccia numerica casuale di un dado permanente lanciato (massimo 9), una volta per Sigillo.","Attira la pedina da una casella standard adiacente prima dell'atterraggio.","Ripete i bonus Passi e Fattore intrinseci dell'ultimo atterraggio del turno precedente, esclusi movimento, valore della casella, contatori e copie ricorsive.","Attraversandolo o fermandoti qui, attivi tutti e quattro i Segni, senza duplicare lo stesso effetto.","Atterraggio: +70 Passi. Attraversamento: +15 Passi.","Atterraggio: +6 Fattore. Attraversamento: +1 Fattore.","Atterraggio: +1 lancio, una sola volta per Giro per ciascuna Meridiana.","Atterraggio: scegli se fermarti o avanzare di 2 caselle, entro i limiti di movimento.","Atterraggio: ×1,5 Fattore se hai lanciato un solo dado (Mira); altrimenti +25 Passi."];
 function sealDescription(id:SealId){return sealDescriptions[Number(id.slice(1))-1]??seal(id).description;}
 function sealImage(id:SealId,cls:string){return sealArt.has(id)?'<img class="'+cls+'" src="./assets/seals/'+id+'.webp" alt="" draggable="false">':'<span class="'+cls+' seal-fallback" aria-hidden="true">◆</span>';}
@@ -211,11 +215,23 @@ function talismanModal(r:Run,id:TalismanId){
  }
  return modal(f.name,'<div class="talisman-detail">'+talismanImage(id,'talisman-hero')+'<div class="eyebrow">'+talismanTiming(id)+' · MONOUSO</div><p>'+esc(talismanDescription(id))+'</p></div><div class="choices">'+fields+btn('Usa Talismano','confirm-tal',!valid,'primary')+btn('Annulla','cancel-tal')+'</div>');
 }
+function tutorialView(){
+ if(tutorialFinished)return '<div class="shell home-shell tutorial-shell"><section class="tutorial-end"><div class="eyebrow">LEZIONI CONCLUSE</div>'+portrait('P01','tutorial-hero')+'<h1>Il viaggio è tuo</h1><p>Ora sai come usare i dadi, superare il Giardino e costruire la tua strategia. Le partite vere usano dadi casuali e non hanno risultati predisposti.</p>'+btn('Torna al menu','tutorial-exit',false,'primary')+'</section></div>';
+ const t=tutorial!,r=t.run,l=LESSONS[t.lesson];
+ const targets=t.selected.length&&r.phase==='prep'&&t.lesson!==2&&!t.done?movementPreview(t.selected.map(id=>r.bag.dice[id])).outcomes.map(x=>r.position+x.movement).filter(x=>x>=1&&x<=63):[];
+ const result=t.done?'<div class="tutorial-result" role="status"><strong>Ben fatto!</strong><p>'+esc(l.takeaway)+'</p>'+(r.last?'<div class="tutorial-score">+'+num(r.last.score)+' punti · '+r.last.gooseCount+' Oche · F ×'+formatFactor(r.last.factor)+'</div>':'')+'</div>':'<div class="tutorial-task"><strong>OSTE</strong><p>'+esc(l.voice)+'</p><p class="tutorial-instruction">'+esc(l.task)+'</p></div>';
+ const dice=r.bag.tray.map(id=>{const d=r.bag.dice[id];return '<button class="die '+(t.selected.includes(id)?'selected':'')+'" data-action="tutorial-die:'+id+'" aria-pressed="'+t.selected.includes(id)+'" '+(t.done||r.phase!=='prep'?'disabled':'')+'><span class="die-display">'+dieArt(d.material,'die-illustration')+'<span class="faces">'+d.faces.map(v=>'<span class="face-chip">'+esc(face(v))+'</span>').join('')+'</span></span><span class="material">'+mats[d.material]+'</span></button>';}).join('');
+ const shop='<div class="tutorial-shop"><article class="offer relic-card rarity-'+feather('F001').rarity+'">'+featherImage('F001','tutorial-relic')+'<strong>'+esc(feather('F001').name)+'</strong><p>'+esc(featherDescription('F001'))+'</p></article></div>';
+ const roll=r.phase==='adjust'?'<div class="tutorial-roll"><strong>Risultato: '+r.pending!.input.roll.map(x=>esc(face(x.face))).join(' + ')+'</strong>'+btn('Avanza','tutorial-confirm',false,'primary')+'</div>':r.phase==='choice'?'<div class="tutorial-roll"><strong>Il cancello è aperto</strong>'+btn('Entra nel Giardino','tutorial-enter',false,'primary')+'</div>':'';
+ let controls=t.done?btn(t.lesson===LESSONS.length-1?'Concludi il tutorial':'Prossima lezione','tutorial-next',false,'primary'):t.lesson===5?btn('Compra · '+merchandisePrice(r,feather('F001').price)+' Ducati','tutorial-buy',false,'primary'):r.phase==='prep'?btn(t.lesson===2?'Usa il Soffio':'Lancia '+t.selected.length+(t.selected.length===1?' dado':' dadi'),t.lesson===2?'tutorial-blow':'tutorial-roll',!ready(t),'primary'):roll;
+ return '<div class="shell game-shell tutorial-shell"><header><div><div class="eyebrow">ALLENAMENTO · '+(t.lesson+1)+' / '+LESSONS.length+'</div><div class="brand">Scuola del viandante</div></div>'+btn('Esci','tutorial-exit',false,'iconbtn')+'</header><div class="tutorial-title"><h2>'+esc(l.title)+'</h2><div class="tutorial-dots">'+LESSONS.map((_,i)=>'<span class="'+(i===t.lesson?'current':i<t.lesson?'complete':'')+'"></span>').join('')+'</div><p>Dadi predisposti · nessun effetto sulla partita vera</p></div>'+stats(r)+result+(t.lesson===5?shop:'<div class="board-wrap">'+board(r,targets)+'</div>')+(!t.done&&r.phase==='prep'&&t.lesson!==5?'<div class="tray" style="grid-template-columns:repeat('+r.bag.tray.length+',minmax(0,1fr))">'+dice+'</div>':'')+'<div class="tutorial-controls">'+controls+'</div></div>';
+}
 function render(){
- let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell')+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.20</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
+ if(tutorial||tutorialFinished){app.innerHTML=tutorialView();return;}
+ let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell')+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.21</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
  if(error)body+='<div class="error" role="alert">'+esc(error)+'</div>';
  if(showHome||!run){
-  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div></div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.20</span></footer></section>';
+  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.21</span></footer></section>';
  }else{
   const r=run;body+='<div class="mini pawn-run-label">'+(portraitIds.has(pawnOf(r))?portrait(pawnOf(r),'pawn-hud'):'')+esc(pawn(pawnOf(r)).name)+' · '+(r.mode==='daily'?'Giornaliera locale, non classificata':r.mode==='challenge'?'Sfida '+r.challengeId:r.mode==='endless'?'Endless':'Piumaggio '+levelOf(r))+'</div>'+stats(r)+feathers(r);
   if(r.phase==='roundWon')body+=shopView(r);
@@ -260,6 +276,18 @@ app.addEventListener('change',e=>{
 app.addEventListener('click',e=>{
  const target=(e.target as HTMLElement).closest<HTMLButtonElement>('button[data-action]');if(!target||target.disabled)return;
  const [action,a,b]=target.dataset.action!.split(':');
+ if(tutorial||tutorialFinished){
+  if(action==='tutorial-exit'){tutorial=null;tutorialFinished=false;render();return;}
+  if(!tutorial)return;
+  if(action==='tutorial-die')tutorial=selectDie(tutorial,a);
+  else if(action==='tutorial-next'){
+   const next=advanceLesson(tutorial);
+   if(!next){tutorial=null;tutorialFinished=true;tutorialComplete=true;try{localStorage.setItem('spirale63.tutorial.v1','done');}catch{}}
+   else tutorial=next;
+  }else if(['tutorial-roll','tutorial-confirm','tutorial-enter','tutorial-blow','tutorial-buy'].includes(action))tutorial=perform(tutorial,action.slice(9) as Parameters<typeof perform>[1]);
+  render();return;
+ }
+ if(action==='tutorial-start'&&!motionBusy&&!encounterOpen&&!storyOpen){tutorial=newTutorial();tutorialFinished=false;help=false;render();return;}
  if(motionBusy){if(action==='skip-motion')skipMotion?.();return;}
  if(encounterOpen){if(action==='close-encounter'){encounterOpen=false;render();}return;}
  if(storyOpen){

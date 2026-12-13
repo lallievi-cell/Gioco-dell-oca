@@ -210,3 +210,17 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 .story-nav{display:grid;grid-template-columns:44px 44px 1fr;gap:5px;flex-shrink:0}.story-nav button,.story-panel>.primary{min-height:44px}
 .story-teaser{width:100%;display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:36px;padding:4px 7px;background:#e6d0a6;box-shadow:none;font:italic 12px Georgia;text-align:left}.story-teaser span:last-child{font:600 10px system-ui;color:#28505f;white-space:nowrap}.landing .story-teaser{max-width:390px}
 @media(max-width:365px){.story-button{font-size:10px;padding:3px 5px}.story-line p{font-size:15px}.story-panel{padding:10px;gap:5px}}
+
+/* Practice room: separate state, fixed lesson dice, compact mobile layout. */
+.tutorial-entry{min-height:44px;background:#31281f;color:#f0dcb5;border-color:#967b4b;box-shadow:none;font-size:13px}
+.tutorial-shell{gap:5px}
+.tutorial-title{flex-shrink:0;text-align:center}.tutorial-title h2{margin:0;font:500 clamp(20px,5vw,25px) Georgia}.tutorial-title p{margin:3px 0;color:#745c3d;font:10px system-ui}
+.tutorial-dots{display:flex;justify-content:center;gap:6px;margin:4px 0}.tutorial-dots span{height:5px;width:25px;background:#b8a484;border-radius:4px}.tutorial-dots .current{background:#a77731}.tutorial-dots .complete{background:#285564}
+.tutorial-task,.tutorial-result{flex-shrink:0;padding:7px 9px;border:1px solid #aa8b56;background:#fff2d6;color:#35291d}
+.tutorial-task strong,.tutorial-result strong{font:650 10px system-ui;letter-spacing:1px;color:#79522c}.tutorial-task p,.tutorial-result p{margin:3px 0;font:13px/1.35 Georgia}.tutorial-instruction{font-weight:bold!important;color:#285564}
+.tutorial-result{border-color:#50766a;background:#e1e9ce}.tutorial-score{font:600 11px system-ui;color:#365e51}
+.tutorial-controls{flex-shrink:0}.tutorial-controls>.primary,.tutorial-roll>.primary{width:100%;min-height:44px}
+.tutorial-roll{display:grid;gap:5px;text-align:center}.tutorial-roll strong{font:600 16px Georgia}
+.tutorial-shop{flex:1;min-height:0;display:grid;place-items:center;overflow:auto}.tutorial-shop .offer{max-width:290px;width:100%;padding:7px}.tutorial-relic{width:100%;max-height:23vh;object-fit:contain;display:block}
+.tutorial-end{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:10px;text-align:center}.tutorial-end h1{font:500 32px Georgia;margin:0;color:#f2deb5}.tutorial-end p{font:15px/1.4 Georgia;color:#e3d2b0;margin:0}.tutorial-hero{min-height:0;max-height:36vh;width:100%;object-fit:contain}
+@media(max-height:700px){.tutorial-title h2{font-size:20px}.tutorial-task,.tutorial-result{padding:4px 6px}.tutorial-task p,.tutorial-result p{font-size:12px}.tutorial-shell .die{min-height:56px}.tutorial-shell .face-chip{min-height:16px}.tutorial-entry{min-height:44px}}

@@ -18,6 +18,29 @@ try{
   assert.equal(await page.locator('.painted-home').count(),art.cover==='cover.webp'?1:0);
   const home=await page.locator('.home-actions').boundingBox();assert.ok(home&&home.y+home.height<=height+1,'home controls clipped');
   await page.screenshot({path:'reports/screenshots/home-'+width+'x'+height+'.png'});
+  // Tutorial must not write a real run/profile/story. Only its completion flag may change.
+  const realBefore=await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k!=='spirale63.tutorial.v1').map(k=>[k,localStorage.getItem(k)])));
+  await page.locator('[data-action="tutorial-start"]').click();
+  for(let lesson=0;lesson<6;lesson++){
+    assert.ok(await page.locator('.tutorial-title h2').isVisible());
+    const controls=await page.locator('.tutorial-controls').boundingBox();
+    assert.ok(controls&&controls.y+controls.height<=height+1,'tutorial controls clipped');
+    if(lesson===5)await page.locator('[data-action="tutorial-buy"]').click();
+    else{
+      await page.locator('[data-action^="tutorial-die:"]').first().click();
+      if(lesson===1)await page.locator('[data-action^="tutorial-die:"]').nth(1).click();
+      if(lesson===2)await page.locator('[data-action="tutorial-blow"]').click();
+      else{await page.locator('[data-action="tutorial-roll"]').click();await page.locator('[data-action="tutorial-confirm"]').click();if(lesson===4)await page.locator('[data-action="tutorial-enter"]').click();}
+    }
+    assert.ok(await page.locator('.tutorial-result').isVisible());
+    await page.screenshot({path:'reports/screenshots/tutorial-'+lesson+'-'+width+'x'+height+'.png'});
+    await page.locator('[data-action="tutorial-next"]').click();
+  }
+  assert.ok(await page.locator('.tutorial-end').isVisible());
+  await page.locator('[data-action="tutorial-exit"]').click();
+  const realAfter=await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k!=='spirale63.tutorial.v1').map(k=>[k,localStorage.getItem(k)])));
+  assert.deepEqual(realBefore,realAfter);
+  assert.equal(await page.locator('[data-action="tutorial-start"]').textContent(),'Ripeti il tutorial');
   await page.locator('[data-action="new"]').click();
   assert.equal(await page.locator('.pawn-tab').count(),6);
   await page.locator('[data-action="inspect-pawn:P02"]').click();assert.ok(await page.locator('[data-action="pawn:P02"]').isDisabled());
