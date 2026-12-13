@@ -1,0 +1,2 @@
+# Feather art batch 02 — precision
+F011–F020 generated from a 5×2 atlas and individually cropped to 384×320 WebP. Archive prepared separately; user upload required. Existing manifest accepts all 80 IDs, so no change to game logic is required. Added isolated mobile browser shop fixture with real save/load, category navigation, buying F011, reordering F001 and persisted result. Screenshots of shop and relic detail are collected by CI. Test results must be checked before declaring success.

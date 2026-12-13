@@ -46,6 +46,43 @@ try{
   for(let i=0;i<8;i++){const choice=page.locator('[data-action^="choice:"]').first();if(!await choice.count())break;await choice.click();await page.waitForFunction(()=>!document.querySelector('.motion-stage'));}
   await page.screenshot({path:'reports/screenshots/game-'+width+'x'+height+'.png'});
   if(await page.locator('.rollbar').count()){const b=await page.locator('.rollbar').boundingBox();assert.ok(b&&b.y+b.height<=height+1,'roll controls clipped');}
+  // A deterministic shop fixture uses real engine creation and save functions.
+  // Never touches a player's real storage: this page has an isolated browser context.
+  await page.evaluate(async()=>{
+    const {newRun}=await import('./src/engine/run.js');
+    const {stock}=await import('./src/engine/shop.js');
+    const {save}=await import('./src/persist/save.js');
+    const r=newRun('browser-shop-v1'),x=stock(r.rng.shop,['F001','F002'],[]);
+    save(localStorage,{...r,phase:'roundWon',position:63,score:r.target,completed:[r.target],coins:100,feathers:['F001','F002'],shop:{...x.shop,feathers:['F011','F020'],seals:['S08'],talismans:['T03']}});
+  });
+  await page.reload();
+  await page.locator('[data-action="resume"]').click();
+  assert.equal(await page.locator('.relic-card').count(),2);
+  assert.equal(await page.locator('.shop-tab').count(),4);
+  const footer=await page.locator('.shopfooter').boundingBox();
+  assert.ok(footer&&footer.y+footer.height<=height+1,'shop footer clipped');
+  await page.locator('[data-action="shop-tab:seals"]').click();
+  assert.ok(await page.locator('[data-action="seal:S08"]').isVisible());
+  await page.locator('[data-action="shop-tab:talismans"]').click();
+  assert.ok(await page.locator('[data-action="buy-tal:T03"]').isVisible());
+  await page.locator('[data-action="shop-tab:forge"]').click();
+  assert.ok(await page.locator('#forge-die').isVisible());
+  await page.locator('[data-action="shop-tab:feathers"]').click();
+  await page.screenshot({path:'reports/screenshots/shop-'+width+'x'+height+'.png'});
+  await page.locator('[data-action="buy:F011"]').click();
+  assert.equal(await page.locator('[data-action="buy:F011"]').count(),0);
+  await page.locator('.relic-equipped [data-action="feather:F001"]').click();
+  assert.ok(await page.locator('.relic-detail').isVisible());
+  await page.screenshot({path:'reports/screenshots/relic-'+width+'x'+height+'.png'});
+  await page.locator('[data-action="relic-right:F001"]').click();
+  await page.locator('[data-action="close-feather"]').click();
+  const saved=await page.evaluate(async()=>{
+    const {load}=await import('./src/persist/save.js');
+    const r=load(localStorage);return {coins:r.coins,feathers:r.feathers};
+  });
+  assert.deepEqual(saved,{coins:96,feathers:['F002','F001','F011']});
+  await page.reload();await page.locator('[data-action="resume"]').click();
+  assert.equal(await page.locator('.relic-equipped').count(),3);
   assert.deepEqual(errors,[]);await page.close();
  }
 }finally{await browser?.close();server.kill();}
