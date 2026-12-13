@@ -2,10 +2,10 @@ import {rat,add,mul,floor,ceil,nonnegative} from './rational.ts';
 import type {Rational} from './rational.ts';
 import {tileValue} from './board.ts';
 export type FactorEffect=Readonly<{op:'add'|'multiply';amount:Rational;source:string}>;
-export type ScoreInput=Readonly<{position:number;distance:number;bonusPassi?:bigint;valueMultiplier?:Rational;roundBase?:Rational;nonFeather?:readonly FactorEffect[];feathers?:readonly FactorEffect[];bossMultiplier?:Rational;zero?:boolean}>;
+export type ScoreInput=Readonly<{position:number;distance:number;bonusPassi?:bigint;valueMultiplier?:Rational;intrinsicValue?:number;roundBase?:Rational;nonFeather?:readonly FactorEffect[];feathers?:readonly FactorEffect[];bossMultiplier?:Rational;zero?:boolean}>;
 export function score(input:ScoreInput) {
   if(!Number.isInteger(input.distance)||input.distance<0||input.distance>512)throw new RangeError('distance');
-  const p=nonnegative(add(mul(rat(BigInt(tileValue(input.position))),input.valueMultiplier??rat(1n)),rat(2n*BigInt(input.distance)+(input.bonusPassi??0n))));
+  const p=nonnegative(add(mul(rat(BigInt(input.intrinsicValue??tileValue(input.position))),input.valueMultiplier??rat(1n)),rat(2n*BigInt(input.distance)+(input.bonusPassi??0n))));
   let f=input.roundBase??rat(1n);
   const stack:{source:string;factor:Rational}[]=[];
   const base=input.nonFeather??[];

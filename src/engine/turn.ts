@@ -1,19 +1,21 @@
-import {tileAt} from './board.ts';
+import {tileAt,tileValue} from './board.ts';
 import {score} from './score.ts';
 import type {FactorEffect} from './score.ts';
 import {rat,mul} from './rational.ts';
 import {resolveMovement} from './preview.ts';
 import type {Face,Material} from './bag.ts';
 import type {FeatherId,Seals} from './content.ts';
-import {featherEffects} from './modifiers.ts';
+import {featherEffects,signsAt} from './modifiers.ts';
+import {threat} from './rules.ts';
+import type {Rule} from './rules.ts';
 
 export type Contract='even'|'single'|'seven'|'double';
 export type RollFace=Readonly<{id:string;index?:number;faces?:readonly Face[];face:Face;resolved:number|'2x';material:Material;maximum:number|null;loan:boolean}>;
 export type LandEcho=Readonly<{bonusP:number;effects:readonly FactorEffect[]}>;
-export type TurnInput=Readonly<{position:number;score:bigint;target:bigint;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;roll:readonly RollFace[];rule?:'none'|'wind'|'silence'|'heavy'|'inquisitor';previousMovement?:number|null;galeotto?:boolean;becchino?:boolean;runResets?:number;feathers?:readonly FeatherId[];seals?:Seals;counters?:Readonly<Partial<Record<FeatherId,number>>>;usedMeridians?:readonly number[];previousEcho?:LandEcho;talismanBonus?:Readonly<{passi?:number;flint?:boolean;key?:boolean;cloak?:boolean;salt?:string;shift?:number}>}>;
+export type TurnInput=Readonly<{position:number;score:bigint;target:bigint;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;roll:readonly RollFace[];rule?:Rule;rollNumber?:number;previousMovement?:number|null;galeotto?:boolean;becchino?:boolean;runResets?:number;feathers?:readonly FeatherId[];seals?:Seals;counters?:Readonly<Partial<Record<FeatherId,number>>>;usedMeridians?:readonly number[];previousEcho?:LandEcho;talismanBonus?:Readonly<{passi?:number;flint?:boolean;key?:boolean;cloak?:boolean;salt?:string;shift?:number}>}>;
 export type Choice=Readonly<{id:string;kind:'gate'|'inn'|'prison'|'fork';options:readonly string[]}>;
 export type TurnEvent=Readonly<{type:string;position:number;detail?:string}>;
-export type TurnResult=Readonly<{kind:'done';position:number;score:bigint;passi:string;factor:string;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;movement:number;entered:boolean;exact:boolean;distance:number;secondary:number;gooseCount:number;recover:boolean;usedMeridians:readonly number[];echo:LandEcho;events:readonly TurnEvent[]}>;
+export type TurnResult=Readonly<{kind:'done';position:number;score:bigint;passi:string;factor:string;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;movement:number;entered:boolean;exact:boolean;distance:number;secondary:number;gooseCount:number;recover:boolean;defeated?:boolean;usedMeridians:readonly number[];echo:LandEcho;events:readonly TurnEvent[]}>;
 export type TurnPending=Readonly<{kind:'choice';choice:Choice;events:readonly TurnEvent[]}>;
 export type TurnResolution=TurnResult|TurnPending;
 const MAX_SECONDARY=8;
@@ -36,6 +38,12 @@ function contractSuccess(contract:Contract,roll:readonly RollFace[],movement:num
 export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnResolution {
   if(!Number.isInteger(input.position)||input.position<0||input.position>62||input.target<=0n||input.score<0n||!Number.isInteger(input.turns)||input.turns<0||input.turns>23||!Number.isSafeInteger(input.coins)||input.coins<0||!Number.isInteger(input.roundBonus)||input.roundBonus<0||!Number.isInteger(input.resets)||input.resets<0||input.resets>2||input.roll.length<1||input.roll.length>3||new Set(input.roll.map(x=>x.id)).size!==input.roll.length)throw Error('invalid turn');
   if(input.rule==='heavy'&&input.roll.length!==2)throw Error('heavy rule');
+  const rule=input.rule??'none',rollNumber=input.rollNumber??1;
+  const active=(key:Rule)=>rule===key&&!input.talismanBonus?.cloak;
+  if(active('blackWax'))input={...input,seals:Object.fromEntries(Object.entries(input.seals??{}).filter(([p])=>Number(p)%2===1))};
+  const frontier=threat(rule,rollNumber);
+  let defeated=false,firstCoin=true,firstGoose=true,negativeSteps=0,repeatPenalty=0;
+  const seenSigns=new Set<string>();
   let position=input.position,turns=input.turns,coins=input.coins,roundBonus=input.roundBonus,resets=input.resets,contract:Contract|null=null;
   let distance=0,secondary=0,gooseCount=0,bonusP=0n,coinGain=0,choiceIndex=0,entered=false,exact=false,virtual=input.roll.some(x=>x.face==='goose');
   const events:TurnEvent[]=[],effects:FactorEffect[]=[];
@@ -44,7 +52,7 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
   const ev=(type:string,detail?:string)=>events.push({type,position,...(detail===undefined?{}:{detail})});
   const plus=(n:number,source:string)=>effects.push({op:'add',amount:rat(BigInt(n)),source});
   const times=(n:number,d:number,source:string)=>effects.push({op:'multiply',amount:rat(BigInt(n),BigInt(d)),source});
-  const grant=(n:number)=>{const a=Math.min(n,15-coinGain);coins+=a;coinGain+=a;if(a)ev('coins','+'+a);};
+  const grant=(n:number)=>{if(n>0&&firstCoin){firstCoin=false;if(active('winterToll'))n=Math.max(0,n-1);}const a=Math.min(n,15-coinGain);coins+=a;coinGain+=a;if(a)ev('coins','+'+a);};
   const addTurns=(n:number)=>{turns=Math.min(24,turns+n);ev('turns','+'+n);};
   function choose(kind:Choice['kind'],options:string[]):string|TurnPending {
     const id=kind+':'+choiceIndex;
@@ -55,15 +63,16 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
   }
   bonusP+=BigInt(input.talismanBonus?.passi??0);
   if(input.talismanBonus?.flint)times(2,1,'T05');
-  if(input.roll.length===1)plus(2,'mira');
-  if(isDouble(input.roll))plus(3,'double');
+  const judgeEven=active('judge')&&rollNumber%2===0;
+  if(input.roll.length===1&&!judgeEven)plus(active('narrow')?1:2,'mira');
+  if(isDouble(input.roll)&&!judgeEven&&!active('notary'))plus(3,'double');
   if(input.resets)times(2**input.resets,1,'skeleton buff');
   if(input.becchino&&input.runResets){effects.push({op:'multiply',amount:rat(115n**BigInt(input.runResets),100n**BigInt(input.runResets)),source:'Becchino'});}
   for(const d of input.roll){
     if(d.face===0)plus(4,'zero face');
     if(d.material==='glass')times(2,1,'glass');
     if(d.material==='lead')bonusP+=25n;
-    if(d.material==='brass'&&!d.loan)grant(d.maximum!==null&&d.resolved===d.maximum?3:1);
+    if(d.material==='brass'&&!d.loan){if(active('brassTax'))coins=Math.max(0,coins-1);grant(d.maximum!==null&&d.resolved===d.maximum?3:1);}
   }
   let movement=resolveMovement(input.roll.map(x=>x.resolved),input.roll.filter(x=>x.material==='lead').length);
   if(input.rule==='wind'&&!input.talismanBonus?.cloak&&movement>=10)movement--;
@@ -77,12 +86,16 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
     }else{ev('contract','failure');if(!input.galeotto)zero=true;}
   }
   const modifiers=(p:number)=>featherEffects(input,events,p,movement,gooseCount);
-  const calculate=(p:number)=>{const f=modifiers(p);return score({position:p,distance,bonusPassi:bonusP+f.bonusP,valueMultiplier:finalLand===p&&input.seals?.[p]==='S04'?mul(f.valueMultiplier,rat(2n)):f.valueMultiplier,roundBase:rat(BigInt(1+input.roundBonus)),nonFeather:effects,feathers:f.effects,zero});};
+  const calculate=(p:number)=>{const f=modifiers(p);const v=active('chimes')&&rollNumber%3===0?0:Math.max(0,tileValue(p)-(active('wetPaper')&&p>0&&tileAt(p).kind==='standard'&&!(input.becchino&&p===35)?5:0));return score({position:p,distance,intrinsicValue:v,bonusPassi:bonusP+f.bonusP-BigInt((active('highWater')?negativeSteps:0)+repeatPenalty),bossMultiplier:active('judge')&&movement>9?rat(3n,4n):rat(1n),valueMultiplier:finalLand===p&&input.seals?.[p]==='S04'?mul(f.valueMultiplier,rat(2n)):f.valueMultiplier,roundBase:rat(BigInt(1+input.roundBonus)),nonFeather:effects,feathers:f.effects,zero:zero||defeated});};
   function landBonus(n:number){bonusP+=BigInt(n);echo={...echo,bonusP:echo.bonusP+n};}
   function landFactor(op:'add'|'multiply',n:number,d:number,source:string){
     const e:FactorEffect={op,amount:rat(BigInt(n),BigInt(d)),source};effects.push(e);echo={...echo,effects:[...echo.effects,e]};
   }
   function sealEffect(land:boolean){
+    const signs=input.becchino&&position===35?[]:signsAt(position,input.seals??{});
+    if(active('grainTax')&&signs.includes('grain')){if(coins>0)coins--;else bonusP-=20n;ev('tax');}
+    if(active('lastPrint')&&land)for(const sign of signs){if(seenSigns.has(sign))repeatPenalty=Math.min(90,repeatPenalty+15);seenSigns.add(sign);}
+    if(input.becchino&&position===35)return;
     switch(input.seals?.[position]){
       case 'S03':grant(land?4:2);break;
       case 'S04':if(land)ev('anvil');break;
@@ -99,7 +112,9 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
   }
   // segment carries the signed planned displacement; reflected segments are new.
   let segment=movement,skipMagnet=false;
-  for(;;){
+  const caught=()=>frontier!==null&&position<=frontier;
+  if(caught()){defeated=true;ev('defeat','reaper');}
+  for(;!defeated;){
     let incoming=segment,segmentStarted=false;
     const magneticSegment=skipMagnet;skipMagnet=false;
     let remaining=Math.abs(segment),dir=Math.sign(segment),redirect=false;
@@ -110,7 +125,8 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
         segment=remaining;redirect=true;break;
       }
       if(!segmentStarted){ev('segment',String(dir));segmentStarted=true;}
-      position+=dir;distance++;remaining--;ev('step',String(dir));
+      position+=dir;distance++;remaining--;ev('step',String(dir));if(dir<0)negativeSteps++;
+      if(caught()){defeated=true;ev('defeat','reaper');break;}
       if(position===63){
         const candidate=calculate(63);
         const open=input.score+candidate.total>=input.target;
@@ -128,7 +144,7 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
       }
       if(remaining>0){ev('pass');sealEffect(false);}
     }
-    if(entered)break;
+    if(entered||defeated)break;
     if(redirect)continue;
     if(position===0){echo={bonusP:0,effects:[]};finalLand=null;ev('land','start');break;}
     if(events.at(-1)?.type==='cap')break;
@@ -146,7 +162,7 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
     const virtualGoose=kind==='standard'&&virtual;
     if(virtualGoose)virtual=false;
     if((kind==='goose'&&!asleep)||virtualGoose){
-      gooseCount++;landFactor('multiply',3,2,'goose');ev('goose');
+      gooseCount++;if(active('bells')&&firstGoose&&incoming!==0){landFactor('multiply',5,4,'goose');firstGoose=false;}else landFactor('multiply',3,2,'goose');ev('goose');
       if(incoming!==0&&reserve()){ev('goose_hop');segment=incoming;continue;}
       break;
     }
@@ -192,14 +208,14 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
       break;
     }
     if(kind==='skeleton'){
-      if(resets<2&&reserve()){resets++;addTurns(input.feathers?.includes('F048')?10:6);position=1;finalLand=null;echo={bonusP:0,effects:[]};ev('teleport','skeleton');}
+      if(resets<2&&reserve()){resets++;addTurns(input.feathers?.includes('F048')?10:6);position=1;finalLand=null;echo={bonusP:0,effects:[]};ev('teleport','skeleton');if(caught()){defeated=true;ev('defeat','reaper');}}
       break;
     }
     break;
   }
   if(choiceIndex!==choices.length)throw Error('unused choices');
   const out=calculate(position);
-  const f=modifiers(position);grant(f.coins);roundBonus+=f.roundBonus;
+  const f=modifiers(position);if(!defeated){grant(f.coins);roundBonus+=f.roundBonus;}
   ev('score',out.total.toString());
-  return {kind:'done',position,score:out.total,passi:out.passi.n+'/'+out.passi.d,factor:out.factor.n+'/'+out.factor.d,turns,coins,roundBonus,resets,contract,movement,entered,exact,distance,secondary,gooseCount,recover:f.recover,usedMeridians:[...usedMeridians],echo:finalLand===position?echo:{bonusP:0,effects:[]},events};
+  return {kind:'done',position,score:out.total,passi:out.passi.n+'/'+out.passi.d,factor:out.factor.n+'/'+out.factor.d,turns,coins,roundBonus,resets,contract,movement,entered,exact,distance,secondary,gooseCount,recover:!defeated&&f.recover,defeated,usedMeridians:[...usedMeridians],echo:finalLand===position?echo:{bonusP:0,effects:[]},events};
 }

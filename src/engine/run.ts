@@ -7,6 +7,7 @@ import {BOARD,tileAt} from './board.ts';
 import {feather,seal,talisman,SEALS,TALISMANS} from './content.ts';
 import type {FeatherId,SealId,Seals,TalismanId} from './content.ts';
 import {stock} from './shop.ts';
+import {schedule,roundBlows} from './rules.ts';
 import {pawn,baseTurns,featherSlots,talismanSlots,sealPrice,emptyMetrics} from './pawns.ts';
 import type {PawnId,Metrics} from './pawns.ts';
 import type {Shop} from './shop.ts';
@@ -17,11 +18,10 @@ import type {TurnInput,TurnResult,TurnPending,RollFace,Contract,LandEcho} from '
 type Rule=NonNullable<TurnInput['rule']>;
 export type PrepBonus=NonNullable<TurnInput['talismanBonus']>&Readonly<{lock?:{id:string;index:number};used?:readonly TalismanId[];blew?:boolean}>;
 type Pending=Readonly<{adjusted?:boolean;input:TurnInput;choices:readonly string[];unresolved:readonly string[]}>;
-export type Run=Readonly<{seed:string;phase:'prep'|'adjust'|'choice'|'roundWon'|'won'|'lost';round:number;position:number;score:bigint;target:bigint;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;previousMovement:number|null;rule:Rule;bag:Bag;rng:Streams;completed:readonly bigint[];pending:Pending|null;choice:TurnPending['choice']|null;last:TurnResult|null;feathers:readonly FeatherId[];retired:readonly FeatherId[];seals:Seals;shop:Shop|null;blows:number;counters?:Readonly<Partial<Record<FeatherId,number>>>;usedMeridians?:readonly number[];previousEcho?:LandEcho;talismans?:readonly TalismanId[];prepBonus?:PrepBonus;pawn?:PawnId;metrics?:Metrics;baroUsed?:boolean;runResets?:number}>;
+export type Run=Readonly<{seed:string;phase:'prep'|'adjust'|'choice'|'roundWon'|'won'|'lost';round:number;position:number;score:bigint;target:bigint;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;previousMovement:number|null;rule:Rule;bag:Bag;rng:Streams;completed:readonly bigint[];pending:Pending|null;choice:TurnPending['choice']|null;last:TurnResult|null;feathers:readonly FeatherId[];retired:readonly FeatherId[];seals:Seals;shop:Shop|null;blows:number;counters?:Readonly<Partial<Record<FeatherId,number>>>;usedMeridians?:readonly number[];previousEcho?:LandEcho;talismans?:readonly TalismanId[];prepBonus?:PrepBonus;pawn?:PawnId;metrics?:Metrics;baroUsed?:boolean;runResets?:number;ruleSchedule?:readonly Rule[];rollNumber?:number}>;
 export const trayCapacity=(run:Run)=>run.feathers.includes('F020')?4:3;
 export const selectionLimit=(run:Run)=>run.rule==='heavy'?2:run.feathers.includes('F020')?3:2;
-const rules:Rule[]=['none','wind','none','silence','wind','heavy','inquisitor','silence'];
-function ruleFor(round:number):Rule{return rules[round-1]??'none';}
+export const upcomingRule=(run:Run)=> (run.ruleSchedule??schedule(run.seed))[run.round]??'none';
 export const pawnOf=(run:Run)=>run.pawn??'P01';
 export function newRun(seed:string,pawnId:PawnId='P01'):Run {
   pawn(pawnId);
@@ -34,7 +34,7 @@ export function newRun(seed:string,pawnId:PawnId='P01'):Run {
     for(let i=0;i<3;i++){const a=bounded(rng.setup,cells.length),b=bounded(a.state,pool.length);rng={...rng,setup:b.state};seals[cells.splice(a.value,1)[0]]=pool.splice(b.value,1)[0];}
   }
   const d=draw({...start.bag,dice},start.state);
-  return {seed,pawn:pawnId,metrics:emptyMetrics(),baroUsed:false,runResets:0,phase:'prep',round:1,position:0,score:0n,target:roundTarget(1),turns:baseTurns(pawnId),coins:4,roundBonus:0,resets:0,contract:null,previousMovement:null,rule:'none',bag:d.bag,rng:{...rng,bag:d.state},completed:[],pending:null,choice:null,last:null,feathers:[],retired:[],seals,shop:null,blows:2,counters:{},usedMeridians:[],previousEcho:{bonusP:0,effects:[]}};
+  return {seed,ruleSchedule:schedule(seed),rollNumber:0,pawn:pawnId,metrics:emptyMetrics(),baroUsed:false,runResets:0,phase:'prep',round:1,position:0,score:0n,target:roundTarget(1),turns:baseTurns(pawnId),coins:4,roundBonus:0,resets:0,contract:null,previousMovement:null,rule:'none',bag:d.bag,rng:{...rng,bag:d.state},completed:[],pending:null,choice:null,last:null,feathers:[],retired:[],seals,shop:null,blows:2,counters:{},usedMeridians:[],previousEcho:{bonusP:0,effects:[]}};
 }
 export function startRoll(run:Run,ids:readonly string[]):Run {
   if(run.phase!=='prep'||run.turns<=0)throw Error('not ready');
@@ -47,9 +47,12 @@ export function startRoll(run:Run,ids:readonly string[]):Run {
     const index=lock?.id===r.id?lock.index:r.index,face=die.faces[index];
     return {id:r.id,index,faces:die.faces,face,resolved:face==='wild'?1:face==='goose'?3:face,material:r.material,maximum:nums.length?Math.max(...nums):null,loan:die.loan};
   });
-  const input:TurnInput={position:run.position,score:run.score,target:run.target,turns:run.turns-1,coins:run.coins,roundBonus:run.roundBonus,resets:run.resets,contract:run.contract,roll:faces,rule:run.rule,previousMovement:run.previousMovement,feathers:run.feathers,seals:run.seals,counters:run.counters??{},usedMeridians:run.usedMeridians??[],previousEcho:run.previousEcho,talismanBonus:run.prepBonus??{},galeotto:pawnOf(run)==='P03',becchino:pawnOf(run)==='P05',runResets:run.runResets??0};
+  const rollNumber=(run.rollNumber??0)+1;
+  let effectState=run.rng.effects,activeFeathers=run.feathers;
+  if(run.rule==='brokenSpiral'&&!run.prepBonus?.cloak&&rollNumber%3===0&&activeFeathers.length){const x=bounded(effectState,activeFeathers.length);effectState=x.state;activeFeathers=activeFeathers.filter((_,i)=>i!==x.value);}
+  const input:TurnInput={rollNumber,position:run.position,score:run.score,target:run.target,turns:run.turns-1,coins:run.coins,roundBonus:run.roundBonus,resets:run.resets,contract:run.contract,roll:faces,rule:run.rule,previousMovement:run.previousMovement,feathers:activeFeathers,seals:run.seals,counters:run.counters??{},usedMeridians:run.usedMeridians??[],previousEcho:run.previousEcho,talismanBonus:run.prepBonus??{},galeotto:pawnOf(run)==='P03',becchino:pawnOf(run)==='P05',runResets:run.runResets??0};
   const pending={input,choices:[],unresolved:faces.filter(f=>f.face==='wild').map(f=>f.id)};
-  return {...run,phase:'adjust',turns:run.turns-1,pending,rng:{...run.rng,roll:roll.state}};
+  return {...run,rollNumber,phase:'adjust',turns:run.turns-1,pending,rng:{...run.rng,roll:roll.state,effects:effectState}};
 }
 export function chooseWild(run:Run,id:string,value:number):Run {
   if(run.phase!=='adjust'||!run.pending||!run.pending.unresolved.includes(id)||!Number.isInteger(value)||value<1||value>6)throw Error('invalid wild');
@@ -74,7 +77,7 @@ function advance(run:Run,p:Pending):Run {
     if(pool.length){const x=bounded(effects,pool.length);effects=x.state;const {id,index}=pool[x.value];const d=dice[id];dice[id]={...d,faces:d.faces.map((v,i)=>i===index&&typeof v==='number'?v+1:v)};}
   }
   const counters={...run.counters};
-  const increase=(id:FeatherId,n:number,cap=Number.MAX_SAFE_INTEGER)=>{if(run.feathers.includes(id)&&n>0)counters[id]=Math.min(cap,(counters[id]??0)+n);};
+  const increase=(id:FeatherId,n:number,cap=Number.MAX_SAFE_INTEGER)=>{if(p.input.feathers?.includes(id)&&n>0)counters[id]=Math.min(cap,(counters[id]??0)+n);};
   const ev=result.events;
   increase('F009',result.gooseCount>=2?1:0);
   increase('F018',p.input.roll.length===1?1:0,100);
@@ -85,7 +88,7 @@ function advance(run:Run,p:Pending):Run {
   increase('F059',ev.some(e=>e.type==='bounce')?1:0);
   increase('F068',broken.length);
   const seals={...run.seals};
-  if(run.feathers.includes('F048')){
+  if(p.input.feathers?.includes('F048')){
     const count=3*ev.filter(e=>e.type==='teleport'&&e.detail==='skeleton').length;
     const pool=BOARD.filter(t=>t.kind==='standard'&&!(pawnOf(run)==='P05'&&t.position===35)&&!seals[t.position]).map(t=>t.position);
     for(let i=0;i<count&&pool.length;i++){const x=bounded(effects,pool.length);effects=x.state;seals[pool.splice(x.value,1)[0]]='S01';}
@@ -100,7 +103,7 @@ function advance(run:Run,p:Pending):Run {
   const completed=result.entered?[...run.completed,nextScore]:run.completed;
   const bases=[5,6,7,8,9,10,12,0];
   const payout=result.entered?reward(bases[run.round-1],result.coins,result.turns,result.exact,nextScore,run.target).total:0;
-  let phase:Run['phase']=result.entered?(run.round===8?'won':'roundWon'):result.turns===0?'lost':'prep';
+  let phase:Run['phase']=result.defeated?'lost':result.entered?(run.round===8?'won':'roundWon'):result.turns===0?'lost':'prep';
   let rng={...run.rng,effects};
   let bag=b;
   if(phase==='prep'){const d=draw(b,rng.bag,trayCapacity(run));bag=d.bag;rng={...rng,bag:d.state};}
@@ -121,8 +124,8 @@ export function choose(run:Run,id:string,option:string):Run {
 }
 export function nextRound(run:Run):Run {
   if(run.phase!=='roundWon'||run.round>=8)throw Error('round not complete');
-  const round=run.round+1,reset=resetBag(run.bag,run.rng.bag),d=draw(reset.bag,reset.state,trayCapacity(run));
-  return {...run,phase:'prep',round,position:0,score:0n,target:roundTarget(round),turns:baseTurns(pawnOf(run)),baroUsed:false,roundBonus:0,resets:0,contract:null,previousMovement:null,rule:ruleFor(round),bag:d.bag,rng:{...run.rng,bag:d.state},pending:null,choice:null,last:null,shop:null,blows:2,usedMeridians:[],previousEcho:{bonusP:0,effects:[]}};
+  const round=run.round+1,rule=upcomingRule(run),reset=resetBag(run.bag,run.rng.bag),d=draw(reset.bag,reset.state,trayCapacity(run));
+  return {...run,phase:'prep',round,position:0,score:0n,target:roundTarget(round,0,rule==='brokenSpiral'),rollNumber:0,turns:baseTurns(pawnOf(run)),baroUsed:false,roundBonus:0,resets:0,contract:null,previousMovement:null,rule,bag:d.bag,rng:{...run.rng,bag:d.state},pending:null,choice:null,last:null,shop:null,blows:roundBlows(rule),usedMeridians:[],previousEcho:{bonusP:0,effects:[]}};
 }
 
 export function useBlow(run:Run,ids:readonly string[]):Run {
@@ -190,7 +193,7 @@ export function buyTalisman(run:Run,id:TalismanId):Run{
 export type TalismanTarget=Readonly<{die?:string;index?:number;amount?:number;delta?:number;from?:number;to?:number}>;
 export function useTalisman(run:Run,id:TalismanId,target:TalismanTarget={}):Run{
  const spec=talisman(id),owned=run.talismans??[],slot=owned.indexOf(id);
- if(slot<0||run.phase!==(spec.phase==='PREP'?'prep':'adjust'))throw Error('Talismano non disponibile');
+ if(run.rule==='emptyFair'||slot<0||run.phase!==(spec.phase==='PREP'?'prep':'adjust'))throw Error('Talismano non disponibile');
  const remove=owned.filter((_,i)=>i!==slot);
  if(spec.phase==='ADJUST'){
   const p=run.pending;if(!p||p.adjusted||p.unresolved.length)throw Error('Risolvi prima i Jolly; un intervento per lancio');
@@ -226,7 +229,7 @@ export function useTalisman(run:Run,id:TalismanId,target:TalismanTarget={}):Run{
  case 'T08':n={...n,coins:run.coins+3};break;
  case 'T09':if(!run.contract)throw Error('Nessun contratto');bonus({key:true});break;
  case 'T10':bonus({passi:(b.passi??0)+50});break;
- case 'T11':if(!['wind','inquisitor','silence'].includes(run.rule))throw Error('Nessun malus neutralizzabile');bonus({cloak:true});break;
+ case 'T11':if(!['wind','inquisitor','silence','grainTax','wetPaper','winterToll','narrow','bells','brassTax','blackWax','notary','chimes','highWater','brokenSpiral','judge','lastPrint'].includes(run.rule))throw Error('Nessun malus neutralizzabile');bonus({cloak:true});break;
  case 'T12':if(!die||die.material!=='glass')throw Error('Scegli un dado di vetro');bonus({salt:die.id});break;
  case 'T14':if(run.blows>=4)throw Error('Soffi già al massimo');n={...n,blows:run.blows+1};break;
  case 'T15':{
