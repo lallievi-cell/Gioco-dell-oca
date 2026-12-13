@@ -30,6 +30,8 @@ const sealFiles=await readdir('assets/seals').catch(e=>{if(e.code==='ENOENT')ret
 const seals=sealFiles.filter(k=>/^S(?:0[1-9]|1[0-2])\.webp$/.test(k)).map(k=>k.slice(0,3)).sort();
 const talismanFiles=await readdir('assets/talismans').catch(e=>{if(e.code==='ENOENT')return [];throw e;});
 const talismans=talismanFiles.filter(k=>/^T(?:0[1-9]|1[0-5])\.webp$/.test(k)).map(k=>k.slice(0,3)).sort();
-await writeFile('dist/assets/art.json',JSON.stringify({cover:artFiles.includes('cover.webp')?'cover.webp':'cover.svg',tiles,dice,feathers,seals,talismans}));
+const ruleFiles=await readdir('assets/rules').catch(e=>{if(e.code==='ENOENT')return [];throw e;});
+const rules=ruleFiles.filter(k=>/^R(?:0[1-9]|1[0-9]|20)\.webp$/.test(k)).map(k=>k.slice(0,3)).sort();
+await writeFile('dist/assets/art.json',JSON.stringify({cover:artFiles.includes('cover.webp')?'cover.webp':'cover.svg',tiles,dice,feathers,seals,talismans,rules}));
 await walk('src');await writeFile('dist/.nojekyll','');
 console.log('Static browser build ready in dist/');

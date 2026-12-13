@@ -34,3 +34,5 @@ First feather art batch F001–F010; manifest supports all 80. Shop categories a
 Illustrated seals: `assets/seals/S01.webp` through `S12.webp`, 256×256. Visual installer map and accessible select; new browser tests cover purchase and board rendering.
 
 Talisman artwork: `assets/talismans/T01.webp`–`T15.webp` (320×320). Illustrated inventory, timing labels, usage feedback and smoke tests. T04 art pending.
+
+Encounter theatre: 20 readable rule descriptions, automatic boss introduction on entering a new boss round, manual rule review, and optional illustrated artwork at `assets/rules/R01.webp`–`R20.webp` (768×576).

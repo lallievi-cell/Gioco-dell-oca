@@ -174,3 +174,25 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 .talisman-feedback{position:fixed;left:50%;top:20%;transform:translateX(-50%);z-index:100;pointer-events:none;display:flex;gap:10px;align-items:center;min-width:210px;max-width:90vw;padding:9px 14px;color:#fff0d0;background:#322619f2;border:1px solid #e3c47e;box-shadow:0 6px 24px #0006;animation:tal-flash 1.25s both}.talisman-flash-art{width:48px;height:48px;object-fit:cover;border:1px solid #c8a667}.talisman-feedback span{display:grid;gap:3px}.talisman-feedback small{color:#d8b879;font:10px system-ui;text-transform:uppercase;letter-spacing:1px}
 @keyframes tal-flash{0%{opacity:0;transform:translate(-50%,8px) scale(.93)}15%,70%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-12px)}}
 @media(max-width:365px){.talisman-slot{gap:2px}.talisman-thumb{width:26px;height:26px}.talisman-slot strong{font-size:9px}}
+
+/* Encounter theatre: the illustrated rule is separate from all engine state. */
+.rule-strip{display:flex;align-items:center;gap:4px;flex-shrink:0;min-height:32px;font-size:10px}
+.rule-open{display:flex;align-items:center;gap:5px;min-width:0;max-width:100%;min-height:34px;padding:3px 6px;font:600 11px system-ui;box-shadow:none;background:#dcc6a1}
+.rule-open span:first-of-type{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rule-thumb{width:26px;height:26px;object-fit:cover;border-radius:2px}
+.upcoming-rule{display:flex;gap:6px;align-items:center}.upcoming-art{width:46px;height:36px;object-fit:cover;border:1px solid #a68a58}
+.encounter-modal{padding:10px;background:#15110eee}
+.encounter-panel{width:100%;max-width:550px;height:min(100%,760px);max-height:calc(100dvh - 20px);display:flex;flex-direction:column;gap:8px;overflow:hidden;padding:12px;border:1px solid #c09b5f;background:radial-gradient(ellipse at 50% 30%,#513d2d,#211b17 78%);color:#f2e0bd;box-shadow:inset 0 0 0 3px #241c16,inset 0 0 0 4px #a88753,0 16px 55px #000b}
+.final-encounter{border-color:#d1a353;background:radial-gradient(ellipse at 50% 30%,#512b25,#211b17 78%)}
+.encounter-heading{display:flex;justify-content:space-between;font:600 10px system-ui;letter-spacing:1.6px;color:#e3c28c;flex-shrink:0}
+.encounter-artwork{flex:1;min-height:70px;isolation:isolate;position:relative;overflow:hidden;border:1px solid #aa8550;background:#30261e}
+.encounter-art{display:block;width:100%;height:100%;object-fit:contain;position:absolute;inset:0;z-index:-1}
+.encounter-fallback{display:grid;place-items:center;font-size:64px;color:#d4a961;background:radial-gradient(ellipse,#614733,#30231d)}
+.encounter-title{position:absolute;bottom:0;left:0;right:0;padding:24px 7px 8px;text-align:center;background:linear-gradient(transparent,#181310e8 70%)}
+.encounter-title h2{margin:0;color:#ffedc8;font-size:clamp(23px,6.6vw,35px);line-height:1.04;font-weight:500;text-shadow:0 2px 6px #000}
+.encounter-copy{display:grid;gap:6px;flex-shrink:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+.encounter-copy p{margin:0;font:13px/1.4 system-ui;color:#efdfc0}.encounter-copy .encounter-quote{font:italic 14px/1.3 Georgia;color:#d8b77d}
+.encounter-goal{display:flex;align-items:center;justify-content:space-between;padding:5px 8px;border-block:1px solid #9a794c70}
+.encounter-goal span{font:600 10px system-ui;letter-spacing:1px;color:#d4b37b}.encounter-goal strong{font:600 23px Georgia;color:#ffe4a8}
+.encounter-continue{min-height:48px;flex-shrink:0;font-size:16px}
+@media(max-height:700px){.encounter-panel{gap:5px;padding:10px}.encounter-copy{gap:4px}.encounter-copy p{font-size:12px}.encounter-copy .encounter-quote{font-size:12px}.encounter-title h2{font-size:23px}.encounter-continue{min-height:44px}}
+@media(prefers-reduced-motion:no-preference){.encounter-panel{animation:encounter-reveal .38s ease-out both}@keyframes encounter-reveal{from{opacity:0;transform:translateY(9px) scale(.985)}to{opacity:1;transform:none}}}

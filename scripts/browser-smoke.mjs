@@ -38,6 +38,7 @@ try{
   for(const key of art.feathers)await page.evaluate(async k=>{const img=new Image();img.src='./assets/feathers/'+k+'.webp';await img.decode();if(img.naturalWidth!==384||img.naturalHeight!==320)throw Error('wrong feather dimensions '+k);},key);
   for(const key of art.seals)await page.evaluate(async k=>{const img=new Image();img.src='./assets/seals/'+k+'.webp';await img.decode();if(img.naturalWidth!==256||img.naturalHeight!==256)throw Error('wrong seal dimensions '+k);},key);
   for(const key of art.talismans)await page.evaluate(async k=>{const img=new Image();img.src='./assets/talismans/'+k+'.webp';await img.decode();if(img.naturalWidth!==320||img.naturalHeight!==320)throw Error('wrong talisman dimensions '+k);},key);
+  for(const key of art.rules)await page.evaluate(async k=>{const img=new Image();img.src='./assets/rules/'+k+'.webp';await img.decode();if(img.naturalWidth!==768||img.naturalHeight!==576)throw Error('wrong rule dimensions '+k);},key);
   for(const key of art.dice)await page.evaluate(async k=>{const img=new Image();img.src='./assets/dice/'+k+'.webp';await img.decode();if(img.naturalWidth!==256||img.naturalHeight!==256)throw Error('wrong die dimensions '+k);},key);
   await page.locator('[data-action^="die:"]').first().click();
   await page.locator('[data-action="roll"]').click();
@@ -108,6 +109,28 @@ try{
   assert.equal(afterTal.turns,beforeTal+2);assert.deepEqual(afterTal.talismans,[]);assert.equal(afterTal.coins,89);
   assert.equal(await page.locator('[data-action="tal:T03"]').count(),0);
   assert.equal(await page.locator('[data-position="3"] '+(art.seals.includes('S08')?'.seal-medallion':'.seal-badge')).count(),1);
+  // A separate real engine round transition to the final boss.
+  await page.evaluate(async()=>{
+    const {newRun}=await import('./src/engine/run.js');
+    const {stock}=await import('./src/engine/shop.js');
+    const {save}=await import('./src/persist/save.js');
+    const r=newRun('browser-final-boss'),x=stock(r.rng.shop,[],[]);
+    save(localStorage,{...r,round:7,phase:'roundWon',position:63,score:r.target,completed:Array(7).fill(r.target),rule:'heavy',ruleSchedule:['none','wind','fog','silence','narrow','notary','heavy','reaper'],shop:x.shop});
+  });
+  await page.reload();await page.locator('[data-action="resume"]').click();
+  await page.locator('[data-action="next"]').click();
+  assert.ok(await page.locator('.final-encounter').isVisible());
+  assert.equal(await page.locator('.encounter-title h2').textContent(),"Mietitore d'Inchiostro");
+  assert.equal(await page.locator('.encounter-art:is(img)').count(),art.rules.includes('R17')?1:0);
+  const control=await page.locator('.encounter-continue').boundingBox();
+  assert.ok(control&&control.y+control.height<=height+1,'encounter control clipped');
+  const before=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');const r=load(localStorage);return {rollNumber:r.rollNumber,turns:r.turns,position:r.position,round:r.round};});
+  await page.screenshot({path:'reports/screenshots/final-boss-'+width+'x'+height+'.png'});
+  await page.locator('[data-action="close-encounter"]').click();
+  await page.locator('[data-action="show-encounter"]').click();
+  await page.locator('[data-action="close-encounter"]').click();
+  const after=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');const r=load(localStorage);return {rollNumber:r.rollNumber,turns:r.turns,position:r.position,round:r.round};});
+  assert.equal(after.round,8);assert.deepEqual(before,after);
   assert.deepEqual(errors,[]);await page.close();
  }
 }finally{await browser?.close();server.kill();}
