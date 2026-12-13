@@ -333,3 +333,6 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 .atlas-footer{fill:#bda176;font:600 8px Georgia;letter-spacing:1px;pointer-events:none}
 .atlas-board .motion-visit .tile-outline,.atlas-board .motion-visit .tile{stroke:#fff1ad;stroke-width:3}
 @media(prefers-reduced-motion:no-preference){.playable-board .atlas-cell:hover .tile-outline{stroke:#fff1ad;stroke-width:2.4}}
+
+/* Native GPU canvas shares the exact SVG aspect ratio and touch hit map. */
+.board-wrap.gpu-ready{position:relative}.pixi-board-canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;display:block;filter:drop-shadow(0 5px 5px #34241655)}.gpu-ready>.board{opacity:0;position:relative;z-index:1}.gpu-ready>.motion-stage{z-index:4}

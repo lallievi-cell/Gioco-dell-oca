@@ -21,6 +21,8 @@ import {PAWNS,pawn,featherSlots,talismanSlots,sealPrice} from '../engine/pawns.t
 import type {PawnId} from '../engine/pawns.ts';
 import {newProfile,loadProfile,saveProfile,credit,unlocked,maxAscension,challengesUnlocked,dailyAvailable,markDaily} from '../persist/profile.ts';
 const app=document.querySelector<HTMLElement>('#app')!;
+let gpu:typeof import('./pixi-scene.js')|null=null,gpuLoad:Promise<typeof import('./pixi-scene.js')>|null=null;
+function syncBoard(){const wrap=app.querySelector<HTMLElement>('.board-wrap'),svg=wrap?.querySelector<SVGSVGElement>('svg.board');if(!wrap||!svg){gpu?.detach();return;}if(new URLSearchParams(location.search).get('renderer')==='svg'){wrap.dataset.renderer='svg';return;}if(gpu){void gpu.sync(wrap,svg);return;}gpuLoad??=import('./pixi-scene.js');void gpuLoad.then(m=>{gpu=m;if(wrap.isConnected&&svg.isConnected)void m.sync(wrap,svg);}).catch(()=>{wrap.dataset.renderer='svg';});}
 let audioPrefs:AudioPrefs=DEFAULT_AUDIO,audioOpen=false;
 try{audioPrefs=readAudio(localStorage);}catch{}
 const soundscape=new Soundscape(audioPrefs);
@@ -133,8 +135,8 @@ function animateTurn(before:Run,after:Run):boolean{
  const overlay=document.createElement('div');overlay.className='motion-stage';
  overlay.innerHTML='<span class="motion-label">'+(last.gooseCount>0?'Catena · '+last.gooseCount+' Oche':'In viaggio')+'</span>'+btn('Salta','skip-motion',false,'motion-skip');
  wrap.append(overlay);
- const duration=Math.max(300,Math.min(1900,steps.length*83)),started=performance.now();let raf=0,ended=false,previous=-1;
- const finish=(skip=false)=>{if(ended)return;ended=true;cancelAnimationFrame(raf);skipMotion=null;motionBusy=false;render();if(!skip)showTurnFeedback(before,after);};
+ const duration=Math.max(300,Math.min(1900,steps.length*83)),started=performance.now();let raf=0,ended=false,previous=-1;const useGpu=!!gpu?.active(svg);let cancelGpu:(()=>void)|null=null;
+ const finish=(skip=false)=>{if(ended)return;ended=true;cancelAnimationFrame(raf);cancelGpu?.();skipMotion=null;motionBusy=false;render();if(!skip)showTurnFeedback(before,after);};
  skipMotion=()=>finish(true);
  function frame(now:number){
   if(ended)return;
@@ -143,10 +145,11 @@ function animateTurn(before:Run,after:Run):boolean{
   const t=b.jump?(p<.55?0:1):p,hop=b.jump?0:Math.sin(Math.PI*t)*2.8;
   token.setAttribute('transform','translate('+(a.x+(b.x-a.x)*t)+' '+(a.y+(b.y-a.y)*t-hop)+')');
   token.setAttribute('opacity',b.jump?String(.4+.6*Math.abs(2*p-1)):'1');
+  if(useGpu)gpu?.move(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t-hop,b.jump?.4+.6*Math.abs(2*p-1):1,hop,i!==previous);
   if(i!==previous){if(steps.length<=18||i%3===0){const e=last.events.find(e=>e.position===b.cell&&['goose','bounce','teleport'].includes(e.type));sound(e?.type==='goose'?'goose':e?.type==='bounce'?'bounce':b.jump?'portal':'step');}if(previous>=0)svg.querySelector('[data-position="'+steps[previous].cell+'"]')?.classList.remove('motion-visit');svg.querySelector('[data-position="'+b.cell+'"]')?.classList.add('motion-visit');previous=i;}
-  if(fraction>=1){finish();return;}raf=requestAnimationFrame(frame);
+  if(fraction>=1){finish();return;}if(!useGpu)raf=requestAnimationFrame(frame);
  }
- raf=requestAnimationFrame(frame);return true;
+ if(useGpu)cancelGpu=gpu!.animate(duration,p=>frame(started+p*duration));else raf=requestAnimationFrame(frame);return true;
 }
 function start(id:PawnId,level=0){if(!unlocked(profile,id)||!Number.isInteger(level)||level<0||level>maxAscension(profile,id))return;if(saved&&!['lost','won'].includes(saved.phase)&&!window.confirm('Iniziare una nuova partita? La precedente verrà sostituita.'))return;showHome=false;choosePawn=false;help=false;sealPick=null;apply(()=>newRun(crypto.randomUUID?.()??String(Date.now()),id,level));}
 const boardDefs="<defs><symbol id=\"glyph-grain\" viewBox=\"0 0 24 24\"><path d=\"M12 22V2M12 18Q2 17 4 11Q12 11 12 18M12 13Q21 12 20 6Q12 6 12 13M12 8Q5 7 6 2Q12 2 12 8M12 21Q20 21 21 15Q13 15 12 21\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.55\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></symbol><symbol id=\"glyph-water\" viewBox=\"0 0 24 24\"><path d=\"M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13Z M8 16q1 4 4 4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.55\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></symbol><symbol id=\"glyph-fire\" viewBox=\"0 0 24 24\"><path d=\"M12 2c2 6 7 7 7 14a7 7 0 0 1-14 0c0-5 4-8 4-11 0 4 3 6 3 6s2-4 0-9Z M12 14c-3 3-3 6 0 8 3-2 3-5 0-8Z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.55\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></symbol><symbol id=\"glyph-stone\" viewBox=\"0 0 24 24\"><path d=\"m3 17 3-9 7-5 7 6 2 9-9 4z M6 8l7 6 7-5M13 14v8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.55\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></symbol><symbol id=\"glyph-goose\" viewBox=\"0 0 24 24\"><path d=\"M4 16q-3-3-2-6l6 3q5 1 7-3l1-5q1-4 4-3l3 2-3 2-1 7q0 7-9 8-6 0-6-5Z M6 16q5 4 10-1 M10 21v2m4-2v2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.55\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></symbol><symbol id=\"glyph-bridge\" viewBox=\"0 0 24 24\"><path d=\"M2 8h20M2 11h20M3 19V8m18 11V8M5 19q0-8 7-8t7 8M2 21h20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.55\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></symbol><symbol id=\"glyph-inn\" viewBox=\"0 0 24 24\"><path d=\"M3 10 12 2l9 8M5 9v13h14V9M10 22v-8h4v8M7 12h2m6 0h2M16 5V2h3v6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.55\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></symbol><symbol id=\"glyph-well\" viewBox=\"0 0 24 24\"><path d=\"M3 20h18v-6H3z M5 14V5h14v9M2 5l10-4 10 4M12 5v6m-2 0h4v4h-4z M4 17h16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.55\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></symbol><symbol id=\"glyph-maze\" viewBox=\"0 0 24 24\"><path d=\"M3 3h18v18H3z M7 3v14h10V7H11v6h3 M3 21h4m10 0h4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.55\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></symbol><symbol id=\"glyph-prison\" viewBox=\"0 0 24 24\"><path d=\"M4 22V10a8 8 0 0 1 16 0v12z M8 5v17m4-20v20m4-17v17M4 13h16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.55\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></symbol><symbol id=\"glyph-skeleton\" viewBox=\"0 0 24 24\"><path d=\"M5 10a7 7 0 0 1 14 0q0 5-4 6v4H9v-4q-4-1-4-6Z M8 11h2m4 0h2m-5 3 1-2 1 2M10 17v3m4-3v3 M3 22l18-4M3 18l18 4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.55\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></symbol><symbol id=\"glyph-garden\" viewBox=\"0 0 24 24\"><path d=\"M3 22V7h18v15M1 7l11-6 11 6M8 22V13a4 4 0 0 1 8 0v9M3 11h3m12 0h3M3 17h3m12 0h3M12 1v4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.55\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></symbol></defs>";
@@ -186,7 +189,7 @@ function board(r:Run,targets:number[]=[]){
  }).join('');
  const start=points[0],token=pawnPoint(r.position,mirror);
  const pawnArt=portraitIds.has(pawnOf(r))?'<image class="pawn-art" href="./assets/pawns/'+pawnOf(r)+'.webp" x="-14" y="-15" width="28" height="28"/>':'<use class="pawn-glyph" href="#glyph-goose" x="-9" y="-9" width="18" height="18"/>';
- return '<svg class="board atlas-board" viewBox="0 0 '+BOARD_WIDTH+' '+BOARD_HEIGHT+'" role="img" aria-label="Percorso a spirale, posizione '+r.position+' di 63">'+boardDefs+atlasDefs+
+ return '<svg class="board atlas-board" viewBox="0 0 '+BOARD_WIDTH+' '+BOARD_HEIGHT+'" data-current-position="'+r.position+'" role="img" aria-label="Percorso a spirale, posizione '+r.position+' di 63">'+boardDefs+atlasDefs+
  '<rect class="atlas-back" x="1" y="1" width="464" height="363" rx="12"/><rect x="3" y="3" width="460" height="359" rx="10" fill="url(#atlas-grain)"/><rect class="atlas-frame" x="5" y="5" width="456" height="355" rx="9"/><rect class="atlas-inner-frame" x="9" y="9" width="448" height="347" rx="6"/>'+
  '<g class="atlas-route" aria-hidden="true"><path class="route-shadow" d="'+route+'"/><path class="route-edge" d="'+route+'"/><path class="route-bed" d="'+route+'"/><path class="route-progress" d="'+progress+'"/>'+arrows+'</g>'+
  '<g data-anchor="0" data-x="'+start.x+'" data-y="'+start.y+'"><circle class="atlas-start" cx="'+start.x+'" cy="'+start.y+'" r="7"/><path class="atlas-start-mark" d="M'+(start.x-3)+' '+(start.y-3)+'l5 3 -5 3z"/></g>'+cells+
@@ -335,11 +338,11 @@ function tutorialView(){
 }
 function render(){
  soundscape.setTheme(audioTheme());
- if(tutorial||tutorialFinished){app.innerHTML=tutorialView();return;}
- let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell')+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.26</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
+ if(tutorial||tutorialFinished){app.innerHTML=tutorialView();syncBoard();return;}
+ let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell')+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.27</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
  if(error)body+='<div class="error" role="alert">'+esc(error)+'</div>';
  if(showHome||!run){
-  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.26</span></footer></section>';
+  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.27</span></footer></section>';
  }else{
   const r=run;body+='<div class="mini pawn-run-label">'+(portraitIds.has(pawnOf(r))?portrait(pawnOf(r),'pawn-hud'):'')+esc(pawn(pawnOf(r)).name)+' · '+(r.mode==='daily'?'Giornaliera locale, non classificata':r.mode==='challenge'?'Sfida '+r.challengeId:r.mode==='endless'?'Endless':'Piumaggio '+levelOf(r))+'</div>'+stats(r)+feathers(r);
   if(r.phase==='roundWon')body+=shopView(r);
@@ -374,7 +377,7 @@ function render(){
  if(oddsOpen&&run&&!showHome)body+=oddsModal(run);
  if(nextRuleOpen&&run?.phase==='roundWon'){const next=upcomingRule(run),info=ruleInfo(next);if(info)body+=modal(info.name,ruleImage(next,'next-rule-hero')+'<p>'+esc(ruleDescription(next))+'</p>'+btn('Chiudi','close-next-rule',false,'primary'));}
  if(audioOpen)body+=audioModal();
- app.innerHTML=body+'</div>';
+ app.innerHTML=body+'</div>';syncBoard();
 }
 const val=(id:string)=>(document.getElementById(id) as HTMLSelectElement).value;
 app.addEventListener('input',e=>{

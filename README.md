@@ -49,3 +49,5 @@ Compact gameplay inventory, interactive tile inspection, initial-movement probab
 Market redesign: illustrated stock, fixed equipment rack, next-rule inspection, and four operation-specific forge views with live die preview.
 
 Atlas board renderer: connected engraved spiral, visual hierarchy, raster medallions, explicit start, player token above all cells and shared animation anchors. No gameplay changes.
+
+GPU renderer using bundled PixiJS 8.15 and GSAP 3.13; install npm dependencies before building. SVG fallback: ?renderer=svg. Spine integration excluded pending license and rigged assets.

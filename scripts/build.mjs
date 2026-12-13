@@ -1,4 +1,5 @@
 import {stripTypeScriptTypes} from 'node:module';
+import {build} from 'esbuild';
 import {mkdir,readdir,readFile,writeFile,copyFile,rm,cp} from 'node:fs/promises';
 await rm('dist',{recursive:true,force:true});await mkdir('dist',{recursive:true});
 for(const f of ['index.html','style.css'])await copyFile(f,'dist/'+f);
@@ -33,5 +34,7 @@ const talismans=talismanFiles.filter(k=>/^T(?:0[1-9]|1[0-5])\.webp$/.test(k)).ma
 const ruleFiles=await readdir('assets/rules').catch(e=>{if(e.code==='ENOENT')return [];throw e;});
 const rules=ruleFiles.filter(k=>/^R(?:0[1-9]|1[0-9]|20)\.webp$/.test(k)).map(k=>k.slice(0,3)).sort();
 await writeFile('dist/assets/art.json',JSON.stringify({cover:artFiles.includes('cover.webp')?'cover.webp':'cover.svg',tiles,dice,feathers,seals,talismans,rules}));
-await walk('src');await writeFile('dist/.nojekyll','');
+await walk('src');
+await build({entryPoints:['src/ui/pixi-scene.ts'],outfile:'dist/src/ui/pixi-scene.js',bundle:true,format:'esm',platform:'browser',target:'es2022',minify:true,legalComments:'linked'});
+await writeFile('dist/.nojekyll','');
 console.log('Static browser build ready in dist/');

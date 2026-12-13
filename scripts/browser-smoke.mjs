@@ -7,7 +7,7 @@ const server=spawn('python3',['-m','http.server','4173','--directory','dist'],{s
 let browser;
 try{
  for(let i=0;i<50;i++){try{if((await fetch('http://127.0.0.1:4173/')).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
- browser=await chromium.launch();
+ browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  for(const [width,height] of [[390,844],[360,640]]){
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,isMobile:true,hasTouch:true});
   const errors=[];page.on('pageerror',e=>errors.push(String(e)));
@@ -77,6 +77,10 @@ try{
   assert.equal(await page.locator('.atlas-cell.landmark').count(),20);
   assert.equal(await page.locator('.atlas-cell.waypoint').count(),43);
   assert.equal(await page.locator('.atlas-pawn').count(),1);
+  await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-renderer')==='pixi-webgl',{},{timeout:20000});
+  assert.equal(await page.locator('.pixi-board-canvas').count(),1);
+  const gpuInfo=await page.locator('.pixi-board-canvas').evaluate(c=>({width:c.width,height:c.height,webgl:!!(c.getContext('webgl2')||c.getContext('webgl'))}));
+  assert.ok(gpuInfo.webgl&&gpuInfo.width>=466&&gpuInfo.height>=365,'expected real GPU renderer');
   assert.equal(await page.locator('[data-anchor="0"]').count(),1);
   const atlas=await page.locator('.atlas-board').boundingBox();
   assert.ok(atlas&&atlas.width>=280&&atlas.height>=170&&atlas.y+atlas.height<=height+1,'atlas too small or clipped');
@@ -228,6 +232,10 @@ try{
   await page.reload();await page.locator('[data-action="story"]').click();
   assert.equal(await page.locator('[data-action="story-quiet"]').textContent(),'Mostra battute');
   await page.locator('[data-action="story-close"]').click();
+  await page.goto('http://127.0.0.1:4173/?renderer=svg');
+  await page.locator('[data-action="resume"]').click();
+  assert.equal(await page.locator('.pixi-board-canvas').count(),0);
+  assert.equal(await page.locator('.playable-board').getAttribute('data-renderer'),'svg');
   assert.deepEqual(errors,[]);await page.close();
  }
 }finally{await browser?.close();server.kill();}

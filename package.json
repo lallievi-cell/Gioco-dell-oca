@@ -1,6 +1,6 @@
 {
   "name": "spirale-63",
-  "version": "0.26.0",
+  "version": "0.27.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -9,5 +9,13 @@
   "scripts": {
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "pixi.js": "8.15.0",
+    "gsap": "3.13.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.5",
+    "playwright": "1.56.1"
   }
 }
