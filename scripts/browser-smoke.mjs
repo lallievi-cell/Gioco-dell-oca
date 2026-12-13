@@ -131,6 +131,21 @@ try{
   await page.locator('[data-action="close-encounter"]').click();
   const after=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');const r=load(localStorage);return {rollNumber:r.rollNumber,turns:r.turns,position:r.position,round:r.round};});
   assert.equal(after.round,8);assert.deepEqual(before,after);
+  await page.locator('[data-action="story"]').click();
+  assert.ok(await page.locator('.story-panel').isVisible());
+  const storyClose=await page.locator('[data-action="story-close"]').boundingBox();
+  assert.ok(storyClose&&storyClose.y+storyClose.height<=height+1,'story controls clipped');
+  assert.ok(await page.locator('#story-entry option').count()>=8);
+  await page.locator('#story-entry').selectOption('chapter-1');
+  assert.equal(await page.locator('.story-page-heading h3').textContent(),'Il Sentiero');
+  await page.locator('[data-action="story-quiet"]').click();
+  await page.screenshot({path:'reports/screenshots/story-'+width+'x'+height+'.png'});
+  await page.locator('[data-action="story-close"]').click();
+  const storySaved=await page.evaluate(async()=>{const {loadStory}=await import('./src/story/story.js');return loadStory(localStorage);});
+  assert.ok(storySaved.quiet&&storySaved.read.includes('chapter-1'));
+  await page.reload();await page.locator('[data-action="story"]').click();
+  assert.equal(await page.locator('[data-action="story-quiet"]').textContent(),'Mostra battute');
+  await page.locator('[data-action="story-close"]').click();
   assert.deepEqual(errors,[]);await page.close();
  }
 }finally{await browser?.close();server.kill();}

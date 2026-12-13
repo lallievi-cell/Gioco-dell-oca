@@ -1,4 +1,5 @@
 import {BOARD,tileAt} from '../engine/board.ts';
+import {PASSAGES,newStory,loadStory,saveStory,discover,unread,readPassage,passage,contextual} from '../story/story.ts';
 import {newRun,startRoll,chooseWild,confirmRoll,choose,nextRound,useBlow,buyFeather,buySeal,sellFeather,reorderFeathers,forge,rerollShop,selectionLimit,buyTalisman,useTalisman,pawnOf,baroFlip,upcomingRule,levelOf,merchandisePrice,sealCost,talismanCapacity,standardCell,startChallenge,startDaily,continueEndless,maxRounds,baroAvailable,requiredDice} from '../engine/run.ts';
 import type {Run} from '../engine/run.ts';
 import {feather,seal,talisman} from '../engine/content.ts';
@@ -19,7 +20,8 @@ let activePawn:PawnId='P01';let portraitIds=new Set<string>();
 let coverPath='./assets/cover.svg',paintedCover=false;
 const tileKeys=["grain","water","fire","stone","goose","bridge","inn","well","maze","prison","skeleton","garden"];
 let tileArt=new Set<string>(),diceArt=new Set<string>(),featherArt=new Set<string>(),sealArt=new Set<string>(),talismanArt=new Set<string>(),ruleArt=new Set<string>();
-let encounterOpen=false;
+let encounterOpen=false,storyOpen=false,storyId='';
+let story=newStory();
 let featherPick:FeatherId|null=null,shopTab:'feathers'|'seals'|'talismans'|'forge'='feathers';
 const diceKeys=["wood","brass","glass","lead","ivory","jade"];
 let motionBusy=false,revealRoll=false,skipMotion:(()=>void)|null=null;
@@ -29,6 +31,7 @@ function portrait(id:PawnId,cls=''){return portraitIds.has(id)?'<img class="'+cl
 const utcDay=()=>new Date().toISOString().slice(0,10);
 try{profile=loadProfile(localStorage);}catch{}
 try{saved=load(localStorage);}catch{error='Salvataggio locale non disponibile.';}
+try{story=discover(loadStory(localStorage),saved,profile);saveStory(localStorage,story);}catch{}
 const esc=(x:unknown)=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const num=(x:bigint)=>x.toLocaleString('it-IT');
 const formatFactor=(x:string)=>{const [n,d]=x.split('/').map(BigInt);if(d===0n)return '–';const scaled=n*100n/d;return (scaled/100n).toString()+','+(scaled%100n).toString().padStart(2,'0');};
@@ -50,7 +53,20 @@ const signNames={grain:'Grano',water:'Acqua',fire:'Fuoco',stone:'Pietra'};
 const signMarks={grain:'G',water:'A',fire:'F',stone:'R'};
 const names={standard:'Sentiero',goose:'Oca',bridge:'Ponte',inn:'Locanda',well:'Pozzo',maze:'Labirinto',prison:'Prigione',skeleton:'Scheletro',garden:'Giardino'};
 function btn(label:string,action:string,disabled=false,cls=''){return '<button class="'+cls+'" data-action="'+esc(action)+'" '+(disabled?'disabled':'')+'>'+esc(label)+'</button>';}
-function persist(){if(!run)return;try{save(localStorage,run);saved=run;profile=credit(profile,run);saveProfile(localStorage,profile);}catch{error='Impossibile salvare su questo dispositivo.';}}
+function storeStory(){try{saveStory(localStorage,story);}catch{/* Narrative storage never blocks gameplay. */}}
+function persist(){if(!run)return;try{save(localStorage,run);saved=run;profile=credit(profile,run);saveProfile(localStorage,profile);}catch{error='Impossibile salvare su questo dispositivo.';}
+ story=discover(story,run,profile);storeStory();
+}
+function openStory(id?:string){
+ const next=id&&story.unlocked.includes(id)?id:unread(story)[0]??story.unlocked.at(-1)??'';
+ storyId=next;storyOpen=true;if(next){story=readPassage(story,next);storeStory();}render();
+}
+function storyModal(){
+ const p=passage(storyId),index=story.unlocked.indexOf(storyId),total=story.unlocked.length;
+ const lines=p?p.lines.map(([speaker,words])=>'<div class="story-line"><strong>'+esc(speaker)+'</strong><p>'+esc(words)+'</p></div>').join(''):'<p>Le pagine sono ancora bianche. Inizia una partita classica per scoprire la storia.</p>';
+ return '<div class="modal story-modal"><section class="story-panel" role="dialog" aria-modal="true" aria-label="Libro delle Spirali"><div class="story-head"><div class="eyebrow">MEMORIE DEL VIANDANTE</div><h2>Il Libro delle Spirali</h2><p>'+total+' / '+PASSAGES.length+' frammenti · '+unread(story).length+' da leggere</p></div><div class="story-select">'+(total?'<label class="mini" for="story-entry">Frammento</label><select id="story-entry">'+story.unlocked.map(id=>'<option value="'+esc(id)+'" '+(id===storyId?'selected':'')+'>'+(!story.read.includes(id)?'• ':'')+esc(passage(id)?.title??id)+'</option>').join('')+'</select>':'')+'</div><div class="story-page">'+(p?'<div class="story-page-heading">'+(p.pawn?portrait(p.pawn,'story-portrait'):'<span class="story-emblem" aria-hidden="true">✦</span>')+'<div><div class="eyebrow">'+esc(p.kind)+'</div><h3>'+esc(p.title)+'</h3></div></div>':'')+lines+'</div><div class="story-nav">'+btn('←','story-prev',index<=0)+btn('→','story-next',index<0||index>=total-1)+btn(story.quiet?'Mostra battute':'Nascondi battute','story-quiet')+'</div>'+btn('Chiudi il Libro','story-close',false,'primary')+'</section></div>';
+}
+function storyTeaser(r:Run){const p=contextual(story,r);return p?'<button class="story-teaser" data-action="story:'+p.id+'"><span>'+esc(p.title)+'</span><span>Leggi il ricordo</span></button>':'';}
 function apply(fn:()=>Run){
  if(motionBusy)return;
  try{
@@ -158,7 +174,7 @@ function shopView(r:Run){
  const seals=s.seals.map(id=>{const f=seal(id);return '<article class="offer seal-card">'+sealImage(id,'seal-card-art')+'<div class="seal-card-copy"><div class="eyebrow">INCISIONE PERMANENTE</div><strong>'+esc(f.name)+'</strong><p>'+esc(sealDescription(id))+'</p>'+btn('Installa · '+sealCost(r,f.price),'seal:'+id,r.coins<sealCost(r,f.price)||!targetOptions,'primary')+'</div></article>';}).join('');
  const equipped=r.feathers.map((id,i)=>'<div class="relic-equipped">'+featherImage(id,'relic-thumb')+'<span class="mini">'+esc(feather(id).name)+'</span>'+btn('Dettagli','feather:'+id)+btn('Vendi','sell:'+id)+'</div>').join('');
  const forgePanel='<div class="offer forge"><strong>Forgia · '+merchandisePrice(r,5)+' Ducati</strong><span class="mini">Una operazione per Bottega</span><select id="forge-die" aria-label="Dado">'+available.map(id=>'<option value="'+id+'">'+id+' · '+mats[r.bag.dice[id].material]+' · '+r.bag.dice[id].faces.map(face).join('/')+'</option>').join('')+'</select><div class="row"><select id="forge-index" aria-label="Faccia">'+Array.from({length:6},(_,i)=>'<option value="'+i+'">Faccia '+(i+1)+'</option>').join('')+'</select><select id="forge-face" aria-label="Nuovo valore">'+s.faceOffers.map((f,i)=>'<option value="'+i+'">'+face(f)+'</option>').join('')+'</select>'+btn('Incidi','forge-face',s.forged||(r.challengeId==='C13'&&(r.forgeCount??0)>=1)||r.coins<merchandisePrice(r,5))+'</div><div class="row"><select id="forge-material" aria-label="Materiale">'+s.materialOffers.map((m,i)=>'<option value="'+i+'">'+mats[m]+'</option>').join('')+'</select>'+btn('Cambia materiale','forge-material',s.forged||(r.challengeId==='C13'&&(r.forgeCount??0)>=1)||r.coins<merchandisePrice(r,5))+'</div><div class="row">'+btn('Dado classico','forge-buy:classic',s.forged||(r.challengeId==='C13'&&(r.forgeCount??0)>=1)||r.coins<merchandisePrice(r,5)||available.length>=12)+btn('Dado corto','forge-buy:short',s.forged||(r.challengeId==='C13'&&(r.forgeCount??0)>=1)||r.coins<merchandisePrice(r,5)||available.length>=12)+btn('Dado lungo','forge-buy:long',s.forged||(r.challengeId==='C13'&&(r.forgeCount??0)>=1)||r.coins<merchandisePrice(r,5)||available.length>=12)+btn('Distruggi','forge-destroy',s.forged||(r.challengeId==='C13'&&(r.forgeCount??0)>=1)||r.coins<merchandisePrice(r,5)||available.length<=2,'danger')+'</div></div>';
- return '<section class="shop"><div><div class="eyebrow">Tra un giro e l’altro</div><h2>Locanda del Viandante</h2><p class="mini">Giro completato. Migliora la tua build prima del prossimo.</p><div class="upcoming-rule">'+(ruleInfo(upcomingRule(r))&&ruleArt.has(ruleInfo(upcomingRule(r))!.id)?ruleImage(upcomingRule(r),'upcoming-art'):'')+'<p class="rule">Prossima regola: '+esc(ruleLabel(upcomingRule(r)))+'</p></div></div><nav class="shop-tabs" aria-label="Categorie della Bottega">'+([['feathers','Piume'],['seals','Sigilli'],['talismans','Talismani'],['forge','Forgia']] as const).map(([id,label])=>btn(label,'shop-tab:'+id,false,shopTab===id?'shop-tab current':'shop-tab')).join('')+'</nav><div class="shop-page">'+(shopTab==='feathers'?'<h3>Piume · '+r.feathers.length+'/'+featherSlots(pawnOf(r))+'</h3><div class="shopgrid">'+(offers||'<p class="mini">Offerte esaurite.</p>')+'</div><div class="equipped-list">'+equipped+'</div>':shopTab==='seals'?'<h3>Sigilli</h3><div class="shopgrid">'+(seals||'<p class="mini">Offerte esaurite.</p>')+'</div>':shopTab==='talismans'?'<h3>Talismani · '+(r.talismans??[]).length+'/'+talismanCapacity(r)+'</h3><div class="shopgrid">'+(talOffers||'<p class="mini">Offerte esaurite.</p>')+'</div>'+talismanInventory(r):forgePanel)+'</div></section><div class="shopfooter">'+btn('Rinnova · '+(merchandisePrice(r,3)+s.rerolls),'reroll',r.coins<merchandisePrice(r,3)+s.rerolls)+btn('Prossimo Giro','next',false,'primary')+'</div>'+(sealPick?sealInstaller(r,sealPick,targetOptions):'');
+ return '<section class="shop"><div><div class="eyebrow">Tra un giro e l’altro</div><h2>Locanda del Viandante</h2><p class="mini">Giro completato. Migliora la tua build prima del prossimo.</p>'+storyTeaser(r)+'<div class="upcoming-rule">'+(ruleInfo(upcomingRule(r))&&ruleArt.has(ruleInfo(upcomingRule(r))!.id)?ruleImage(upcomingRule(r),'upcoming-art'):'')+'<p class="rule">Prossima regola: '+esc(ruleLabel(upcomingRule(r)))+'</p></div></div><nav class="shop-tabs" aria-label="Categorie della Bottega">'+([['feathers','Piume'],['seals','Sigilli'],['talismans','Talismani'],['forge','Forgia']] as const).map(([id,label])=>btn(label,'shop-tab:'+id,false,shopTab===id?'shop-tab current':'shop-tab')).join('')+'</nav><div class="shop-page">'+(shopTab==='feathers'?'<h3>Piume · '+r.feathers.length+'/'+featherSlots(pawnOf(r))+'</h3><div class="shopgrid">'+(offers||'<p class="mini">Offerte esaurite.</p>')+'</div><div class="equipped-list">'+equipped+'</div>':shopTab==='seals'?'<h3>Sigilli</h3><div class="shopgrid">'+(seals||'<p class="mini">Offerte esaurite.</p>')+'</div>':shopTab==='talismans'?'<h3>Talismani · '+(r.talismans??[]).length+'/'+talismanCapacity(r)+'</h3><div class="shopgrid">'+(talOffers||'<p class="mini">Offerte esaurite.</p>')+'</div>'+talismanInventory(r):forgePanel)+'</div></section><div class="shopfooter">'+btn('Rinnova · '+(merchandisePrice(r,3)+s.rerolls),'reroll',r.coins<merchandisePrice(r,3)+s.rerolls)+btn('Prossimo Giro','next',false,'primary')+'</div>'+(sealPick?sealInstaller(r,sealPick,targetOptions):'');
 }
 const talismanDescriptions=["Fissa la faccia di un dado del vassoio per il prossimo lancio. Quel dado dovrà essere incluso nel lancio.","Incide un Sigillo casuale sulla casella standard vuota in cui ti trovi.","Recupera 2 lanci, fino al massimo di 24.","Capovolgi un dado appena lanciato sulla faccia opposta. Se compare un Jolly, scegli il valore.","Raddoppia il Fattore del prossimo lancio. Puoi usarla solo se non hai ancora usato un Soffio in questo turno; fino al lancio non potrai soffiare.","Spendi da 1 a 10 Ducati disponibili: +20 Passi al prossimo lancio per ogni Ducato speso.","Modifica di +1 o −1 il movimento iniziale, entro i limiti consentiti.","Guadagni subito 3 Ducati.","Se hai un contratto pendente, ne garantisce il successo al prossimo lancio.","Ottieni +50 Passi al prossimo lancio.","Protegge dal malus numerico della regola del Giro per il prossimo turno. Non elimina i vincoli sui dadi né il Mietitore.","Protegge un dado di Vetro scelto dalla rottura, se lo lanci nel prossimo turno.","Modifica di 1 il valore numerico risolto di un dado lanciato, tra −4 e 9. La faccia incisa resta invariata.","Recupera 1 Soffio, fino a un massimo di 4.","Sposta un Sigillo su una casella standard libera, conservando i suoi contatori del Giro."];
 function talismanDescription(id:TalismanId){return talismanDescriptions[Number(id.slice(1))-1]??talisman(id).description;}
@@ -196,14 +212,14 @@ function talismanModal(r:Run,id:TalismanId){
  return modal(f.name,'<div class="talisman-detail">'+talismanImage(id,'talisman-hero')+'<div class="eyebrow">'+talismanTiming(id)+' · MONOUSO</div><p>'+esc(talismanDescription(id))+'</p></div><div class="choices">'+fields+btn('Usa Talismano','confirm-tal',!valid,'primary')+btn('Annulla','cancel-tal')+'</div>');
 }
 function render(){
- let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell')+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.19</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
+ let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell')+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.20</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
  if(error)body+='<div class="error" role="alert">'+esc(error)+'</div>';
  if(showHome||!run){
-  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div></div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.19</span></footer></section>';
+  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div></div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.20</span></footer></section>';
  }else{
   const r=run;body+='<div class="mini pawn-run-label">'+(portraitIds.has(pawnOf(r))?portrait(pawnOf(r),'pawn-hud'):'')+esc(pawn(pawnOf(r)).name)+' · '+(r.mode==='daily'?'Giornaliera locale, non classificata':r.mode==='challenge'?'Sfida '+r.challengeId:r.mode==='endless'?'Endless':'Piumaggio '+levelOf(r))+'</div>'+stats(r)+feathers(r);
   if(r.phase==='roundWon')body+=shopView(r);
-  else if(r.phase==='won'||r.phase==='lost')body+='<section class="landing"><div class="ornament">'+(r.phase==='won'?'✦':'✧')+'</div><h1>'+(r.phase==='won'?'Giardino raggiunto':'Il viaggio finisce')+'</h1><p>Giri completati: '+r.completed.length+(r.mode==='endless'?' · Endless':'/'+maxRounds(r))+' · Punti complessivi: '+num(r.completed.reduce((a,b)=>a+b,0n))+'</p>'+((r.mode??'classic')==='classic'&&r.phase==='won'&&r.round===8?btn('Prosegui in Endless','endless',false,'primary'):'')+btn('Nuova partita','new',false,'primary')+'</section>';
+  else if(r.phase==='won'||r.phase==='lost')body+='<section class="landing"><div class="ornament">'+(r.phase==='won'?'✦':'✧')+'</div><h1>'+(r.phase==='won'?'Giardino raggiunto':'Il viaggio finisce')+'</h1><p>Giri completati: '+r.completed.length+(r.mode==='endless'?' · Endless':'/'+maxRounds(r))+' · Punti complessivi: '+num(r.completed.reduce((a,b)=>a+b,0n))+'</p>'+storyTeaser(r)+((r.mode??'classic')==='classic'&&r.phase==='won'&&r.round===8?btn('Prosegui in Endless','endless',false,'primary'):'')+btn('Nuova partita','new',false,'primary')+'</section>';
   else{
    const p=currentPreview(r);
    const last=r.last?'Ultimo tiro: +'+num(r.last.score)+' punti · '+r.last.gooseCount+' Oche · '+r.last.distance+' passi · F ×'+formatFactor(r.last.factor):'Partenza: raggiungi il giardino.';
@@ -228,11 +244,13 @@ function render(){
  body+='<div class="modal pawn-modal"><section class="pawn-panel" role="dialog" aria-modal="true" aria-label="Scegli la tua pedina"><div class="pawn-head"><div class="eyebrow">I VIANDANTI</div><h2>Scegli la tua pedina</h2>'+btn('×','cancel-pawn',false,'pawn-close')+'</div><div class="pawn-stage '+(available?'':'locked')+'"><div class="portrait-disc"></div>'+portrait(p.id,'pawn-hero')+'<div class="pawn-index">'+p.id.slice(1)+' / 06</div></div><div class="pawn-info"><h3>'+esc(p.name)+'</h3><p>'+esc(p.description)+'</p>'+(available?'<label class="asc-label" for="asc-'+p.id+'">Piumaggio</label><select class="asc-select" id="asc-'+p.id+'">'+ASCENSIONS.slice(0,maxAscension(profile,p.id)+1).map((a,i)=>'<option value="'+i+'">'+i+' · '+esc(a[0])+'</option>').join('')+'</select>':'<div class="pawn-lock">'+esc(p.metric?unlockLabels[p.metric]:'')+' · '+progress+'/'+p.goal+'<div class="progress"><span style="width:'+100*progress/p.goal+'%"></span></div></div>')+'</div><div class="pawn-roster">'+PAWNS.map(x=>'<button class="pawn-tab '+(activePawn===x.id?'current':'')+' '+(unlocked(profile,x.id)?'':'locked')+'" data-action="inspect-pawn:'+x.id+'" aria-label="'+esc(x.name)+'" aria-pressed="'+(activePawn===x.id)+'">'+portrait(x.id,'pawn-thumb')+'<span>'+x.id.slice(1)+'</span></button>').join('')+'</div>'+btn(available?'Inizia il viaggio':'Pedina bloccata','pawn:'+p.id,!available,'primary pawn-play')+'</section></div>';
  }
  if(help)body+=helpModal();
+ if(storyOpen)body+=storyModal();
  app.innerHTML=body+'</div>';
 }
 const val=(id:string)=>(document.getElementById(id) as HTMLSelectElement).value;
 app.addEventListener('change',e=>{
  const target=e.target;
+ if(target instanceof HTMLSelectElement&&target.id==='story-entry'&&storyOpen){openStory(target.value);return;}
  if(!(target instanceof HTMLSelectElement)||target.id!=='seal-target')return;
  app.querySelectorAll<HTMLButtonElement>('.seal-map-cell').forEach(cell=>{
   const chosen=cell.dataset.action==='seal-cell:'+target.value;
@@ -244,6 +262,13 @@ app.addEventListener('click',e=>{
  const [action,a,b]=target.dataset.action!.split(':');
  if(motionBusy){if(action==='skip-motion')skipMotion?.();return;}
  if(encounterOpen){if(action==='close-encounter'){encounterOpen=false;render();}return;}
+ if(storyOpen){
+  if(action==='story-close'){storyOpen=false;render();}
+  else if(action==='story-prev'||action==='story-next'){const i=story.unlocked.indexOf(storyId)+(action==='story-prev'?-1:1);if(i>=0&&i<story.unlocked.length)openStory(story.unlocked[i]);}
+  else if(action==='story-quiet'){story={...story,quiet:!story.quiet};storeStory();render();}
+  return;
+ }
+ if(action==='story'){openStory(a);return;}
  if(action==='show-encounter'&&run&&run.rule!=='none'){encounterOpen=true;render();return;}
  if(action==='help'){help=!help;render();return;}
  if(action==='challenges'){showChallenges=true;render();return;}

@@ -196,3 +196,17 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 .encounter-continue{min-height:48px;flex-shrink:0;font-size:16px}
 @media(max-height:700px){.encounter-panel{gap:5px;padding:10px}.encounter-copy{gap:4px}.encounter-copy p{font-size:12px}.encounter-copy .encounter-quote{font-size:12px}.encounter-title h2{font-size:23px}.encounter-continue{min-height:44px}}
 @media(prefers-reduced-motion:no-preference){.encounter-panel{animation:encounter-reveal .38s ease-out both}@keyframes encounter-reveal{from{opacity:0;transform:translateY(9px) scale(.985)}to{opacity:1;transform:none}}}
+
+/* The atlas keeps narrative independent of play. A single readable page at a time. */
+.story-button{white-space:nowrap;min-width:44px}
+.story-modal{padding:10px;background:#17130fed}
+.story-panel{width:100%;max-width:530px;height:min(100%,740px);max-height:calc(100dvh - 20px);display:flex;flex-direction:column;gap:8px;overflow:hidden;padding:13px;border:1px solid #c09b5f;background:radial-gradient(ellipse at 50% 20%,#fdf1d0,#e5ce9e 85%);color:#32251a;box-shadow:inset 0 0 0 3px #f4e3bf,inset 0 0 0 4px #a88753,0 16px 55px #000b}
+.story-head{text-align:center;border-bottom:1px solid #a68a58;padding-bottom:5px;flex-shrink:0}.story-head h2{margin:3px 0;font:500 clamp(23px,6vw,32px) Georgia}.story-head p{margin:0;color:#6b5436;font:11px system-ui}
+.story-select{display:grid;gap:3px;flex-shrink:0}.story-select select{width:100%;min-height:44px}
+.story-page{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:7px;border:1px solid #ad8e5e80;background:#fff2d555;display:flex;flex-direction:column;gap:10px}
+.story-page-heading{display:flex;align-items:center;gap:8px;border-bottom:1px solid #ad8e5e80;padding-bottom:8px}.story-page-heading h3{margin:2px 0;font:500 22px Georgia}
+.story-portrait,.story-emblem{width:60px;height:60px;object-fit:contain;flex-shrink:0}.story-emblem{display:grid;place-items:center;border:1px solid #b39257;border-radius:50%;font-size:30px;color:#98713e;background:#dcc295}
+.story-line{display:grid;gap:3px;padding-bottom:8px;border-bottom:1px solid #bda17740}.story-line strong{font:650 10px system-ui;letter-spacing:1.3px;text-transform:uppercase;color:#76512f}.story-line p{margin:0;font:16px/1.45 Georgia;color:#35271d}
+.story-nav{display:grid;grid-template-columns:44px 44px 1fr;gap:5px;flex-shrink:0}.story-nav button,.story-panel>.primary{min-height:44px}
+.story-teaser{width:100%;display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:36px;padding:4px 7px;background:#e6d0a6;box-shadow:none;font:italic 12px Georgia;text-align:left}.story-teaser span:last-child{font:600 10px system-ui;color:#28505f;white-space:nowrap}.landing .story-teaser{max-width:390px}
+@media(max-width:365px){.story-button{font-size:10px;padding:3px 5px}.story-line p{font-size:15px}.story-panel{padding:10px;gap:5px}}

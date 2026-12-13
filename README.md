@@ -36,3 +36,4 @@ Illustrated seals: `assets/seals/S01.webp` through `S12.webp`, 256×256. Visual 
 Talisman artwork: `assets/talismans/T01.webp`–`T15.webp` (320×320). Illustrated inventory, timing labels, usage feedback and smoke tests. T04 art pending.
 
 Encounter theatre: 20 readable rule descriptions, automatic boss introduction on entering a new boss round, manual rule review, and optional illustrated artwork at `assets/rules/R01.webp`–`R20.webp` (768×576).
+Narrative codex: 31 original passages, classic-run chapter progression, character motivations and returns, event memories, loss and victory revelations. Separate local story storage, no gameplay advantages.
