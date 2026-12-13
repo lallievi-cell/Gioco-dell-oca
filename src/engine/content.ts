@@ -15,6 +15,13 @@ export const FEATHERS = [
     "description": "Se almeno una Oca attivata: +4 F."
   },
   {
+    "id": "F003",
+    "name": "Piuma del Nido",
+    "rarity": "C",
+    "price": 4,
+    "description": "Primo LAND del turno su Oca: +35 P."
+  },
+  {
     "id": "F004",
     "name": "Piuma del Migratore",
     "rarity": "U",
@@ -34,6 +41,27 @@ export const FEATHERS = [
     "rarity": "U",
     "price": 6,
     "description": "Se Mira e Oca: ×1.7 F."
+  },
+  {
+    "id": "F007",
+    "name": "Piuma del Canto",
+    "rarity": "U",
+    "price": 6,
+    "description": "Due Oche effettive nello stesso turno: +1 Ducato una volta."
+  },
+  {
+    "id": "F008",
+    "name": "Piuma dello Stormo",
+    "rarity": "R",
+    "price": 8,
+    "description": "Ogni salto Oca effettivo dopo il primo: ×2 F."
+  },
+  {
+    "id": "F010",
+    "name": "Piuma d'Oro Puro",
+    "rarity": "L",
+    "price": 10,
+    "description": "Ogni Oca effettiva: +3 Ducati e +1 F base Giro dal turno successivo."
   },
   {
     "id": "F011",
@@ -71,6 +99,20 @@ export const FEATHERS = [
     "description": "Mira con LAND finale standard: ×1.6 F."
   },
   {
+    "id": "F016",
+    "name": "Piuma della Riva",
+    "rarity": "U",
+    "price": 6,
+    "description": "LAND finale 55..62: +80 P."
+  },
+  {
+    "id": "F017",
+    "name": "Piuma dell'Ago",
+    "rarity": "U",
+    "price": 6,
+    "description": "Mira con risultato numerico 1: ×2 F."
+  },
+  {
     "id": "F021",
     "name": "Piuma del Gemello",
     "rarity": "C",
@@ -92,6 +134,34 @@ export const FEATHERS = [
     "description": "Ogni LAND Fuoco: +5 F."
   },
   {
+    "id": "F024",
+    "name": "Piuma dello Zecchino",
+    "rarity": "U",
+    "price": 6,
+    "description": "Doppio: +2 Ducati."
+  },
+  {
+    "id": "F025",
+    "name": "Piuma del Simmetrista",
+    "rarity": "U",
+    "price": 6,
+    "description": "Doppio pari: ×1.8 F."
+  },
+  {
+    "id": "F026",
+    "name": "Piuma del Dispari",
+    "rarity": "U",
+    "price": 6,
+    "description": "Doppio dispari: ×1.8 F."
+  },
+  {
+    "id": "F027",
+    "name": "Piuma dei Sei",
+    "rarity": "U",
+    "price": 6,
+    "description": "Doppio con valore >=5: +90 P."
+  },
+  {
     "id": "F028",
     "name": "Piuma del Dado Gemello",
     "rarity": "R",
@@ -99,11 +169,32 @@ export const FEATHERS = [
     "description": "Doppio: ×2.3 F."
   },
   {
+    "id": "F030",
+    "name": "Piuma dei Tre Fratelli",
+    "rarity": "L",
+    "price": 10,
+    "description": "Doppio: ×3 F; tripla numerica uguale con Orologiaio: ×5 invece."
+  },
+  {
     "id": "F031",
     "name": "Piuma del Timbratore",
     "rarity": "C",
     "price": 4,
     "description": "Ogni LAND con sigillo attivo: +25 P."
+  },
+  {
+    "id": "F032",
+    "name": "Piuma del Marmista",
+    "rarity": "C",
+    "price": 4,
+    "description": "Ogni LAND Pietra: +4 F."
+  },
+  {
+    "id": "F033",
+    "name": "Piuma della Resina",
+    "rarity": "C",
+    "price": 4,
+    "description": "Primo sigillo attraversato o raggiunto: +40 P."
   },
   {
     "id": "F034",
@@ -120,6 +211,41 @@ export const FEATHERS = [
     "description": "Per sigillo distinto visitato nel turno: ×1.25 F."
   },
   {
+    "id": "F036",
+    "name": "Piuma della Bottega",
+    "rarity": "U",
+    "price": 6,
+    "description": "Primo LAND su sigillo: +2 Ducati."
+  },
+  {
+    "id": "F037",
+    "name": "Piuma del Pontefice",
+    "rarity": "U",
+    "price": 6,
+    "description": "Se due sigilli distinti visitati: +7 F."
+  },
+  {
+    "id": "F038",
+    "name": "Piuma dell'Architetto",
+    "rarity": "R",
+    "price": 8,
+    "description": "×(1+0.12*k) F, k=sigilli attivi installati."
+  },
+  {
+    "id": "F039",
+    "name": "Piuma del Mosaico",
+    "rarity": "R",
+    "price": 8,
+    "description": "Per segno distinto visitato su sigillo: ×1.5 F (Velo conta tutti e quattro)."
+  },
+  {
+    "id": "F040",
+    "name": "Piuma del Gran Maestro",
+    "rarity": "L",
+    "price": 10,
+    "description": "Ogni sigillo distinto visitato: ×1.8 F."
+  },
+  {
     "id": "F041",
     "name": "Piuma del Custode",
     "rarity": "C",
@@ -134,11 +260,53 @@ export const FEATHERS = [
     "description": "Contratto riuscito: +6 F."
   },
   {
+    "id": "F043",
+    "name": "Piuma del Lanterniere",
+    "rarity": "C",
+    "price": 4,
+    "description": "LAND Labirinto: +3 F."
+  },
+  {
     "id": "F045",
     "name": "Piuma della Chiave",
     "rarity": "U",
     "price": 6,
     "description": "Contratto riuscito: ×1.75 F."
+  },
+  {
+    "id": "F046",
+    "name": "Piuma del Viandante",
+    "rarity": "U",
+    "price": 6,
+    "description": "LAND Locanda o Ponte: +80 P."
+  },
+  {
+    "id": "F047",
+    "name": "Piuma del Salvatore",
+    "rarity": "U",
+    "price": 6,
+    "description": "Scheletro attivato: +4 Ducati."
+  },
+  {
+    "id": "F050",
+    "name": "Piuma dell'Alba",
+    "rarity": "L",
+    "price": 10,
+    "description": "Per reset Scheletro già avvenuto prima del turno: ×2 F, in aggiunta al buff base."
+  },
+  {
+    "id": "F052",
+    "name": "Piuma della Marea",
+    "rarity": "C",
+    "price": 4,
+    "description": "Ogni rimbalzo: +3 F."
+  },
+  {
+    "id": "F053",
+    "name": "Piuma del Granchio",
+    "rarity": "C",
+    "price": 4,
+    "description": "Movimento iniziale negativo: +5 F."
   },
   {
     "id": "F054",
@@ -148,11 +316,39 @@ export const FEATHERS = [
     "description": "Ogni evento bounce: ×1.75 F."
   },
   {
+    "id": "F057",
+    "name": "Piuma del Ritorno",
+    "rarity": "U",
+    "price": 6,
+    "description": "LAND finale con indice minore della partenza del turno: ×1.8 F (teleport incluso)."
+  },
+  {
+    "id": "F060",
+    "name": "Piuma dell'Eterno Ritorno",
+    "rarity": "L",
+    "price": 10,
+    "description": "Ogni bounce distinto dopo il primo nel turno: ×3 F."
+  },
+  {
     "id": "F061",
     "name": "Piuma della Scintilla",
     "rarity": "C",
     "price": 4,
     "description": "Per dado Vetro lanciato: +40 P."
+  },
+  {
+    "id": "F062",
+    "name": "Piuma del Fabbro",
+    "rarity": "C",
+    "price": 4,
+    "description": "Per dado non Legno lanciato: +2 F (prestiti esclusi)."
+  },
+  {
+    "id": "F063",
+    "name": "Piuma della Bilancia",
+    "rarity": "C",
+    "price": 4,
+    "description": "Per dado Piombo lanciato: +25 P."
   },
   {
     "id": "F064",
@@ -162,11 +358,60 @@ export const FEATHERS = [
     "description": "Con almeno un Vetro: ×1.5 F."
   },
   {
+    "id": "F065",
+    "name": "Piuma del Gioielliere",
+    "rarity": "U",
+    "price": 6,
+    "description": "Con almeno una Giada: +8 F."
+  },
+  {
+    "id": "F066",
+    "name": "Piuma della Fornace",
+    "rarity": "U",
+    "price": 6,
+    "description": "Per faccia non standard uscita (retromarcia, zero, 7–9, Piuma, Jolly, 2x): +45 P."
+  },
+  {
+    "id": "F067",
+    "name": "Piuma del Crogiolo",
+    "rarity": "U",
+    "price": 6,
+    "description": "Se almeno due materiali distinti non prestito lanciati: ×1.7 F."
+  },
+  {
+    "id": "F069",
+    "name": "Piuma del Prisma",
+    "rarity": "R",
+    "price": 8,
+    "description": "Per materiale distinto non prestito lanciato: ×1.6 F."
+  },
+  {
+    "id": "F070",
+    "name": "Piuma della Pietra Filosofale",
+    "rarity": "L",
+    "price": 10,
+    "description": "Per dado Vetro lanciato: ×2 F aggiuntivo; non impedisce la rottura."
+  },
+  {
     "id": "F071",
     "name": "Piuma del Pedaggio",
     "rarity": "C",
     "price": 4,
     "description": "Per PASS su multiplo di 10: +2 Ducati."
+  },
+  {
+    "id": "F072",
+    "name": "Piuma del Granaio",
+    "rarity": "C",
+    "price": 4,
+    "description": "Ogni LAND Grano: +40 P."
+  },
+  {
+    "id": "F073",
+    "name": "Piuma del Borsellino",
+    "rarity": "C",
+    "price": 4,
+    "description": "Se saldo al roll >=10: +4 F."
   },
   {
     "id": "F074",
@@ -176,11 +421,32 @@ export const FEATHERS = [
     "description": "+floor(saldo al roll/3) F."
   },
   {
+    "id": "F075",
+    "name": "Piuma del Tesoriere",
+    "rarity": "U",
+    "price": 6,
+    "description": "+5 P per Ducato al roll, max 200 P."
+  },
+  {
     "id": "F076",
     "name": "Piuma del Mercante",
     "rarity": "U",
     "price": 6,
     "description": "Se saldo al roll >=25: ×1.7 F."
+  },
+  {
+    "id": "F077",
+    "name": "Piuma del Cambiavalute",
+    "rarity": "U",
+    "price": 6,
+    "description": "Per dado Ottone lanciato: +5 F."
+  },
+  {
+    "id": "F078",
+    "name": "Piuma del Banchiere",
+    "rarity": "R",
+    "price": 8,
+    "description": "×(1+0.05*min(saldo al roll,60)) F."
   },
   {
     "id": "F080",

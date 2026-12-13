@@ -124,7 +124,7 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
     if(virtualGoose)virtual=false;
     if((kind==='goose'&&!asleep)||virtualGoose){
       gooseCount++;times(3,2,'goose');ev('goose');
-      if(incoming!==0&&reserve()){segment=incoming;continue;}
+      if(incoming!==0&&reserve()){ev('goose_hop');segment=incoming;continue;}
       break;
     }
     if(kind==='bridge'){
@@ -162,7 +162,7 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
   }
   if(choiceIndex!==choices.length)throw Error('unused choices');
   const out=calculate(position);
-  const f=modifiers(position);grant(f.coins);
+  const f=modifiers(position);grant(f.coins);roundBonus+=f.roundBonus;
   ev('score',out.total.toString());
   return {kind:'done',position,score:out.total,passi:out.passi.n+'/'+out.passi.d,factor:out.factor.n+'/'+out.factor.d,turns,coins,roundBonus,resets,contract,movement,entered,exact,distance,secondary,gooseCount,recover:f.recover,events};
 }

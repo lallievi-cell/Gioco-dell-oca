@@ -17,9 +17,11 @@ export function featherEffects(input:TurnInput,events:readonly TurnEvent[],posit
   const countSign=(s:Sign)=>lands.filter(e=>signsAt(e.position,seals).includes(s)).length;
   const isMira=input.roll.length===1;
   const values=input.roll.map(r=>r.resolved).filter(v=>typeof v==='number');
-  const double=values.some((v,i)=>values.indexOf(v)!==i);
+  const doubleValue=values.find((v,i)=>values.indexOf(v)!==i);
+  const double=doubleValue!==undefined;
+  const materials=new Set(input.roll.filter(r=>!r.loan).map(r=>r.material));
   const contract=events.some(e=>e.type==='contract'&&e.detail==='success');
-  let bonusP=0n,coins=0,valueMultiplier=rat(1n),recover=false;
+  let bonusP=0n,coins=0,valueMultiplier=rat(1n),recover=false,roundBonus=0;
   const effects:FactorEffect[]=[];
   for(const id of slots){
     const plus=(n:number)=>{if(n)effects.push({op:'add',amount:rat(BigInt(n)),source:id});};
@@ -52,8 +54,46 @@ export function featherEffects(input:TurnInput,events:readonly TurnEvent[],posit
       case 'F074':plus(Math.floor(input.coins/3));break;
       case 'F076':if(input.coins>=25)times(17,10);break;
       case 'F080':times(5+Math.min(Math.floor(input.coins/5),20),5);break;
+      case 'F003':if(lands.some(e=>e.detail==='goose'))bonusP+=35n;break;
+      case 'F007':if(gooseCount>=2)coins++;break;
+      case 'F008':for(let i=1;i<events.filter(e=>e.type==='goose_hop').length;i++)times(2);break;
+      case 'F010':coins+=3*gooseCount;roundBonus+=gooseCount;break;
+      case 'F016':if(position>=55&&position<=62)bonusP+=80n;break;
+      case 'F017':if(isMira&&input.roll[0].resolved===1)times(2);break;
+      case 'F024':if(double)coins+=2;break;
+      case 'F025':if(doubleValue!==undefined&&doubleValue%2===0)times(9,5);break;
+      case 'F026':if(doubleValue!==undefined&&doubleValue%2!==0)times(9,5);break;
+      case 'F027':if(doubleValue!==undefined&&doubleValue>=5)bonusP+=90n;break;
+      case 'F030':if(double)times(values.length===3&&values.every(x=>x===values[0])?5:3);break;
+      case 'F032':plus(4*countSign('stone'));break;
+      case 'F033':if(distinct)bonusP+=40n;break;
+      case 'F036':if(lands.some(e=>seals[e.position]))coins+=2;break;
+      case 'F037':if(distinct>=2)plus(7);break;
+      case 'F038':times(100+12*Object.keys(seals).length,100);break;
+      case 'F039':{const signs=new Set(visits.flatMap(e=>signsAt(e.position,seals)));for(const _ of signs)times(3,2);}break;
+      case 'F040':for(let i=0;i<distinct;i++)times(9,5);break;
+      case 'F043':plus(3*lands.filter(e=>e.detail==='maze').length);break;
+      case 'F046':bonusP+=80n*BigInt(lands.filter(e=>e.detail==='inn'||e.detail==='bridge').length);break;
+      case 'F047':coins+=4*events.filter(e=>e.type==='teleport'&&e.detail==='skeleton').length;break;
+      case 'F050':times(2**input.resets);break;
+      case 'F052':plus(3*events.filter(e=>e.type==='bounce').length);break;
+      case 'F053':if(movement<0)plus(5);break;
+      case 'F057':if(position<input.position)times(9,5);break;
+      case 'F060':for(let i=1;i<events.filter(e=>e.type==='bounce').length;i++)times(3);break;
+      case 'F062':plus(2*input.roll.filter(r=>!r.loan&&r.material!=='wood').length);break;
+      case 'F063':bonusP+=25n*BigInt(input.roll.filter(r=>r.material==='lead').length);break;
+      case 'F065':if(input.roll.some(r=>r.material==='jade'))plus(8);break;
+      case 'F066':bonusP+=45n*BigInt(input.roll.filter(r=>typeof r.face!=='number'||r.face<1||r.face>6).length);break;
+      case 'F067':if(materials.size>=2)times(17,10);break;
+      case 'F069':for(const _ of materials)times(8,5);break;
+      case 'F070':for(const r of input.roll)if(r.material==='glass')times(2);break;
+      case 'F072':bonusP+=40n*BigInt(countSign('grain'));break;
+      case 'F073':if(input.coins>=10)plus(4);break;
+      case 'F075':bonusP+=BigInt(Math.min(input.coins,40))*5n;break;
+      case 'F077':plus(5*input.roll.filter(r=>r.material==='brass').length);break;
+      case 'F078':times(100+5*Math.min(input.coins,60),100);break;
       default:throw Error('unimplemented feather '+id);
     }
   }
-  return {bonusP,coins,valueMultiplier,effects,recover};
+  return {bonusP,coins,valueMultiplier,effects,recover,roundBonus};
 }

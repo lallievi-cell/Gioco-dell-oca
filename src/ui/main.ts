@@ -10,6 +10,7 @@ let run:Run|null=null,saved:Run|null=null,selected:string[]=[],error='',help=fal
 try{saved=load(localStorage);}catch{error='Salvataggio locale non disponibile.';}
 const esc=(x:unknown)=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const num=(x:bigint)=>x.toLocaleString('it-IT');
+const formatFactor=(x:string)=>{const [n,d]=x.split('/').map(BigInt);if(d===0n)return '–';const scaled=n*100n/d;return (scaled/100n).toString()+','+(scaled%100n).toString().padStart(2,'0');};
 const face=(x:unknown)=>x==='goose'?'Oca':x==='wild'?'★':String(x);
 const mats={wood:'Legno',brass:'Ottone',glass:'Vetro',lead:'Piombo',ivory:'Avorio',jade:'Giada'};
 const ruleNames={none:'Nessuna regola',wind:'Vento contrario: tiri ≥10 −1 passo',silence:'Silenzio: alcune Oche dormono',heavy:'Mano pesante: esattamente 2 dadi',inquisitor:'Inquisitore: ripetere il movimento azzera i punti'};
@@ -48,17 +49,17 @@ function shopView(r:Run){
  return '<section class="shop"><div><div class="eyebrow">Tra un giro e l’altro</div><h2>Locanda del Viandante</h2><p class="mini">Giro completato. Migliora la tua build prima del prossimo.</p></div><h3>Piume</h3><div class="shopgrid">'+offers+'</div>'+equipped+'<h3>Sigilli</h3><div class="shopgrid">'+seals+'</div>'+forgePanel+'</section><div class="shopfooter">'+btn('Rinnova · '+(3+s.rerolls),'reroll',r.coins<3+s.rerolls)+btn('Prossimo Giro','next',false,'primary')+'</div>'+(sealPick?modal('Installa '+seal(sealPick).name,'<p>Scegli una casella standard vuota.</p><select id="seal-target" aria-label="Casella">'+targetOptions+'</select><div class="choices">'+btn('Installa','confirm-seal',!targetOptions,'primary')+btn('Annulla','cancel-seal')+'</div>'):'');
 }
 function render(){
- let body='<div class="shell"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.1</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
+ let body='<div class="shell"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.2</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
  if(error)body+='<div class="error" role="alert">'+esc(error)+'</div>';
  if(showHome||!run){
-  body+='<section class="landing"><div class="ornament">✦</div><div class="eyebrow">Un viaggio in otto tavole</div><h1>Spirale<br>63</h1><p>Piega la fortuna. Forgiati i dadi, incidi il tabellone e raggiungi il Giardino d’Oro.</p>'+btn('Nuova partita','new',false,'primary')+(saved?btn('Continua partita · Giro '+saved.round,'resume'):'')+'<p class="muted">Prototipo giocabile: 27 Piume, 5 Sigilli. Grafica e bilanciamento provvisori.</p></section>';
+  body+='<section class="landing"><div class="ornament">✦</div><div class="eyebrow">Un viaggio in otto tavole</div><h1>Spirale<br>63</h1><p>Piega la fortuna. Forgiati i dadi, incidi il tabellone e raggiungi il Giardino d’Oro.</p>'+btn('Nuova partita','new',false,'primary')+(saved?btn('Continua partita · Giro '+saved.round,'resume'):'')+'<p class="muted">Prototipo giocabile: 65 Piume, 5 Sigilli. Grafica e bilanciamento provvisori.</p></section>';
  }else{
   const r=run;body+=stats(r)+feathers(r);
   if(r.phase==='roundWon')body+=shopView(r);
   else if(r.phase==='won'||r.phase==='lost')body+='<section class="landing"><div class="ornament">'+(r.phase==='won'?'✦':'✧')+'</div><h1>'+(r.phase==='won'?'Giardino raggiunto':'Il viaggio finisce')+'</h1><p>Giri completati: '+r.completed.length+'/8 · Punti complessivi: '+num(r.completed.reduce((a,b)=>a+b,0n))+'</p>'+btn('Nuova partita','new',false,'primary')+'</section>';
   else{
    const p=currentPreview(r);
-   const last=r.last?'Ultimo tiro: +'+num(r.last.score)+' punti · '+r.last.gooseCount+' Oche · '+r.last.distance+' passi':'Partenza: raggiungi il giardino.';
+   const last=r.last?'Ultimo tiro: +'+num(r.last.score)+' punti · '+r.last.gooseCount+' Oche · '+r.last.distance+' passi · F ×'+formatFactor(r.last.factor):'Partenza: raggiungi il giardino.';
    body+='<div class="rule">'+esc(ruleNames[r.rule])+(r.contract?' · Contratto: '+esc(({single:'un dado',even:'movimento pari',seven:'somma 7',double:'doppio'})[r.contract]):'')+'</div><div class="board-wrap">'+board(r,p.targets)+'</div><div class="status">'+esc(last)+'<br><span class="selected-label">'+esc(p.text)+'</span></div><div class="tray">'+r.bag.tray.map(id=>{const d=r.bag.dice[id];return '<button class="die '+(selected.includes(id)?'selected':'')+'" data-action="die:'+id+'" aria-pressed="'+selected.includes(id)+'" '+(r.phase!=='prep'?'disabled':'')+'><span class="faces">'+d.faces.map(face).map(esc).join(' · ')+'</span><span class="material">'+mats[d.material]+'</span></button>';}).join('')+'</div><div class="rollbar">'+btn('Soffio · '+r.blows,'blow',r.phase!=='prep'||!selected.length||r.blows<=0)+btn('Lancia '+selected.length+' dadi','roll',r.phase!=='prep'||!selected.length||(r.rule==='heavy'&&selected.length!==2),'primary')+'</div>';
    if(r.phase==='adjust'){
     const p=r.pending!;const wild=p.unresolved[0];
