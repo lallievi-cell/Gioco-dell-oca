@@ -145,7 +145,7 @@ try{
   await page.mouse.move(box.x+box.width*.94,box.y+box.height*.15);await page.mouse.up();
   await page.locator('.dice-stage').waitFor();
   await page.waitForFunction(()=>!!document.querySelector('.dice-stage')?.getAttribute('data-launch-from'));
-  assert.equal(await page.locator('.dice-stage').getAttribute('data-continuous-throw'),'true');assert.equal(await page.locator('.dice-stage canvas').getAttribute('data-grip-canvas'),'original');
+  assert.equal(await page.locator('.dice-stage').getAttribute('data-dice-art'),'atelier-v2');assert.equal(await page.locator('.dice-stage').getAttribute('data-continuous-throw'),'true');assert.equal(await page.locator('.dice-stage canvas').getAttribute('data-grip-canvas'),'original');
   const rolledBox=await page.locator('.dice-stage').boundingBox();assert.ok(rolledBox&&Math.abs(rolledBox.y-box.y)<=2&&Math.abs(rolledBox.x-box.x)<=2,'tray moved on release');
   assert.equal(await page.locator('.rolled-value').count(),1);
   await page.waitForFunction(()=>{const e=document.querySelector('.dice-stage');return e?.getAttribute('data-dice-settled')==='true'||e?.getAttribute('data-dice-renderer')==='fallback';},{},{timeout:20000});
