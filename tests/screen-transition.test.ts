@@ -23,3 +23,5 @@ test('purchases, selection redraws, dice and real chapter turns do not replay sc
  assert.equal(screenTransition({...base,overlay:'dice'},base),'none');
  assert.equal(screenTransition({...base,overlay:'book',page:'1'},{...base,overlay:'book',page:'1'}),'none');
 });
+
+test('terminal screen enters once, not when reopening its details',()=>{const ending={...base,screen:'ending'} as const;assert.equal(screenTransition(base,ending),'ending-enter');assert.equal(screenTransition(ending,ending),'none');});

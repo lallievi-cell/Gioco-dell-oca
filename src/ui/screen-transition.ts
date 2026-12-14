@@ -3,8 +3,9 @@
 export type ScreenKind='none'|'home'|'board'|'market'|'ending'|'other';
 export type OverlayKind='none'|'book'|'relic'|'dice'|'other';
 export type ScreenSnapshot=Readonly<{screen:ScreenKind;overlay:OverlayKind;page:string;tab:string}>;
-export type ScreenTransition='none'|'market-enter'|'home-enter'|'board-return'|'market-return'|'home-return'|'book-open'|'book-page'|'relic-open'|'market-category';
+export type ScreenTransition='none'|'market-enter'|'home-enter'|'board-return'|'market-return'|'home-return'|'book-open'|'book-page'|'relic-open'|'market-category'|'ending-enter';
 export function screenTransition(before:ScreenSnapshot,after:ScreenSnapshot):ScreenTransition{
+ if(after.screen==='ending'&&before.screen!=='ending'&&after.overlay==='none')return 'ending-enter';
  if(after.overlay==='dice'||before.overlay==='dice')return 'none';
  if(after.overlay==='book'){if(before.overlay!=='book')return 'book-open';return before.page!==after.page?'book-page':'none';}
  if(after.overlay==='relic')return before.overlay!=='relic'?'relic-open':'none';

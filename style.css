@@ -945,3 +945,64 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
  @keyframes seamless-page{0%{opacity:.65;transform:translateX(0)}100%{opacity:0;transform:translateX(9px)}}
  @keyframes seamless-ribbon{0%{opacity:0;transform:translateX(-22%)}35%{opacity:1}100%{opacity:0;transform:translateX(22%)}}
 }
+
+/* Triumph — the final page of the illustrated codex. No overlay or new game rewards. */
+.shell.triumph-shell{background:radial-gradient(ellipse at 50% 20%,#3b4b37,#17281f 72%);color:#f3e3bf;gap:6px}
+.triumph-shell header{border-color:#b69b6555;flex-shrink:0}
+.triumph-shell header .brand{color:#f4dfb0}
+.triumph-shell header .eyebrow{color:#d8bc87}
+.triumph-shell header .iconbtn{background:linear-gradient(145deg,#324b3e,#172c23);color:#f2deb2;border-color:#a88b56;box-shadow:none}
+.triumph-ending{min-height:0;gap:6px;justify-content:flex-start;overflow:auto;overscroll-behavior:contain}
+.triumph-ending .ending-art{flex:1 0 90px;min-height:90px;max-height:28vh;border:1px solid #c4a36a;border-radius:4px;overflow:hidden;background:radial-gradient(ellipse,#ad8e5155,#182b22)}
+.triumph-ending .ending-landscape{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 42%;opacity:.85}
+.ending-art-shade{position:absolute;inset:0;background:linear-gradient(0deg,#101f1de8,transparent 58%),radial-gradient(ellipse,transparent 30%,#15271f55);pointer-events:none}
+.triumph-ending .ending-portrait{height:94%;width:64%;left:18%;top:0;filter:drop-shadow(0 3px 8px #0009)}
+.triumph-ending.ending-loss .ending-landscape{filter:saturate(.55) brightness(.65)}
+.triumph-ending.ending-loss .ending-portrait{filter:saturate(.65) drop-shadow(0 3px 8px #0009)}
+.ending-medallion{position:absolute;top:7px;right:7px;width:33px;height:33px;display:grid;place-items:center;border:1px solid #f1d29a;border-radius:50%;background:radial-gradient(circle,#dabc80,#9b733d);box-shadow:inset 0 0 0 2px #644b2d,0 2px 6px #0008;color:#443019}
+.ending-medallion .hud-glyph{width:19px;height:19px}
+.ending-loss .ending-medallion{background:radial-gradient(circle,#b2b9a2,#57695a);border-color:#c8c8aa;color:#23372c}
+.ending-art-caption{position:absolute;bottom:5px;left:5px;right:5px;color:#fae4b7;font:600 10px/1.2 system-ui;text-shadow:0 1px 5px #000}
+.epilogue-title{flex-shrink:0}
+.epilogue-title .eyebrow{font:650 9px/1.1 system-ui;letter-spacing:1.6px;color:#dec48e}
+.triumph-ending h1{font:600 clamp(21px,5.7vw,32px)/1.08 Georgia;color:#f8e6bf;margin:3px 0}
+.triumph-ending .epilogue-title p{color:#dfcfad;font:12px/1.3 Georgia}
+.epilogue-record{border:1px solid #b69a63;border-radius:4px;background:linear-gradient(145deg,#304435,#1c3127);box-shadow:inset 0 0 0 2px #15271e;padding:7px;flex-shrink:0}
+.epilogue-total{display:grid;gap:2px;justify-items:center}
+.epilogue-total small{font:650 9px system-ui;letter-spacing:1px;color:#d9bd86}
+.epilogue-total strong{font:700 clamp(21px,6.8vw,33px)/1.1 Georgia;color:#ffe4a7;overflow-wrap:anywhere;max-width:100%;font-variant-numeric:tabular-nums}
+.epilogue-trail{display:flex;justify-content:center;gap:6px;margin:6px 0}
+.epilogue-trail i{width:9px;height:9px;border:1px solid #ac925d;transform:rotate(45deg);background:#25372b}
+.epilogue-trail i.cleared{background:#e8c67f;box-shadow:0 0 4px #d5ab60}
+.epilogue-trail i.stopped{background:#a16f5c;border-color:#e4ad8d}
+.epilogue-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.epilogue-stat{min-width:0;padding:4px 3px;background:#172a2266;border:1px solid #b69a633b;border-radius:3px;display:grid;gap:2px;align-content:center}
+.epilogue-stat small{font:500 9px/1.2 system-ui;color:#dbc9a6}
+.epilogue-stat strong{font:600 15px/1.1 Georgia;color:#f5e1b5;overflow-wrap:anywhere}
+.epilogue-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;flex-shrink:0}
+.epilogue-actions button{min-height:38px;padding:4px 6px;font-size:12px;border-color:#af9057;background:#2c4234;color:#f6e1b5;box-shadow:none}
+.epilogue-actions .primary{grid-column:1/-1;background:linear-gradient(110deg,#b98d4f,#efd29a,#b98d4f);color:#342719;border-color:#ffe0a6;box-shadow:inset 0 0 0 2px #99713f}
+.epilogue-actions .story-teaser{max-width:none;min-width:0}
+.epilogue-inventory{grid-column:1/-1;text-align:left;border:1px solid #b69a6344;border-radius:3px;padding:4px 6px;color:#e3c991;font:11px system-ui}
+.epilogue-inventory summary{cursor:pointer}
+.epilogue-inventory .inventory-rack{margin-top:5px}
+.market-triumph-mark{display:flex;align-items:center;gap:4px}
+.market-triumph-mark .hud-glyph{width:12px;height:12px;flex:0 0 12px;color:#ebce93}
+@media(prefers-reduced-motion:no-preference){
+ .shell[data-screen-transition=ending-enter] .ending-medallion{animation:triumph-seal .6s cubic-bezier(.2,.8,.2,1) both}
+ .shell[data-screen-transition=ending-enter] .ending-portrait{animation:triumph-portrait .6s ease-out both}
+ .shell[data-screen-transition=ending-enter] .epilogue-title{animation:seamless-ink .38s ease-out both}
+ .shell[data-screen-transition=ending-enter] .epilogue-total{animation:seamless-ink .38s .12s both}
+ @keyframes triumph-seal{from{opacity:.2;transform:scale(.75) rotate(-8deg)}to{opacity:1;transform:none}}
+ @keyframes triumph-portrait{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}
+}
+@media(max-height:700px){.triumph-ending{gap:4px}.triumph-ending .ending-art{max-height:23vh}.epilogue-record{padding:5px}.epilogue-stat{padding:3px}.epilogue-actions button{min-height:34px}}
+@media(orientation:landscape) and (max-height:500px){
+ .triumph-ending{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-rows:auto minmax(0,1fr) auto;gap:5px 8px;align-items:stretch}
+ .triumph-ending .ending-art{grid-column:1;grid-row:1/3;height:100%;min-height:0;max-height:none}
+ .epilogue-title{grid-column:2;grid-row:1}.epilogue-record{grid-column:2;grid-row:2;overflow:auto}
+ .epilogue-actions{grid-column:1/-1;grid-row:3;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .epilogue-actions .primary{grid-column:auto}.epilogue-actions button{min-height:33px}
+ .epilogue-inventory{grid-column:1/-1}
+ .triumph-ending h1{font-size:20px}.epilogue-total strong{font-size:22px}
+}

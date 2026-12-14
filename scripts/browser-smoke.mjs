@@ -409,6 +409,16 @@ try{
   const recovered=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');const r=load(localStorage);return {position:r.position,score:String(r.score),turns:r.turns};});
   assert.deepEqual(recovered,recoveryExpected);assert.ok(await page.locator('.playable-board').isVisible());
   assert.equal(await page.locator('#app').getAttribute('data-journey-state'),'complete');const reward=page.locator('.reward-theatre');assert.equal(await reward.getAttribute('data-reward-art'),'laureate-v1');assert.equal(await reward.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
+  // Terminal presentation uses saved, exact scores; no extra reward or currency.
+  for(const won of [false,true]){
+   await page.evaluate(async won=>{const {newRun}=await import('./src/engine/run.js');const {save}=await import('./src/persist/save.js');const r=newRun('epilogue-fixture');save(localStorage,{...r,phase:won?'won':'lost',round:won?8:2,completed:won?Array(8).fill(100n):[100n],score:won?100n:150n,position:won?63:40,turns:0});},won);
+   await page.reload();await page.locator('[data-action="resume"]').click();
+   assert.equal(await page.locator('.run-ending').getAttribute('data-ending-art'),'triumph-v1');
+   assert.equal(await page.locator('[data-journey-total]').textContent(),won?'800':'250');
+   assert.ok(await page.locator('.epilogue-actions [data-action="new"]').isVisible());
+   assert.equal(await page.locator('.epilogue-actions [data-action="endless"]').count(),won?1:0);
+   await page.screenshot({path:'reports/screenshots/epilogue-'+(won?'win':'loss')+'-'+width+'x'+height+'.png'});
+  }
   // A real saved shop advances to the next chapter exactly once, with a skippable leaf.
   await page.evaluate(async()=>{const {newRun}=await import('./src/engine/run.js');const {stock}=await import('./src/engine/shop.js');const {save}=await import('./src/persist/save.js');const r=newRun('codex-turn'),x=stock(r.rng.shop,[],[]);save(localStorage,{...r,phase:'roundWon',position:63,score:r.target,completed:[r.target],shop:x.shop});});
   await page.reload();await page.locator('[data-action="resume"]').click();await page.locator('[data-action="next"]').click();
