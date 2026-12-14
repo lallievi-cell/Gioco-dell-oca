@@ -10,3 +10,10 @@ test('scenic clearings remain separated from every route and the board edge',()=
 
 import {roadStones,terrainTone} from '../src/ui/board-art.ts';
 test('paving samples physical length rather than curve subdivision count',()=>{assert.equal(roadStones([{x:0,y:0},{x:44,y:0}]).length,4);assert.deepEqual(roadStones([{x:0,y:0},{x:22,y:0},{x:44,y:0}]),roadStones([{x:0,y:0},{x:44,y:0}]));assert.equal(roadStones([]).length,0);for(const mirror of [false,true]){const route=routeSamples(routePoints(mirror)),stones=roadStones(route);assert.ok(stones.length>100);assert.ok(stones.every(p=>p.length>0&&p.length<=11.000001));assert.ok(terrainTone(0,0,route,0).shade>=.66);}});
+
+import {BIOMES,biomeForRound} from '../src/ui/board-art.ts';
+test('eight unique chapter silhouettes and scenic motifs stay within the decoration budget',()=>{
+ assert.equal(BIOMES.length,8);for(const field of ['id','grove','feature','seed'] as const)assert.equal(new Set(BIOMES.map(b=>b[field])).size,8);
+ for(let round=1;round<=8;round++){const b=biomeForRound(round);assert.equal(b,BIOMES[round-1]);assert.ok(b.density>=32&&b.density<=56);assert.ok(b.treeScale>=.85&&b.treeScale<=1.1);assert.equal(b.crowns.length,3);}
+ assert.equal(biomeForRound(NaN),BIOMES[0]);assert.equal(biomeForRound(99),BIOMES[7]);
+});

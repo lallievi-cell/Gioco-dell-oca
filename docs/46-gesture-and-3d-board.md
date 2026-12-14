@@ -60,3 +60,6 @@ Rebuilt all eight miniature types: sculpted goose with layered feathers, masonry
 
 ## Alpha 0.40.2 — Travellers character pass
 Refined all six procedural characters: layered goose feathers, coat and shoulder silhouettes, decorated die, prison restraints, apron and hammer, hood and lantern, alchemist flask. Human arms and held accessories now swing with gait; reduced-motion respected. Static body and each rigid limb compacted by material. No physics or save changes, no added render contexts. Native visual and performance review pending; automated marker assertion covers the default goose, not every unlocked pawn.
+
+## Alpha 0.40.3 — Eight living chapters
+Chapter-specific grove silhouettes, density, seeded placement and foliage tints: oak, cypress, willow, autumn, alpine pine, charred trunks, silver branches and topiary. Scenic centerpieces: sun reeds, estate fountain, lilies, autumn leaf islet, standing stones, embers, moon dial and star sanctuary. Three existing vegetation instance batches, no extra render contexts; vignette meshes compacted by material. Decorative count remains bounded at 56 trees. Route clearance, rules, save data and dice physics unchanged. Unit tests cover distinct configurations; smoke checks the first chapter. Device visual and performance review across all eight chapters pending.

@@ -60,3 +60,21 @@ export function terrainTone(x:number,y:number,route:readonly {x:number;y:number}
  const noise=.5+.24*Math.sin(x*.061+y*.042)+.17*Math.cos(x*.113-y*.081)+.09*Math.sin(x*.23+y*.17);
  return {wear,shade:Math.max(.66,Math.min(1.16,.83+noise*.22+height*.18))};
 }
+
+/** Chapter-specific diorama motifs. All decorations are cosmetic and bounded. */
+export type Biome=Readonly<{
+ id:string;grove:'oak'|'cypress'|'willow'|'autumn'|'pine'|'charred'|'silver'|'topiary';
+ feature:'sun-reeds'|'fountain'|'lilies'|'leaf-islet'|'standing-stones'|'embers'|'moon-dial'|'star-sanctuary';
+ crowns:readonly [number,number,number];density:number;treeScale:number;seed:number;
+}>;
+export const BIOMES:readonly Biome[]=[
+ {id:'golden-meadow',grove:'oak',feature:'sun-reeds',crowns:[0xc4c39a,0xe5d6a5,0x95ac79],density:48,treeScale:1,seed:1631},
+ {id:'emerald-estate',grove:'cypress',feature:'fountain',crowns:[0x91b69d,0xc3deaa,0x739c83],density:50,treeScale:1.04,seed:2183},
+ {id:'silver-marsh',grove:'willow',feature:'lilies',crowns:[0xb4ccc4,0xe1e7c7,0x92b5b4],density:44,treeScale:1.02,seed:3413},
+ {id:'amber-wood',grove:'autumn',feature:'leaf-islet',crowns:[0xffd18a,0xb85e3c,0xe9a453],density:56,treeScale:1.06,seed:4591},
+ {id:'mist-highlands',grove:'pine',feature:'standing-stones',crowns:[0xaab5b6,0xc8d7ce,0x899f9e],density:38,treeScale:.92,seed:5237},
+ {id:'cinder-wastes',grove:'charred',feature:'embers',crowns:[0xa5998f,0xc0ad99,0x847267],density:32,treeScale:.88,seed:6781},
+ {id:'lunar-cloister',grove:'silver',feature:'moon-dial',crowns:[0xb1b5d3,0xe0dce8,0x8e9dbf],density:42,treeScale:1,seed:7919},
+ {id:'stellar-garden',grove:'topiary',feature:'star-sanctuary',crowns:[0xd0e3c3,0xf5edc7,0xa0c7ba],density:48,treeScale:1.02,seed:8941}
+];
+export function biomeForRound(round:number){return BIOMES[Math.max(0,Math.min(7,Math.floor(Number.isFinite(round)?round:1)-1))];}

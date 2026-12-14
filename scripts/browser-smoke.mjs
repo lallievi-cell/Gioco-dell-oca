@@ -355,7 +355,7 @@ try{
   assert.equal(await page.locator('.playable-board').getAttribute('data-scenic-kind'),'water');
   assert.equal(await page.locator('.playable-board').getAttribute('data-pawn-model'),'P01');
   assert.ok(Number(await page.locator('.playable-board').getAttribute('data-paving-stones'))>100);
-  assert.equal(await page.locator('.playable-board').getAttribute('data-articulated-parts'),'4');assert.equal(await page.locator('.playable-board').getAttribute('data-pawn-art'),'travellers-v2');
+  assert.equal(await page.locator('.playable-board').getAttribute('data-articulated-parts'),'4');assert.equal(await page.locator('.playable-board').getAttribute('data-pawn-art'),'travellers-v2');assert.equal(await page.locator('.playable-board').getAttribute('data-biome'),'golden-meadow');assert.equal(await page.locator('.playable-board').getAttribute('data-scenic-feature'),'sun-reeds');
   assert.ok(Number(await page.locator('.playable-board').getAttribute('data-destination-lights'))>=1);
   await page.locator('[data-action="board-focus"]').click();await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-camera-moving')==='false');
   assert.equal(await page.locator('.playable-board').getAttribute('data-camera'),'focus');assert.equal(await page.locator('.playable-board').getAttribute('data-scene-revision'),sceneRevision);
