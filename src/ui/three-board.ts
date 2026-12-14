@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {cameraFrame} from './camera-layout.ts';
 import type {CameraMode} from './camera-layout.ts';
+import type {Cue} from './cinematic.ts';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {artForRound,terrainElevation,scenicSites,scenicHeight,roadStones,terrainTone} from './board-art.ts';
 import type {BoardArt,ScenicSite} from './board-art.ts';
@@ -15,6 +16,8 @@ const imageCache=new Map<string,HTMLImageElement>(),sceneTextures=new Map<string
 let cameraMode:CameraMode='overview',cameraX=260,cameraY=210,cameraRaf=0,cameraMoving=false;
 let waterShaders:T.ShaderMaterial[]=[],pawnBody:T.Group|null=null,pawnHeading=0;let reducedMotion=false;
 let pawnLegs:T.Group[]=[],pawnWings:T.Group[]=[],stride=0,glowMeshes:T.Mesh[]=[],destinationGlow:T.MeshBasicMaterial|null=null,arrivalGlow:T.MeshBasicMaterial|null=null;
+let celebration:T.Group|null=null,celebrationRing:T.Mesh|null=null,celebrationSparks:T.InstancedMesh|null=null,celebrationStart=-1,celebrationColor=0xffdb94;
+const burstColors:Record<Cue,number>={step:0xffdb94,goose:0xf9df9c,bounce:0xf4a66e,portal:0xa1d8e6,resurrection:0xc2b1ff,garden:0xffe6a3,seal:0x9fe5c8,danger:0xe98b78};
 const world=(x:number,y:number,height=0)=>new T.Vector3((x-BOARD_WIDTH/2)/40,height,(y-BOARD_HEIGHT/2)/40);
 const mat=(color:number,metalness=0,roughness=.85)=>new T.MeshStandardMaterial({color,metalness,roughness});
 function mesh(g:T.BufferGeometry,m:T.Material,x=0,y=0,z=0){const v=new T.Mesh(g,m);v.position.set(x,y,z);v.castShadow=true;v.receiveShadow=true;return v;}
@@ -140,7 +143,19 @@ function terrainTexture(){
  for(let i=0;i<12000;i++){x.fillStyle=['#7b80682b','#283f363b','#9e9a6f24'][i%3];x.fillRect(rnd()*256,rnd()*256,1+rnd()*4,1+rnd()*3);}
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(5,4);return tex;
 }
-function draw(){if(renderer&&scene&&camera){const time=reducedMotion?0:performance.now()*.001;for(const m of waterShaders)m.uniforms.time.value=time;renderer.render(scene,camera);}}
+function draw(){if(renderer&&scene&&camera){updateCelebration();const time=reducedMotion?0:performance.now()*.001;for(const m of waterShaders)m.uniforms.time.value=time;renderer.render(scene,camera);}}
+function createCelebration(root:T.Group){
+ celebration=new T.Group();celebration.visible=false;root.add(celebration);
+ celebrationRing=mesh(new T.TorusGeometry(.23,.021,8,36),new T.MeshBasicMaterial({transparent:true,opacity:.8,depthWrite:false,blending:T.AdditiveBlending}));celebrationRing.rotation.x=-Math.PI/2;celebrationRing.castShadow=false;celebration.add(celebrationRing);
+ celebrationSparks=new T.InstancedMesh(new T.OctahedronGeometry(.034,0),new T.MeshBasicMaterial({transparent:true,opacity:1,depthWrite:false,blending:T.AdditiveBlending}),14);celebration.add(celebrationSparks);
+}
+function updateCelebration(){
+ if(!celebration||!celebrationRing||!celebrationSparks||!celebration.visible)return;
+ const p=Math.max(0,Math.min(1,(performance.now()-celebrationStart)/620));if(p>=1){celebration.visible=false;return;}
+ celebrationRing.scale.setScalar(1+2.6*p);(celebrationRing.material as T.MeshBasicMaterial).opacity=.85*(1-p);(celebrationSparks.material as T.MeshBasicMaterial).opacity=1-p;
+ const o=new T.Object3D();for(let i=0;i<14;i++){const a=i*2.39996323,r=.13+(.27+(i%4)*.08)*p;o.position.set(Math.cos(a)*r,.12+(.35+(i%3)*.10)*Math.sin(Math.PI*p),Math.sin(a)*r);o.scale.setScalar(.3+.7*(1-p));o.rotation.set(p*4,a,p*2);o.updateMatrix();celebrationSparks.setMatrixAt(i,o.matrix);}celebrationSparks.instanceMatrix.needsUpdate=true;
+}
+export function celebrate(x:number,y:number,cue:Cue){if(reducedMotion||!celebration||!celebrationRing||!celebrationSparks)return;celebrationColor=burstColors[cue];(celebrationRing.material as T.MeshBasicMaterial).color.setHex(celebrationColor);(celebrationSparks.material as T.MeshBasicMaterial).color.setHex(celebrationColor);celebration.position.copy(world(x,y,.23));celebration.visible=true;celebrationStart=performance.now();draw();}
 function reliefMesh(points:readonly {x:number;y:number}[],art:BoardArt,material:T.Material,sites:readonly ScenicSite[]){
  const geo=new T.PlaneGeometry(W-.22,H-.22,64,52);geo.rotateX(-Math.PI/2);
  const a=geo.attributes.position,colors=new Float32Array(a.count*3),grass=new T.Color(0xffffff),worn=new T.Color(0xd0ad7b);
@@ -308,7 +323,7 @@ function atmosphere(root:T.Group,art:BoardArt){
 function disposeScene(){
  const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(),textures=new Set<T.Texture>();
  scene?.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.Sprite||o instanceof T.Points){if(o instanceof T.Mesh||o instanceof T.Points)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);for(const key of ['map','bumpMap','roughnessMap'] as const){const tex=(m as T.MeshStandardMaterial)[key];if(tex instanceof T.Texture)textures.add(tex);}}}});
- sceneTextures.clear();textures.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());geometries.forEach(x=>x.dispose());scene=null;pawn=null;pawnBody=null;camera=null;fx=null;ambient=null;waterShaders=[];pawnLegs=[];pawnWings=[];glowMeshes=[];destinationGlow=null;arrivalGlow=null;picks=[];
+ sceneTextures.clear();textures.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());geometries.forEach(x=>x.dispose());scene=null;pawn=null;pawnBody=null;camera=null;fx=null;ambient=null;waterShaders=[];celebration=null;celebrationRing=null;celebrationSparks=null;pawnLegs=[];pawnWings=[];glowMeshes=[];destinationGlow=null;arrivalGlow=null;picks=[];
 }
 export function detach(){revision++;cancelAnimationFrame(raf);cancelAnimationFrame(ambientRaf);cancelAnimationFrame(cameraRaf);cameraMoving=false;animating=false;observer?.disconnect();observer=null;host?.classList.remove('three-ready');if(host?.dataset.renderer==='three-webgl')host.dataset.renderer='svg';renderer?.domElement.remove();disposeScene();host=null;source=null;}
 function targetCamera(){
@@ -388,7 +403,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   if(portrait){const cameo=artDisc(pawn,portrait,.074,0,.256,.14,stamp,()=>onArt(portrait));artCount++;}root.add(pawn);
   const p=points[current]??points[0];pawn.position.copy(world(p.x,p.y));if(!current)groundAura(root,arrivalGlow,p.x,p.y,.45);stride=0;
   if(!glowMeshes.some(m=>m.material===destinationGlow))destinationGlow.dispose();if(!glowMeshes.some(m=>m.material===arrivalGlow))arrivalGlow.dispose();if(!glowMeshes.length)glowTex.dispose();
-  fx=mesh(new T.TorusGeometry(.32,.021,8,28),new T.MeshBasicMaterial({color:0xffe6a1,transparent:true,opacity:.85}));fx.rotation.x=-Math.PI/2;fx.visible=false;root.add(fx);
+  fx=mesh(new T.TorusGeometry(.32,.021,8,28),new T.MeshBasicMaterial({color:0xffe6a1,transparent:true,opacity:.85}));fx.rotation.x=-Math.PI/2;fx.visible=false;root.add(fx);createCelebration(root);
   wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';wrap.dataset.meshCells=String(svg.querySelectorAll('.atlas-cell').length);wrap.dataset.decorations=String(decorationCount);wrap.dataset.artTheme=art.name;wrap.dataset.presentation='engraved';wrap.dataset.pavingStones=String(roadCount);wrap.dataset.articulatedParts=String(pawnLegs.length+pawnWings.length);wrap.dataset.destinationLights=String(glowMeshes.length);wrap.dataset.scenicSites=String(sites.length);wrap.dataset.scenicKind=sites[0]?.kind??'none';wrap.dataset.pawnModel='P0'+id;wrap.dataset.sceneRevision=String(stamp);wrap.dataset.artSurfaces=String(artCount);wrap.dataset.artTextures=String(loaded.size);atmosphere(root,art);renderer.shadowMap.needsUpdate=true;
   cameraMode=wrap.dataset.camera==='cinema'?'cinema':wrap.dataset.camera==='focus'?'focus':'overview';cameraX=p.x;cameraY=p.y;focus=cameraMode!=='overview';observer=new ResizeObserver(size);observer.observe(wrap);const shell=wrap.closest('.immersive-shell');for(const el of shell?.querySelectorAll('.hud-top,.hud-bottom')??[])observer.observe(el);size();
  }catch(e){console.warn('Three board fallback',e);detach();wrap.dataset.renderer='svg';}

@@ -7,6 +7,8 @@ import {Soundscape,readAudio,normalizeAudio,DEFAULT_AUDIO,AUDIO_KEY} from '../au
 import type {AudioPrefs,Sound} from '../audio/sound.ts';
 import type {Theme} from '../audio/music.ts';
 import {turnFeedback,countAt,traceOf,activatedRelics} from './feedback.ts';
+import {motionBeats,beatTimeline,CUE_COPY} from './cinematic.ts';
+import {artForRound} from './board-art.ts';
 import {LESSONS,newTutorial,selectDie,ready,perform,advanceLesson} from '../tutorial/lesson.ts';
 import type {Tutorial} from '../tutorial/lesson.ts';
 import {PASSAGES,newStory,loadStory,saveStory,discover,unread,readPassage,passage,contextual} from '../story/story.ts';
@@ -35,7 +37,7 @@ function setBoardCamera(wrap:HTMLElement,svg:SVGSVGElement,x:number,y:number){
 }
 function refreshBoardCamera(){const wrap=app.querySelector<HTMLElement>('.board-wrap'),svg=wrap?.querySelector<SVGSVGElement>('svg.board');if(!wrap||!svg)return;const pos=svg.getAttribute('data-current-position')??'0',anchor=svg.querySelector('[data-anchor="'+pos+'"]');if(anchor)setBoardCamera(wrap,svg,Number(anchor.getAttribute('data-x')),Number(anchor.getAttribute('data-y')));}
 window.addEventListener('resize',()=>{if(!motionBusy)refreshBoardCamera();});
-function syncBoard(){refreshBoardCamera();const wrap=app.querySelector<HTMLElement>('.board-wrap'),svg=wrap?.querySelector<SVGSVGElement>('svg.board');if(!wrap||!svg){gpu?.detach();return;}if((tutorial?.run??run)?.phase==='adjust'||new URLSearchParams(location.search).get('renderer')==='svg'){gpu?.detach();wrap.dataset.renderer='svg';return;}if(gpu){void gpu.sync(wrap,svg);return;}gpuLoad??=threeMode?import('./three-board.js?v=0373'):import('./pixi-scene.js');void gpuLoad.then(m=>{gpu=m;if(wrap.isConnected&&svg.isConnected)void m.sync(wrap,svg);}).catch(()=>{wrap.dataset.renderer='svg';});}
+function syncBoard(){refreshBoardCamera();const wrap=app.querySelector<HTMLElement>('.board-wrap'),svg=wrap?.querySelector<SVGSVGElement>('svg.board');if(!wrap||!svg){gpu?.detach();return;}if((tutorial?.run??run)?.phase==='adjust'||new URLSearchParams(location.search).get('renderer')==='svg'){gpu?.detach();wrap.dataset.renderer='svg';return;}if(gpu){void gpu.sync(wrap,svg);return;}gpuLoad??=threeMode?import('./three-board.js?v=0381'):import('./pixi-scene.js');void gpuLoad.then(m=>{gpu=m;if(wrap.isConnected&&svg.isConnected)void m.sync(wrap,svg);}).catch(()=>{wrap.dataset.renderer='svg';});}
 let audioPrefs:AudioPrefs=DEFAULT_AUDIO,audioOpen=false;
 try{audioPrefs=readAudio(localStorage);}catch{}
 const soundscape=new Soundscape(audioPrefs);
@@ -134,8 +136,13 @@ function apply(fn:()=>Run){
   if(after.phase==='prep'&&(!before||before.seed!==after.seed||before.round!==after.round))encounterOpen=!!info&&info.tier!=='Lieve';
   if(before&&before.seed===after.seed&&before.round===after.round&&after.last&&after.last!==before.last&&!showHome&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&animateTurn(before,after))return;
   revealRoll=before?.phase==='prep'&&after.phase==='adjust';render();revealRoll=false;
-  if(before)showTurnFeedback(before,after);
+  if(before){showTurnFeedback(before,after);if(after.phase==='prep'&&before.seed===after.seed&&before.round!==after.round&&!encounterOpen&&!showHome)showChapterArrival(after);}
  }catch(e){motionBusy=false;skipMotion=null;error=e instanceof Error?e.message:'Azione non valida';render();}
+}
+function showChapterArrival(r:Run){
+ const shell=app.querySelector('.shell');if(!shell)return;const node=document.createElement('div');node.className='chapter-arrival';node.setAttribute('role','status');
+ node.innerHTML='<span class="chapter-roman">GIRO '+r.round+'</span><strong>'+esc(artForRound(r.round).name)+'</strong><span>Verso il Giardino · '+num(r.target)+' punti</span>';
+ shell.append(node);setTimeout(()=>node.remove(),1800);
 }
 function animateTurn(before:Run,after:Run):boolean{
  const svg=app.querySelector<SVGSVGElement>('svg.board'),wrap=app.querySelector<HTMLElement>('.board-wrap'),last=after.last;
@@ -147,9 +154,7 @@ function animateTurn(before:Run,after:Run):boolean{
   return {x:Number(anchor.getAttribute('data-x')),y:Number(anchor.getAttribute('data-y'))};
  };
  const from=point(before.position);if(!from)return false;
- const steps:{x:number;y:number;jump:boolean;cell:number}[]=[];
- for(const e of last.events){if(e.type!=='step'&&e.type!=='teleport'&&e.type!=='land')continue;const q=point(e.position);if(!q)continue;const old=steps.at(-1)??from;if(q.x!==old.x||q.y!==old.y)steps.push({...q,jump:e.type==='teleport',cell:e.position});}
- const to=point(after.position);if(to&&(to.x!==(steps.at(-1)??from).x||to.y!==(steps.at(-1)??from).y))steps.push({...to,jump:false,cell:after.position});
+ const steps=beatTimeline(motionBeats(before.position,after.position,last.events)).flatMap(beat=>{const q=point(beat.position);return q?[{...q,...beat,cell:beat.position}]:[];});
  if(!steps.length)return false;
  motionBusy=true;
  app.querySelectorAll('.modal').forEach(x=>x.remove());
@@ -161,21 +166,22 @@ function animateTurn(before:Run,after:Run):boolean{
  else{const glyph=document.createElementNS(ns,'use');glyph.setAttribute('href','#glyph-goose');glyph.setAttribute('x','-9');glyph.setAttribute('y','-9');glyph.setAttribute('width','18');glyph.setAttribute('height','18');glyph.setAttribute('class','pawn-glyph');token.append(glyph);}
  svg.append(token);token.setAttribute('transform','translate('+from.x+' '+from.y+')');
  const overlay=document.createElement('div');overlay.className='motion-stage';
- overlay.innerHTML='<span class="motion-label">'+(last.gooseCount>0?'Catena · '+last.gooseCount+' Oche':'In viaggio')+'</span>'+btn('Salta','skip-motion',false,'motion-skip');
+ overlay.innerHTML='<div class="motion-chapter"><span class="motion-label">In viaggio</span><span class="motion-caption" aria-live="polite"></span></div>'+btn('Salta','skip-motion',false,'motion-skip');
  wrap.append(overlay);
- const duration=Math.max(300,Math.min(1900,steps.length*83)),started=performance.now();let raf=0,ended=false,previous=-1;const useGpu=!!gpu?.active(svg);if(!useGpu)gpu?.detach();let cancelGpu:(()=>void)|null=null;
+ const duration=Math.max(300,steps.at(-1)!.end),started=performance.now();let raf=0,ended=false,previous=-1;const useGpu=!!gpu?.active(svg);if(!useGpu)gpu?.detach();let cancelGpu:(()=>void)|null=null;
  const finish=(skip=false)=>{if(ended)return;ended=true;cancelAnimationFrame(raf);cancelGpu?.();skipMotion=null;motionBusy=false;render();if(!skip)showTurnFeedback(before,after);};
  skipMotion=()=>finish(true);
  function frame(now:number){
   if(ended)return;
-  const fraction=Math.min(1,Math.max(0,(now-started)/duration)),n=fraction*steps.length,i=Math.min(steps.length-1,Math.floor(n)),p=n-i;
-  const a=i===0?from:steps[i-1],b=steps[i];
-  const t=b.jump?(p<.55?0:1):p,hop=b.jump?0:Math.sin(Math.PI*t)*2.8;
+  const elapsed=Math.max(0,now-started),fraction=Math.min(1,elapsed/duration),i=Math.max(0,steps.findIndex(b=>elapsed<b.end));const index=fraction>=1||elapsed>=steps.at(-1)!.end?steps.length-1:i,b=steps[index],p=Math.max(0,Math.min(1,(elapsed-b.start)/(b.end-b.start)));
+  const a=index===0?from:steps[index-1],travel=b.cue==='step'?p:Math.min(1,p/.65);
+  const t=b.jump?(travel<.55?0:1):travel,hop=b.jump?0:Math.sin(Math.PI*t)*(b.cue==='goose'?5.2:2.8);
   token.setAttribute('transform','translate('+(a.x+(b.x-a.x)*t)+' '+(a.y+(b.y-a.y)*t-hop)+')');
   token.setAttribute('opacity',b.jump?String(.4+.6*Math.abs(2*p-1)):'1');
   if(boardFocus&&!threeMode)setBoardCamera(wrap,svg,a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t);
-  if(useGpu)gpu?.move(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t-hop,b.jump?.4+.6*Math.abs(2*p-1):1,hop,i!==previous);
-  if(i!==previous){if(steps.length<=18||i%3===0){const e=last.events.find(e=>e.position===b.cell&&['goose','bounce','teleport'].includes(e.type));sound(e?.type==='goose'?'goose':e?.type==='bounce'?'bounce':b.jump?'portal':'step');}if(previous>=0)svg.querySelector('[data-position="'+steps[previous].cell+'"]')?.classList.remove('motion-visit');svg.querySelector('[data-position="'+b.cell+'"]')?.classList.add('motion-visit');previous=i;}
+  if(useGpu)gpu?.move(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t-hop,b.jump?.4+.6*Math.abs(2*p-1):1,hop,index!==previous);
+  if(index!==previous){if(steps.length<=18||index%3===0||b.cue!=='step')sound(b.cue==='goose'?'goose':b.cue==='bounce'?'bounce':b.jump?'portal':'step');if(previous>=0)svg.querySelector('[data-position="'+steps[previous].cell+'"]')?.classList.remove('motion-visit');svg.querySelector('[data-position="'+b.cell+'"]')?.classList.add('motion-visit');previous=index;}
+  if(b.cue!=='step'&&overlay.dataset.beat!==String(index)&&p>=.55){overlay.dataset.beat=String(index);overlay.dataset.cue=b.cue;overlay.querySelector('.motion-label')!.textContent=CUE_COPY[b.cue];overlay.querySelector('.motion-caption')!.textContent=b.geese>0?b.geese+' '+(b.geese===1?'Oca':'Oche')+' nella catena':'Casella '+b.cell;if(useGpu&&gpu&&'celebrate' in gpu)gpu.celebrate(b.x,b.y+11,b.cue);}
   if(fraction>=1){finish();return;}if(!useGpu)raf=requestAnimationFrame(frame);
  }
  if(useGpu)cancelGpu=gpu!.animate(duration,p=>frame(started+p*duration));else raf=requestAnimationFrame(frame);return true;
@@ -255,7 +261,8 @@ function showTurnFeedback(before:Run,after:Run){
  const node=document.createElement('div');node.className='turn-feedback feedback-'+f.tier;node.setAttribute('role','status');
  const dramatic=['grand','clear','victory','combo'].includes(f.tier);
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- node.innerHTML='<div class="feedback-caption">'+esc(f.title)+'</div><strong>+'+num(f.points)+'</strong><div class="feedback-tags">'+f.tags.map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>'+(activatedRelics(after.last).length?'<div class="feedback-relics">'+activatedRelics(after.last).slice(0,5).map(effectIcon).join('')+'<span>'+activatedRelics(after.last).length+' Piume e Sigilli attivati</span></div>':'')+''+(!reduced&&dramatic?'<div class="feedback-sparks" aria-hidden="true">'+Array.from({length:12},(_,i)=>'<i style="--angle:'+i*30+'deg;--delay:'+(i%3)*45+'ms"></i>').join('')+'</div>':'');
+ const relics=activatedRelics(after.last),last=after.last!;
+ node.innerHTML='<div class="feedback-caption">'+esc(f.title)+'</div><strong>+'+num(f.points)+'</strong><div class="feedback-equation"><span>'+esc(cleanFactor(last.passi))+' base</span><span>×</span><span>'+esc(cleanFactor(last.factor))+'</span></div><div class="feedback-tags">'+f.tags.map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>'+(relics.length?'<div class="feedback-relics">'+relics.slice(0,5).map((id,i)=>'<div class="feedback-relic" style="--reveal:'+i*75+'ms" title="'+esc(sourceLabel(id))+'">'+effectIcon(id)+'</div>').join('')+'<span>'+relics.length+' Piume e Sigilli attivati</span></div>':'')+''+(!reduced&&dramatic?'<div class="feedback-sparks" aria-hidden="true">'+Array.from({length:12},(_,i)=>'<i style="--angle:'+i*30+'deg;--delay:'+(i%3)*45+'ms"></i>').join('')+'</div>':'');
  shell.append(node);
  const counter=shell.querySelector<HTMLElement>('[data-round-score]'),progress=shell.querySelector<HTMLElement>('.stats .progress span');
  const started=performance.now(),duration=dramatic?550:280;
@@ -264,7 +271,7 @@ function showTurnFeedback(before:Run,after:Run){
   const tick=(now:number)=>{if(!counter.isConnected)return;const p=Math.min(1,Math.max(0,(now-started)/duration));const value=countAt(f.from,f.to,1-(1-p)**3);counter.textContent=num(value);if(progress)progress.style.width=Number(value>=after.target?100n:value*100n/after.target)+'%';if(p<1)requestAnimationFrame(tick);};
   requestAnimationFrame(tick);
  }
- setTimeout(()=>node.remove(),dramatic?1500:1000);
+ setTimeout(()=>node.remove(),dramatic?1950:1200);
 }
 function cleanFactor(x:string){return formatFactor(x).replace(/,00$/,'').replace(/(,\d)0$/,'$1');}
 function effectIcon(source:string){
@@ -426,10 +433,10 @@ function immersiveHUD(){
 function render(){
  clearDiceScene();soundscape.setTheme(audioTheme());
  if(tutorial||tutorialFinished){app.innerHTML=tutorialView();if(throwOpen)app.querySelector('.shell')?.insertAdjacentHTML('beforeend',throwDialog());syncBoard();showDiceScene();bindThrowPad();return;}
- let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.38</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
+ let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.38.1</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
  if(error)body+='<div class="error" role="alert">'+esc(error)+'</div>';
  if(showHome||!run){
-  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.38</span></footer></section>';
+  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.38.1</span></footer></section>';
  }else{
   const r=run;body+='<div class="mini pawn-run-label">'+(portraitIds.has(pawnOf(r))?portrait(pawnOf(r),'pawn-hud'):'')+esc(pawn(pawnOf(r)).name)+' · '+(r.mode==='daily'?'Giornaliera locale, non classificata':r.mode==='challenge'?'Sfida '+r.challengeId:r.mode==='endless'?'Endless':'Piumaggio '+levelOf(r))+'</div>'+stats(r)+feathers(r);
   if(r.phase==='roundWon')body+=shopView(r);
