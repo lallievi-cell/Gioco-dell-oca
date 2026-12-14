@@ -277,3 +277,28 @@ export function contactLobes(radius:number,strength:number,key:LightPoint){
  const reach=r*Math.min(.35,horizontal/Math.max(1,key[1])*.26);
  return [{x:dx*reach,y:dz*reach,radius:r*1.14,strength:a*.38},{x:0,y:0,radius:r*.83,strength:a*.88}];
 }
+
+/** Chapter-specific restoration finishes for the same existing PBR surfaces.
+ * Roughness values here are multiplied by the existing grayscale roughness map.
+ * Small-scale relief stays in world units; no displacement or extra geometry. */
+export type AtelierSurface=Readonly<{
+ name:string;metalness:number;brassRoughness:number;stoneBump:number;woodBump:number;
+ folioBump:number;leatherRoughness:number;leatherBump:number;paperRoughness:number;
+ waterDepth:number;waterReflection:number;waterGlint:number
+}>;
+export const ATELIER_SURFACES:readonly AtelierSurface[]=[
+ {name:'warm-antique',metalness:.78,brassRoughness:.48,stoneBump:.020,woodBump:.014,folioBump:.011,leatherRoughness:.79,leatherBump:.025,paperRoughness:.93,waterDepth:.43,waterReflection:.38,waterGlint:.41},
+ {name:'garden-patina',metalness:.76,brassRoughness:.47,stoneBump:.018,woodBump:.015,folioBump:.010,leatherRoughness:.77,leatherBump:.023,paperRoughness:.94,waterDepth:.46,waterReflection:.42,waterGlint:.39},
+ {name:'silver-polish',metalness:.81,brassRoughness:.40,stoneBump:.013,woodBump:.012,folioBump:.010,leatherRoughness:.75,leatherBump:.021,paperRoughness:.92,waterDepth:.52,waterReflection:.48,waterGlint:.46},
+ {name:'weathered-copper',metalness:.74,brassRoughness:.54,stoneBump:.025,woodBump:.019,folioBump:.013,leatherRoughness:.82,leatherBump:.029,paperRoughness:.95,waterDepth:.39,waterReflection:.34,waterGlint:.38},
+ {name:'chalk-and-vellum',metalness:.75,brassRoughness:.55,stoneBump:.023,woodBump:.017,folioBump:.012,leatherRoughness:.84,leatherBump:.027,paperRoughness:.95,waterDepth:.41,waterReflection:.36,waterGlint:.34},
+ {name:'tempered-bronze',metalness:.73,brassRoughness:.59,stoneBump:.028,woodBump:.021,folioBump:.014,leatherRoughness:.85,leatherBump:.030,paperRoughness:.96,waterDepth:.38,waterReflection:.29,waterGlint:.30},
+ {name:'moon-silver',metalness:.80,brassRoughness:.44,stoneBump:.016,woodBump:.013,folioBump:.010,leatherRoughness:.76,leatherBump:.024,paperRoughness:.93,waterDepth:.55,waterReflection:.47,waterGlint:.43},
+ {name:'champagne-gilt',metalness:.82,brassRoughness:.39,stoneBump:.015,woodBump:.013,folioBump:.010,leatherRoughness:.75,leatherBump:.022,paperRoughness:.92,waterDepth:.50,waterReflection:.46,waterGlint:.45}
+];
+export function atelierSurfaceForRound(round:number){return ATELIER_SURFACES[Math.max(0,Math.min(7,Math.floor(Number.isFinite(round)?round:1)-1))];}
+/** Sample the scalar reflectance used by the water shader for validation. */
+export function waterFresnel(cosine:number,reflection:number,gloss:number){
+ const clamp=(n:number)=>Math.max(0,Math.min(1,Number.isFinite(n)?n:0));
+ return (.02+.98*Math.pow(1-clamp(cosine),5))*clamp(reflection)*clamp(gloss);
+}

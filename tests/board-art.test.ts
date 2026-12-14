@@ -135,3 +135,18 @@ test('baked contact preserves the centre and weakly extends away from each chapt
   assert.ok(soft.radius>core.radius&&soft.strength<core.strength&&soft.strength+core.strength<=.26*1.26);
  }
 });
+
+import {ATELIER_SURFACES,atelierSurfaceForRound,waterFresnel} from '../src/ui/board-art.ts';
+test('eight restoration finishes stay within conservative PBR and microrelief ranges',()=>{
+ assert.equal(ATELIER_SURFACES.length,8);assert.equal(new Set(ATELIER_SURFACES.map(p=>p.name)).size,8);
+ for(let i=1;i<=8;i++){const p=atelierSurfaceForRound(i);assert.equal(p,ATELIER_SURFACES[i-1]);assert.ok(p.metalness>=.7&&p.metalness<=.85);assert.ok(p.brassRoughness>=.35&&p.brassRoughness<=.6);
+ for(const k of ['stoneBump','woodBump','folioBump','leatherBump'] as const)assert.ok(p[k]>0&&p[k]<=.03);
+ assert.ok(p.paperRoughness>=.9&&p.paperRoughness<=1&&p.leatherRoughness>=.7&&p.leatherRoughness<=.9);
+ for(const k of ['waterDepth','waterReflection','waterGlint'] as const)assert.ok(p[k]>=.29&&p[k]<=.55);
+ }
+ assert.equal(atelierSurfaceForRound(NaN),ATELIER_SURFACES[0]);assert.equal(atelierSurfaceForRound(999),ATELIER_SURFACES[7]);
+ assert.ok(atelierSurfaceForRound(6).brassRoughness>atelierSurfaceForRound(8).brassRoughness);
+});
+test('analytic water reflection is bounded and increases at grazing angles',()=>{
+ for(const p of ATELIER_SURFACES){const a=waterFresnel(1,p.waterReflection,.9),b=waterFresnel(.5,p.waterReflection,.9),c=waterFresnel(0,p.waterReflection,.9);assert.ok(a>0&&a<b&&b<c&&c<=.48);}
+});

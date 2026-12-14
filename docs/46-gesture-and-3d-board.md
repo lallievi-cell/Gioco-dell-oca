@@ -189,3 +189,6 @@ One existing shadow map with chapter-specific light-space book fitting, extra co
 
 ## Alpha 0.44.5 — Cinematic Lighting III
 Six authored miniature silhouette finishes with bounded chapter-aware pigment separation; landmark iron, ochre, rose and water pigments adapt similarly, ivory and eye details retained. Correct negative-zero shadow coordinate without weakening the geometric test. No gameplay, save, geometry or light count changes. Unit coverage and browser markers added; actual visual acceptance pending.
+
+## Alpha 0.44.6 — Cinematic Lighting IV
+Masterpiece materials: eight restoration finishes, restrained brass highlights, finer wood/stone/leather relief, matte folio with baked fibres, and chapter-specific analytic water reflectance. Existing shader and texture budgets unchanged. No engine or save changes. Pure tests and browser markers; device acceptance pending.
