@@ -39,7 +39,7 @@ function setBoardCamera(wrap:HTMLElement,svg:SVGSVGElement,x:number,y:number){
 }
 function refreshBoardCamera(){const wrap=app.querySelector<HTMLElement>('.board-wrap'),svg=wrap?.querySelector<SVGSVGElement>('svg.board');if(!wrap||!svg)return;const pos=svg.getAttribute('data-current-position')??'0',anchor=svg.querySelector('[data-anchor="'+pos+'"]');if(anchor)setBoardCamera(wrap,svg,Number(anchor.getAttribute('data-x')),Number(anchor.getAttribute('data-y')));}
 window.addEventListener('resize',()=>{if(!motionBusy)refreshBoardCamera();});
-function syncBoard(){refreshBoardCamera();const wrap=app.querySelector<HTMLElement>('.board-wrap'),svg=wrap?.querySelector<SVGSVGElement>('svg.board');if(!wrap||!svg){gpu?.detach();return;}if((!threeMode&&(tutorial?.run??run)?.phase==='adjust')||new URLSearchParams(location.search).get('renderer')==='svg'){gpu?.detach();wrap.dataset.renderer='svg';return;}if(gpu){if(threeMode&&'reattachForModal' in gpu&&(throwOpen||(tutorial?.run??run)?.phase==='adjust')&&gpu.reattachForModal(wrap,svg))return;void gpu.sync(wrap,svg);return;}gpuLoad??=threeMode?import('./three-board.js?v=0426'):import('./pixi-scene.js');void gpuLoad.then(m=>{gpu=m;if(wrap.isConnected&&svg.isConnected)void m.sync(wrap,svg);}).catch(()=>{wrap.dataset.renderer='svg';});}
+function syncBoard(){refreshBoardCamera();const wrap=app.querySelector<HTMLElement>('.board-wrap'),svg=wrap?.querySelector<SVGSVGElement>('svg.board');if(!wrap||!svg){gpu?.detach();return;}if((!threeMode&&(tutorial?.run??run)?.phase==='adjust')||new URLSearchParams(location.search).get('renderer')==='svg'){gpu?.detach();wrap.dataset.renderer='svg';return;}if(gpu){if(threeMode&&'reattachForModal' in gpu&&(throwOpen||(tutorial?.run??run)?.phase==='adjust')&&gpu.reattachForModal(wrap,svg))return;void gpu.sync(wrap,svg);return;}gpuLoad??=threeMode?import('./three-board.js?v=0427'):import('./pixi-scene.js');void gpuLoad.then(m=>{gpu=m;if(wrap.isConnected&&svg.isConnected)void m.sync(wrap,svg);}).catch(()=>{wrap.dataset.renderer='svg';});}
 let audioPrefs:AudioPrefs=DEFAULT_AUDIO,audioOpen=false;
 try{audioPrefs=readAudio(localStorage);}catch{}
 const soundscape=new Soundscape(audioPrefs);
@@ -81,7 +81,7 @@ function showDiceScene(){
  if(new URLSearchParams(location.search).get('dice')==='flat'){transfer?.scene.dispose();host.dataset.diceRenderer='fallback';finish();return;}
  diceTimeout=window.setTimeout(()=>{if(stamp!==diceEpoch)return;host.dataset.diceError='Animation timeout';if(diceScene){try{diceScene.skip();if(host.dataset.diceSettled==='true')return;}catch{}}host.dataset.diceRenderer='fallback';diceScene?.dispose();diceScene=null;finish();},9000);
  if(transfer){diceScene=transfer.scene;try{if(diceScene.launch(data,gesture,animate,finish,diceImpact)){host.dataset.continuousThrow='true';return;}}catch(e){console.warn('Continuous launch fallback',e);}diceScene.dispose();diceScene=null;delete host.dataset.diceRenderer;}
- void import('./dice-scene.js?v=0426').then(m=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback')return;diceScene=m.mountDice(host,data,animate,finish,diceImpact,gesture);}).catch(e=>{host.dataset.diceError=String(e);console.warn('Dice import fallback',e);host.dataset.diceRenderer='fallback';finish();});
+ void import('./dice-scene.js?v=0427').then(m=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback')return;diceScene=m.mountDice(host,data,animate,finish,diceImpact,gesture);}).catch(e=>{host.dataset.diceError=String(e);console.warn('Dice import fallback',e);host.dataset.diceRenderer='fallback';finish();});
 }
 let inspectCell:number|null=null,oddsOpen=false,nextRuleOpen=false,diceGuideOpen=false,contractOpen=false;
 // Optional art manifests must never leave the startup screen waiting indefinitely.
@@ -207,9 +207,9 @@ function animateTurn(before:Run,after:Run):boolean{
  if(portraitIds.has(pawnOf(after))){const art=document.createElementNS(ns,'image');art.setAttribute('href','./assets/pawns/'+pawnOf(after)+'.webp');art.setAttribute('x','-12');art.setAttribute('y','-13');art.setAttribute('width','24');art.setAttribute('height','24');token.append(art);}
  else{const glyph=document.createElementNS(ns,'use');glyph.setAttribute('href','#glyph-goose');glyph.setAttribute('x','-9');glyph.setAttribute('y','-9');glyph.setAttribute('width','18');glyph.setAttribute('height','18');glyph.setAttribute('class','pawn-glyph');token.append(glyph);}
  svg.append(token);token.setAttribute('transform','translate('+from.x+' '+from.y+')');
- const overlay=document.createElement('div');overlay.className='motion-stage journey-stage';
- overlay.innerHTML='<div class="motion-chapter"><div class="journey-illustration" hidden><img alt=""></div><div class="journey-copy"><span class="motion-label">In viaggio</span><span class="motion-caption" aria-live="polite"></span><small class="journey-detail"></small><div class="journey-progress"><i></i></div></div></div>'+btn('Salta','skip-motion',false,'motion-skip');
- wrap.append(overlay);const shell=wrap.closest('.immersive-shell');shell?.classList.add('journey-active');
+ const overlay=document.createElement('div');overlay.className='motion-stage journey-stage journey-polished';overlay.dataset.arrived='false';overlay.dataset.cue='step';
+ overlay.innerHTML='<div class="motion-chapter"><div class="journey-illustration" hidden><img alt=""></div><div class="journey-copy"><div class="journey-kicker"><span class="journey-kicker-text">IL CAMMINO</span><span class="journey-step-count"></span></div><span class="motion-label">In viaggio</span><span class="motion-caption" aria-live="polite"></span><small class="journey-detail"></small><div class="journey-progress"><i></i></div></div></div>'+btn('Salta','skip-motion',false,'motion-skip');
+ const cinemaFrame=document.createElement('div');cinemaFrame.className='journey-cinema-frame';cinemaFrame.setAttribute('aria-hidden','true');cinemaFrame.dataset.cue='step';wrap.append(cinemaFrame,overlay);const shell=wrap.closest('.immersive-shell');shell?.classList.add('journey-active');const kicker=overlay.querySelector<HTMLElement>('.journey-kicker-text')!,stepCount=overlay.querySelector<HTMLElement>('.journey-step-count')!;
  const label=overlay.querySelector<HTMLElement>('.motion-label')!,caption=overlay.querySelector<HTMLElement>('.motion-caption')!,detail=overlay.querySelector<HTMLElement>('.journey-detail')!,illustration=overlay.querySelector<HTMLElement>('.journey-illustration')!,image=illustration.querySelector('img')!,bar=overlay.querySelector<HTMLElement>('.journey-progress i')!;
  const finalBeat=steps.at(-1)!,hold=finalBeat.cue==='step'?420:220,duration=Math.max(300,finalBeat.end+hold);
  let raf=0,watchdog=0,ended=false,previous=-1,previousCell=before.position,elapsed=0,lastFrame=performance.now(),visibleWall=0,lastWatch=lastFrame;
@@ -231,7 +231,7 @@ function animateTurn(before:Run,after:Run):boolean{
  };
  skipMotion=()=>finish('skipped');
  const showBeat=(b:typeof steps[number],index:number)=>{
-  overlay.dataset.beat=String(index);overlay.dataset.cue=b.cue;overlay.dataset.cell=String(b.cell);overlay.dataset.arrived='true';
+  overlay.dataset.beat=String(index);overlay.dataset.cue=b.cue;overlay.dataset.cell=String(b.cell);overlay.dataset.arrived='true';cinemaFrame.dataset.cue=b.cue;kicker.textContent=b.cue==='step'?'IL CAMMINO':b.cue==='garden'?'IL GIARDINO':b.cue==='danger'?'PERICOLO':'INCONTRO';stepCount.textContent=(index+1)+' / '+steps.length;
   label.textContent=b.cue==='step'?'Casella '+b.cell:CUE_COPY[b.cue];
   caption.textContent=b.cue==='step'?'In viaggio · '+(index+1)+'/'+steps.length:'Casella '+b.cell+(b.cue==='goose'?' · '+b.geese+' '+(b.geese===1?'Oca':'Oche')+' nella catena':'');
   detail.textContent=b.cue==='step'?'':CUE_DETAIL[b.cue];
@@ -249,7 +249,7 @@ function animateTurn(before:Run,after:Run):boolean{
   if(useGpu&&!gpu?.active(svg))compatible('renderer-detached');
   if(useGpu&&gpu){try{if('celebrate' in gpu)gpu.move(x,y-pose.hop,pose.alpha,pose.hop,index!==previous,{x:b.x,y:b.y+11,special:b.cue!=='step',settled:pose.settled,cell:b.cell});else gpu.move(x,y-pose.hop,pose.alpha,pose.hop,index!==previous);}catch{compatible('render-error');}}
   if(!useGpu&&boardFocus)setBoardCamera(wrap,svg,x,y);
-  if(index!==previous){if(previous>=0)svg.querySelector('[data-position="'+steps[previous].cell+'"]')?.classList.remove('motion-visit');overlay.dataset.arrived='false';previous=index;
+  if(index!==previous){if(previous>=0)svg.querySelector('[data-position="'+steps[previous].cell+'"]')?.classList.remove('motion-visit');overlay.dataset.arrived='false';previous=index;cinemaFrame.dataset.cue='step';kicker.textContent='IL CAMMINO';stepCount.textContent=(index+1)+' / '+steps.length;
    if(b.cue!=='step'){overlay.dataset.cue='step';label.textContent='Verso la casella '+b.cell;caption.textContent='In arrivo';detail.textContent='';illustration.hidden=true;}
    else{overlay.dataset.cue='step';label.textContent='In viaggio';caption.textContent='Verso la casella '+b.cell;detail.textContent='';illustration.hidden=true;}
   }
@@ -345,17 +345,17 @@ function sourceLabel(source:string){
 function showTurnFeedback(before:Run,after:Run){
  const f=turnFeedback(before,after),shell=app.querySelector('.shell');if(!f||!shell||showHome)return;
  sound(f.tier==='victory'?'victory':f.tier==='clear'?'clear':f.tier==='lost'?'loss':f.tier==='grand'||f.tier==='combo'?'combo':'score');
- const node=document.createElement('div');node.className='turn-feedback feedback-'+f.tier;node.setAttribute('role','status');
+ const node=document.createElement('div');node.className='turn-feedback feedback-polished feedback-'+f.tier;node.setAttribute('role','status');
  const dramatic=['grand','clear','victory','combo'].includes(f.tier);
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- const relics=activatedRelics(after.last),last=after.last!,encounters=encounterLog(last.events);
- node.innerHTML='<div class="feedback-caption">'+esc(f.title)+'</div><strong>+'+num(f.points)+'</strong><div class="feedback-equation"><span>'+esc(cleanFactor(last.passi))+' base</span><span>×</span><span>'+esc(cleanFactor(last.factor))+'</span></div><div class="feedback-tags">'+f.tags.map(t=>'<span>'+esc(t)+'</span>').join('')+'</div><div class="feedback-arrival">Casella '+after.position+' · '+esc(after.position===0?'Partenza':names[cellKind(after,after.position)])+'</div>'+(encounters.length?'<div class="feedback-encounters">'+encounters.slice(-3).map(e=>'<span>'+e.cell+' · '+esc(e.label)+'</span>').join('')+'</div>':'')+''+(relics.length?'<div class="feedback-relics">'+relics.slice(0,5).map((id,i)=>'<div class="feedback-relic" style="--reveal:'+i*75+'ms" title="'+esc(sourceLabel(id))+'">'+effectIcon(id)+'</div>').join('')+'<span>'+relics.length+' Piume e Sigilli attivati</span></div>':'')+''+(!reduced&&dramatic?'<div class="feedback-sparks" aria-hidden="true">'+Array.from({length:12},(_,i)=>'<i style="--angle:'+i*30+'deg;--delay:'+(i%3)*45+'ms"></i>').join('')+'</div>':'');
+ const relics=activatedRelics(after.last),last=after.last!,encounters=encounterLog(last.events),coinChange=after.coins-before.coins;
+ node.innerHTML='<div class="feedback-caption">'+esc(f.title)+'</div><strong>+'+num(f.points)+'</strong><div class="feedback-equation"><span>'+esc(cleanFactor(last.passi))+' base</span><span>×</span><span>'+esc(cleanFactor(last.factor))+'</span></div><div class="feedback-tags">'+f.tags.map(t=>'<span>'+esc(t)+'</span>').join('')+'</div><div class="feedback-arrival">Casella '+after.position+' · '+esc(after.position===0?'Partenza':names[cellKind(after,after.position)])+'</div><div class="feedback-balance"><span>'+hudGlyph('turns')+after.turns+' lanci rimasti</span>'+(coinChange?'<span>'+hudGlyph('coins')+(coinChange>0?'+':'')+coinChange+' Ducati</span>':'')+'</div>'+(encounters.length?'<div class="feedback-encounters">'+encounters.slice(-3).map(e=>'<span>'+e.cell+' · '+esc(e.label)+'</span>').join('')+'</div>':'')+''+(relics.length?'<div class="feedback-relics">'+relics.slice(0,5).map((id,i)=>'<div class="feedback-relic" style="--reveal:'+i*75+'ms" title="'+esc(sourceLabel(id))+'">'+effectIcon(id)+'</div>').join('')+'<span>'+relics.length+' Piume e Sigilli attivati</span></div>':'')+''+(!reduced&&dramatic?'<div class="feedback-sparks" aria-hidden="true">'+Array.from({length:12},(_,i)=>'<i style="--angle:'+i*30+'deg;--delay:'+(i%3)*45+'ms"></i>').join('')+'</div>':'');
  shell.append(node);
  const counter=shell.querySelector<HTMLElement>('[data-round-score]'),progress=shell.querySelector<HTMLElement>('.stats .progress span');
  const started=performance.now(),duration=dramatic?550:280;
  if(counter&&!reduced){
   counter.textContent=num(f.from);
-  const tick=(now:number)=>{if(!counter.isConnected)return;const p=Math.min(1,Math.max(0,(now-started)/duration));const value=countAt(f.from,f.to,1-(1-p)**3);counter.textContent=num(value);if(progress)progress.style.width=Number(value>=after.target?100n:value*100n/after.target)+'%';if(p<1)requestAnimationFrame(tick);};
+  const tick=(now:number)=>{if(!counter.isConnected)return;const p=Math.min(1,Math.max(0,(now-started)/duration));const value=countAt(f.from,f.to,1-(1-p)**3);counter.textContent=num(value);if(progress){const pct=Number(value>=after.target?100n:value*100n/after.target);progress.style.width=pct+'%';progress.parentElement?.setAttribute('aria-valuenow',String(pct));}if(p<1)requestAnimationFrame(tick);};
   requestAnimationFrame(tick);
  }
  setTimeout(()=>node.remove(),encounters.length?3200:dramatic?2300:1700);
@@ -413,7 +413,7 @@ function bindForgePreview(){
  const stamp=diceEpoch,index=forgeMode==='face'?forgeIndex:0,faces=[...die.faces];if(forgeMode==='face')faces[index]=run.shop.faceOffers[forgeOffer];
  const material=forgeMode==='material'?run.shop.materialOffers[forgeMat]:die.material;
  const data=[{id,faces,index,material}];
- void import('./dice-scene.js?v=0426').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
+ void import('./dice-scene.js?v=0427').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
 }
 function forgeView(r:Run){
  const s=r.shop!,available=Object.keys(r.bag.dice).filter(id=>!r.bag.destroyed.includes(id)&&!r.bag.dice[id].loan);
@@ -505,7 +505,7 @@ function bindThrowPad(){
  const stamp=diceEpoch,data=ids.map(id=>({id,faces:active.bag.dice[id].faces,index:0,material:active.bag.dice[id].material}));
  const label=pad.querySelector<HTMLElement>('.throw-label')!;
  let pointer=-1,samples:SwipeSample[]=[],travel=0,held:HoldInput|null=null;
- void import('./dice-scene.js?v=0426').then(m=>{if(stamp===diceEpoch&&host.isConnected){diceScene=m.mountDice(host,data,false,()=>{},()=>{},undefined,true);if(held)diceScene.hold(held);}}).catch(()=>{});
+ void import('./dice-scene.js?v=0427').then(m=>{if(stamp===diceEpoch&&host.isConnected){diceScene=m.mountDice(host,data,false,()=>{},()=>{},undefined,true);if(held)diceScene.hold(held);}}).catch(()=>{});
  const update=(e:PointerEvent)=>{
   const last=samples.at(-1),at=e.timeStamp;if(last)travel+=Math.hypot(e.clientX-last.x,e.clientY-last.y);
   samples.push({x:e.clientX,y:e.clientY,at});while(samples.length>3&&(at-samples[0].at>1000||samples.length>64))samples.shift();
@@ -543,16 +543,16 @@ function decorateHudButton(button:HTMLButtonElement,key:string,iconOnly=false){
 }
 function immersiveHUD(){
  const shell=app.querySelector<HTMLElement>('.game-shell:not(.tutorial-shell)'),board=shell?.querySelector<HTMLElement>('.playable-board');if(!threeMode||!shell||!board)return;
- shell.classList.add('immersive-shell','atlas-hud-v2','royal-hud');shell.dataset.hud='royal-v1';
+ shell.classList.add('immersive-shell','atlas-hud-v2','royal-hud');shell.dataset.hud='royal-v1';shell.dataset.hudPolish='gilded-v2';
  const top=document.createElement('div'),bottom=document.createElement('div');top.className='hud-top';bottom.className='hud-bottom';
  const header=shell.querySelector('header'),pawnLabel=shell.querySelector('.pawn-run-label'),statsPanel=shell.querySelector('.stats'),rack=shell.querySelector('.inventory-rack'),rule=shell.querySelector('.rule-strip');
  if(header){
   header.classList.add('hud-titlebar');const identity=header.firstElementChild;
-  if(identity){identity.classList.add('hud-identity');const eyebrow=identity.querySelector('.eyebrow');if(eyebrow&&run)eyebrow.textContent=artForRound(run.round).name;if(pawnLabel)identity.append(pawnLabel);}
+  if(identity){identity.classList.add('hud-identity');const eyebrow=identity.querySelector('.eyebrow');if(eyebrow&&run)eyebrow.textContent=artForRound(run.round).name;if(run){const brand=identity.querySelector('.brand');if(brand){const location=document.createElement('span');location.className='hud-location';location.textContent=String(run.position);location.setAttribute('aria-label','Casella '+run.position);location.title=run.position===0?'Partenza':names[cellKind(run,run.position)];brand.append(location);}}if(pawnLabel)identity.append(pawnLabel);}
   const actions=header.querySelector('.row');if(actions){const explore=document.createElement('button');explore.className='hud-explore iconbtn';explore.dataset.action='hud-explore';explore.setAttribute('aria-pressed','false');explore.setAttribute('aria-label','Esplora la plancia a tutto schermo');explore.innerHTML=hudGlyph('explore');explore.title='Esplora la plancia';actions.prepend(explore);for(const button of actions.querySelectorAll<HTMLButtonElement>('button:not(.hud-explore)')){const key=({story:'book',help:'help',home:'menu'} as Record<string,string>)[button.dataset.action??''];if(key)decorateHudButton(button,key,key==='help');}}
   top.append(header);
  }
- if(statsPanel){const keys=['score','turns','coins'];for(const [i,stat] of [...statsPanel.querySelectorAll<HTMLElement>('.stat')].entries()){stat.classList.add('royal-stat','royal-stat-'+keys[i]);const label=stat.querySelector('small');if(label)label.insertAdjacentHTML('afterbegin',hudGlyph(keys[i]));}const progress=statsPanel.querySelector('.progress');if(progress&&run){progress.setAttribute('role','progressbar');progress.setAttribute('aria-label','Progresso verso il punteggio obiettivo');progress.setAttribute('aria-valuemin','0');progress.setAttribute('aria-valuemax','100');progress.setAttribute('aria-valuenow',String(Number(run.score>=run.target?100n:run.score*100n/run.target)));}top.append(statsPanel);}
+ if(statsPanel){const keys=['score','turns','coins'];for(const [i,stat] of [...statsPanel.querySelectorAll<HTMLElement>('.stat')].entries()){stat.classList.add('royal-stat','royal-stat-'+keys[i]);const label=stat.querySelector('small');if(label)label.insertAdjacentHTML('afterbegin',hudGlyph(keys[i]));}const progress=statsPanel.querySelector('.progress');if(run){statsPanel.classList.toggle('goal-reached',run.score>=run.target);statsPanel.classList.toggle('turns-low',run.turns<=3);const turns=statsPanel.querySelector('.royal-stat-turns');if(turns)turns.setAttribute('aria-label',run.turns+' lanci rimasti');}if(progress&&run){progress.setAttribute('role','progressbar');progress.setAttribute('aria-label','Progresso verso il punteggio obiettivo');progress.setAttribute('aria-valuemin','0');progress.setAttribute('aria-valuemax','100');progress.setAttribute('aria-valuenow',String(Number(run.score>=run.target?100n:run.score*100n/run.target)));}top.append(statsPanel);}
  // The resource row stays accessible without consuming a permanent row of empty slots.
  const resources=document.createElement('div');resources.className='hud-resources';
  if(rack){
@@ -565,7 +565,7 @@ function immersiveHUD(){
   for(const button of cameras.querySelectorAll<HTMLButtonElement>('button')){button.setAttribute('aria-pressed',String(button.classList.contains('chosen')));const key=({'board-overview':'atlas','board-focus':'focus','board-cinema':'cinema'} as Record<string,string>)[button.dataset.action??''];if(key)decorateHudButton(button,key);}
   cameras.classList.add('hud-camera-dock');cameras.setAttribute('aria-label','Telecamera: Viandante ricentra sulla pedina');const recenter=cameras.querySelector<HTMLButtonElement>('[data-action="board-focus"]');if(recenter)recenter.title='Ricentra sulla pedina e ripristina lo zoom';
  }
- const tray=bottom.querySelector('.tray');if(tray){tray.setAttribute('role','group');tray.setAttribute('aria-label','Dadi disponibili per il lancio');for(const die of tray.querySelectorAll<HTMLButtonElement>('.die')){const material=die.querySelector('.material')?.textContent??'',values=[...die.querySelectorAll('.face-chip')].map(e=>e.textContent).join(', ');die.setAttribute('aria-label',material+', facce: '+values);}}
+ const tray=bottom.querySelector('.tray');if(tray){tray.setAttribute('role','group');tray.setAttribute('aria-label','Dadi disponibili per il lancio');for(const die of tray.querySelectorAll<HTMLButtonElement>('.die')){const material=die.querySelector('.material')?.textContent??'',values=[...die.querySelectorAll('.face-chip')].map(e=>e.textContent).join(', ');const order=selected.indexOf(die.dataset.action?.slice(4)??'');die.setAttribute('aria-label',material+', facce: '+values+(order>=0?', selezionato':' '));if(order>=0){die.dataset.selectionOrder=String(order+1);const mark=die.querySelector('.die-check');if(mark)mark.textContent=String(order+1);}}}
  for(const button of bottom.querySelectorAll<HTMLButtonElement>('.rollbar button'))decorateHudButton(button,button.dataset.action==='roll'?'roll':'blow');
  const hint=document.createElement('span');hint.className='hud-orbit-hint';hint.textContent='Trascina per ruotare · due dita per zoom';bottom.prepend(hint);
  shell.prepend(top);shell.insertBefore(bottom,shell.querySelector('.modal'));
@@ -614,10 +614,10 @@ function royalInterface(){
 function render(){
  if(chapterSkip)chapterSkip();clearDiceScene();const theme=audioTheme();soundscape.setTheme(theme);app.dataset.audioTheme=theme;
  if(tutorial||tutorialFinished){app.innerHTML=tutorialView();if(throwOpen)app.querySelector('.shell')?.insertAdjacentHTML('beforeend',throwDialog());syncBoard();showDiceScene();bindThrowPad();return;}
- let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.42.6</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
+ let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.42.7</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
  if(error)body+='<div class="error" role="alert">'+esc(error)+'</div>';
  if(showHome||!run){
-  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.42.6</span></footer></section>';
+  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.42.7</span></footer></section>';
  }else{
   const r=run;body+='<div class="mini pawn-run-label">'+(portraitIds.has(pawnOf(r))?portrait(pawnOf(r),'pawn-hud'):'')+esc(pawn(pawnOf(r)).name)+' · '+(r.mode==='daily'?'Giornaliera locale, non classificata':r.mode==='challenge'?'Sfida '+r.challengeId:r.mode==='endless'?'Endless':'Piumaggio '+levelOf(r))+'</div>'+stats(r)+feathers(r);
   if(r.phase==='roundWon')body+=shopView(r);

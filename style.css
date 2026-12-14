@@ -801,3 +801,57 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
  .royal-pawn-panel .pawn-head{grid-column:1/-1}.royal-pawn-panel .pawn-stage{grid-column:1;grid-row:2/4;min-height:0}.royal-pawn-panel .pawn-info{grid-column:2;grid-row:2;align-content:center;min-height:0;overflow:auto}.royal-pawn-panel .pawn-roster{grid-column:2;grid-row:3}.royal-pawn-panel .pawn-play{grid-column:1/-1;grid-row:4}
  .royal-pawn-panel .pawn-info h3{font-size:20px}.royal-pawn-panel .pawn-info p{font-size:11px}.royal-pawn-panel .asc-select{min-height:34px}.royal-pawn-panel .pawn-tab{height:44px}
 }
+
+/* 0.42.7 — Gilded Director. Presentation only: no canvas, camera, or game-clock changes. */
+.royal-hud[data-hud-polish=gilded-v2] .hud-identity .brand{display:flex;align-items:center;gap:4px;white-space:nowrap;letter-spacing:.65px;font-size:clamp(14px,4.2vw,20px)}
+.royal-hud .hud-location{display:inline-grid;place-items:center;flex:0 0 auto;min-width:22px;height:20px;padding:0 3px;border:1px solid #d0ad70;border-radius:4px;background:linear-gradient(145deg,#e1c38a,#a87c40);box-shadow:inset 0 0 0 1px #704d2a55;color:#302518;font:700 11px/1 Georgia;letter-spacing:0}
+.royal-hud[data-hud-polish] .hud-titlebar .iconbtn{background:linear-gradient(135deg,#40594a,#1e342a 60%,#13261e);border-color:#b99a61;box-shadow:inset 0 0 0 2px #12251e,inset 0 0 0 3px #d1b17635,0 2px 4px #0007}
+.royal-hud[data-hud-polish] .royal-stat{background-image:linear-gradient(125deg,#d9bd7420,transparent 30%),linear-gradient(155deg,#304b3e,#152a22)}
+.royal-hud[data-hud-polish] .royal-stat strong{color:#f5e5c1;text-shadow:0 1px 3px #0008}
+.royal-hud .stats.goal-reached .royal-stat-score{border-color:#f1d08a;box-shadow:inset 0 0 0 2px #12251e,inset 0 0 0 3px #d9b67055,0 0 9px #e1b65840}
+.royal-hud .stats.goal-reached .royal-stat-score strong{color:#ffe7a7}
+.royal-hud .stats.turns-low .royal-stat-turns{border-color:#d99479}
+.royal-hud .stats.turns-low .royal-stat-turns strong{color:#ffc7a6}
+.royal-hud[data-hud-polish] .tray{background-image:linear-gradient(115deg,#c8aa6330,transparent 25%,transparent 75%,#c8aa631a),linear-gradient(160deg,#20392df2,#10221be8)}
+.royal-hud .die[data-selection-order] .die-check{width:15px;height:15px;line-height:13px;border:1px solid #ffe4a8;border-radius:3px;font:700 10px/13px Georgia;text-align:center;background:linear-gradient(135deg,#f6dfa3,#b98e51);color:#322618;box-shadow:0 1px 4px #0008}
+.royal-hud .die.selected .die-illustration{filter:drop-shadow(0 1px 4px #f4c86b66)}
+.royal-hud[data-hud-polish] .rollbar .primary:not(:disabled){background:linear-gradient(110deg,#b38a4e 0%,#f0d7a0 36%,#ffe8b7 48%,#ddba7b 65%,#b48b4e 100%);box-shadow:inset 0 0 0 2px #8f6331,inset 0 0 0 3px #ffedc5a0,0 3px 7px #0007}
+.royal-hud[data-hud-polish] .camera-option.chosen{box-shadow:inset 0 0 0 1px #72552d55,0 0 4px #e2bc6f33}
+.journey-cinema-frame{position:absolute;inset:0;pointer-events:none;z-index:3;opacity:0;--encounter-tint:#d9b773;background:radial-gradient(ellipse at 50% 46%,transparent 48%,#101b194a 82%,#101b1985 100%);box-shadow:inset 0 0 0 1px var(--encounter-tint),inset 0 0 30px #121c1b33}
+.journey-cinema-frame:not([data-cue=step]){opacity:.85}
+.journey-cinema-frame[data-cue=well],.journey-cinema-frame[data-cue=portal],.journey-polished[data-cue=well],.journey-polished[data-cue=portal]{--encounter-tint:#92cbd6}
+.journey-cinema-frame[data-cue=maze],.journey-polished[data-cue=maze]{--encounter-tint:#b4d79a}
+.journey-cinema-frame[data-cue=prison],.journey-cinema-frame[data-cue=danger],.journey-polished[data-cue=prison],.journey-polished[data-cue=danger]{--encounter-tint:#e1a18a}
+.journey-cinema-frame[data-cue=skeleton],.journey-cinema-frame[data-cue=resurrection],.journey-polished[data-cue=skeleton],.journey-polished[data-cue=resurrection]{--encounter-tint:#c2b5ed}
+.journey-cinema-frame[data-cue=garden],.journey-polished[data-cue=garden]{--encounter-tint:#f5d894}
+.journey-polished{--encounter-tint:#d9b773}
+.journey-polished .motion-chapter{position:relative;flex:1;min-width:0;max-width:min(82%,420px);border-color:var(--encounter-tint);border-radius:5px;background:linear-gradient(125deg,#3b4e3a 0%,#1d352b 32%,#142820 100%);box-shadow:inset 0 0 0 2px #15271e,inset 0 0 0 3px #d9b77344,0 4px 15px #0008}
+.journey-polished .journey-kicker{display:flex;justify-content:space-between;align-items:center;gap:5px;color:var(--encounter-tint);font:650 8px/1.1 system-ui;letter-spacing:1.3px}
+.journey-polished .journey-step-count{font-variant-numeric:tabular-nums;letter-spacing:.25px;white-space:nowrap}
+.journey-polished .journey-copy{gap:3px}
+.journey-polished .motion-label{color:var(--encounter-tint);font-size:clamp(15px,4.6vw,19px);text-shadow:0 1px 3px #0008}
+.journey-polished[data-arrived=true]:not([data-cue=step]) .motion-label{color:#fae8c1}
+.journey-polished .motion-caption{font-size:11px;color:#dfc899}
+.journey-polished .journey-detail{font-size:12px;line-height:1.25;color:#faecd3}
+.journey-polished .journey-illustration{flex-basis:54px;width:54px;height:62px;border:1px solid #c5a46d88;border-radius:4px;background:radial-gradient(ellipse,#d1b07535,#13261e);padding:2px}
+.journey-polished .journey-progress{height:3px;background:#0a1a14;border:1px solid #8e78484a}
+.journey-polished .journey-progress i{background:var(--encounter-tint)}
+.journey-polished .motion-skip{flex:0 0 auto;border-color:#c3a36a;background:linear-gradient(145deg,#354a3a,#172c23);box-shadow:inset 0 0 0 2px #13271e;padding-inline:9px}
+.feedback-polished{border-radius:5px;background:radial-gradient(ellipse at 50% 0%,#77623a50,transparent 58%),linear-gradient(155deg,#2c4336,#13261e);box-shadow:inset 0 0 0 3px #14271f,inset 0 0 0 4px #b79a615e,0 8px 26px #0008;max-width:min(88%,320px)}
+.feedback-polished .feedback-caption{letter-spacing:1.8px}
+.feedback-polished .feedback-balance{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 9px;margin:4px 0;color:#e5cfa5;font:600 10px/1.25 system-ui}
+.feedback-balance span{display:inline-flex;align-items:center;gap:3px}
+.feedback-balance .hud-glyph{width:12px;height:12px;color:#d4b77a}
+.feedback-polished .feedback-arrival{padding:4px 0;border-block:1px solid #bca16b44}
+.feedback-polished .feedback-equation{color:#e5d3ac}
+@media(orientation:landscape) and (max-height:500px){.royal-hud[data-hud-polish=gilded-v2] .hud-identity .brand{font-size:13px}.journey-polished .journey-illustration{flex-basis:34px;width:34px;height:39px}.journey-polished .journey-detail{font-size:11px}.journey-polished .motion-label{font-size:15px}}
+@media(max-width:365px){.royal-hud[data-hud-polish=gilded-v2] .hud-identity .brand{font-size:13px;letter-spacing:0}.royal-hud .hud-location{min-width:19px;height:18px;font-size:10px}.journey-polished .journey-illustration{flex-basis:42px;width:42px;height:51px}}
+@media(prefers-reduced-motion:no-preference){
+ .journey-cinema-frame{transition:opacity .24s ease}
+ .journey-polished .motion-chapter{transition:border-color .22s ease}
+ .journey-polished[data-arrived=true]:not([data-cue=step]) .motion-label{animation:director-title .26s ease-out both}
+ .journey-polished[data-arrived=true]:not([data-cue=step]) .journey-illustration:not([hidden]) img{animation:director-portrait .34s cubic-bezier(.2,.8,.2,1) both}
+ .feedback-polished .feedback-balance{animation:director-title .26s .13s ease-out both}
+ @keyframes director-title{from{opacity:.45;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+ @keyframes director-portrait{from{opacity:.15;transform:scale(.91)}to{opacity:1;transform:scale(1)}}
+}
