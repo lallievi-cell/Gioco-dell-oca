@@ -2,7 +2,9 @@ import type {TurnEvent} from '../engine/turn.ts';
 export type Cue='step'|'goose'|'bounce'|'portal'|'resurrection'|'garden'|'seal'|'danger'|'bridge'|'inn'|'well'|'maze'|'prison'|'skeleton';
 export type MotionBeat=Readonly<{position:number;jump:boolean;cue:Cue;duration:number;geese:number}>;
 const priority:Record<Cue,number>={step:0,seal:1,goose:2,bounce:3,bridge:3,inn:3,well:3,maze:3,prison:3,skeleton:4,portal:5,resurrection:6,garden:7,danger:8};
-const duration:Record<Cue,number>={step:88,seal:220,goose:310,bounce:250,portal:350,resurrection:430,garden:520,danger:320,bridge:320,inn:340,well:380,maze:370,prison:400,skeleton:360};
+// Arrival and reading time are separate: ordinary travel can be compressed, never a special encounter.
+const duration:Record<Cue,number>={step:175,seal:1040,goose:1150,bounce:1030,portal:1240,resurrection:1500,garden:1920,danger:1320,bridge:1290,inn:1250,well:1330,maze:1290,prison:1400,skeleton:1350};
+export const CUE_DETAIL:Record<Cue,string>={step:'Avanzamento lungo il sentiero',goose:'Bonus dell’Oca e possibile nuovo salto',bounce:'Il percorso cambia direzione',portal:'Trasferimento alla nuova casella',resurrection:'Ritorno all’inizio della spirale',garden:'Hai raggiunto il Giardino',seal:'Si attiva il potere di un Sigillo',danger:'Il Mietitore ti ha raggiunto',bridge:'Bonus del ponte e possibile passaggio segreto',inn:'La sosta offre una scelta di bonus',well:'Il Pozzo impone un contratto al prossimo lancio',maze:'Il Labirinto modifica il percorso',prison:'La Prigione richiede un riscatto o un contratto',skeleton:'Lo Scheletro può riportarti all’inizio'};
 export const CUE_COPY:Record<Cue,string>={step:'In viaggio',goose:'Salto dell’Oca',bounce:'Rimbalzo',portal:'Passaggio segreto',resurrection:'Resurrezione',garden:'Il Giardino',seal:'Sigillo attivato',danger:'Il Mietitore',bridge:'Il Ponte',inn:'La Locanda',well:'Il Pozzo',maze:'Il Labirinto',prison:'La Prigione',skeleton:'Lo Scheletro'};
 export function motionBeats(start:number,end:number,events:readonly TurnEvent[]):MotionBeat[]{
  const out:{position:number;jump:boolean;cue:Cue;duration:number;geese:number}[]=[];let position=start,geese=0;
@@ -21,7 +23,21 @@ export function motionBeats(start:number,end:number,events:readonly TurnEvent[])
  if(position!==end)push(end);
  return out;
 }
-export function beatTimeline(beats:readonly MotionBeat[],max=2800){
- const total=beats.reduce((n,b)=>n+b.duration,0),scale=total>max?max/total:1;let time=0;
- return beats.map(b=>{const start=time;time+=b.duration*scale;return {...b,start,end:time};});
+export type JourneyBeat=MotionBeat&Readonly<{start:number;arrive:number;end:number}>;
+export function beatTimeline(beats:readonly MotionBeat[],ordinaryBudget=4800):JourneyBeat[]{
+ const ordinary=beats.filter(b=>b.cue==='step').length,stepMs=Math.max(105,Math.min(duration.step,ordinaryBudget/Math.max(1,ordinary)-105));
+ let time=0;
+ return beats.map(b=>{const start=time,special=b.cue!=='step',travel=special?(b.jump?480:Math.min(320,b.duration*.28)):stepMs;
+  const arrive=start+travel;time=start+(special?Math.max(travel+720,b.duration):stepMs+105);
+  return {...b,start,arrive,end:time};});
+}
+export function journeyPose(b:JourneyBeat,elapsed:number,stationary=false){
+ const u=Math.max(0,Math.min(1,(elapsed-b.start)/Math.max(1,b.arrive-b.start))),settled=elapsed>=b.arrive;
+ const smooth=u*u*(3-2*u),travel=stationary?1:b.jump?(u<.52?0:1):smooth;
+ return {travel,settled,hop:stationary||b.jump?0:Math.sin(Math.PI*u)*(b.cue==='goose'?5.0:2.1),alpha:b.jump&&!settled?(.10+.90*Math.abs(2*u-1)):1};
+}
+/** A slow frame or background tab must not skip the reading window of an encounter. */
+export function journeyDelta(ms:number){return Number.isFinite(ms)?Math.max(0,Math.min(100,ms)):0;}
+export function encounterLog(events:readonly TurnEvent[]){
+ return motionBeats(events[0]?.position??0,events.at(-1)?.position??0,events).filter(b=>b.cue!=='step').map(b=>({cell:b.position,cue:b.cue,label:CUE_COPY[b.cue]}));
 }

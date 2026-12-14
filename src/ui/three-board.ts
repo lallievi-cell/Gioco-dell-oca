@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {cameraFrame,orbitPreset,dragOrbit,zoomOrbit,orbitOffset} from './camera-layout.ts';
 import type {CameraMode,OrbitState} from './camera-layout.ts';
+import {journeyDelta} from './cinematic.ts';
 import type {Cue} from './cinematic.ts';
 import {ENCOUNTER_ART,encounterParticle} from './encounter-fx.ts';
 import type {Motif,EncounterArt} from './encounter-fx.ts';
@@ -17,6 +18,7 @@ let cellNumbers:{mesh:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>;n:number;highl
 let environment:T.WebGLRenderTarget|null=null,ambientRaf=0,ambient:T.Points|null=null,lastAmbient=0,animating=false;
 const imageCache=new Map<string,HTMLImageElement>(),sceneTextures=new Map<string,T.Texture>();
 let cameraMode:CameraMode='overview',cameraX=260,cameraY=210,cameraRaf=0,cameraMoving=false;
+let journeyZoom=1,journeyLast=0,journeyShadow=0;
 let orbit:OrbitState=orbitPreset('overview'),orbitRaf=0,dragged=false,ignoreClickUntil=0;
 let leafCancel:(()=>void)|null=null,leafTurning=false;
 let bookStage:T.Group|null=null,worldStage:T.Group|null=null;
@@ -833,7 +835,7 @@ function atmosphere(root:T.Group,art:BoardArt,weather:AtmosphereArt){
 function disposeScene(){
  const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(),textures=new Set<T.Texture>();
  scene?.traverse(o=>{if(o instanceof T.DirectionalLight)o.shadow.dispose();if(o instanceof T.InstancedMesh)o.dispose();if(o instanceof T.Mesh||o instanceof T.Sprite||o instanceof T.Points){if(o instanceof T.Mesh||o instanceof T.Points)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);for(const key of ['map','bumpMap','roughnessMap'] as const){const tex=(m as T.MeshStandardMaterial)[key];if(tex instanceof T.Texture)textures.add(tex);}}}});
- bookStage=null;worldStage=null;cellNumbers=[];livingRigs=[];lastLiving=0;sceneTextures.clear();textures.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());geometries.forEach(x=>x.dispose());scene=null;pawn=null;pawnBody=null;camera=null;fx=null;ambient=null;waterShaders=[];encounterSlots=[];encounterCursor=0;encounterTextures.forEach(t=>{if(!textures.has(t))t.dispose();});encounterTextures.clear();pawnLegs=[];pawnWings=[];pawnArms=[];glowMeshes=[];destinationGlow=null;arrivalGlow=null;picks=[];
+ journeyZoom=1;journeyLast=0;journeyShadow=0;bookStage=null;worldStage=null;cellNumbers=[];livingRigs=[];lastLiving=0;sceneTextures.clear();textures.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());geometries.forEach(x=>x.dispose());scene=null;pawn=null;pawnBody=null;camera=null;fx=null;ambient=null;waterShaders=[];encounterSlots=[];encounterCursor=0;encounterTextures.forEach(t=>{if(!textures.has(t))t.dispose();});encounterTextures.clear();pawnLegs=[];pawnWings=[];pawnArms=[];glowMeshes=[];destinationGlow=null;arrivalGlow=null;picks=[];
 }
 export function detach(){leafCancel?.();revision++;cancelAnimationFrame(orbitRaf);orbitRaf=0;touches.clear();dragged=false;cancelAnimationFrame(raf);cancelAnimationFrame(ambientRaf);cancelAnimationFrame(cameraRaf);cameraMoving=false;animating=false;observer?.disconnect();observer=null;host?.classList.remove('three-ready');if(host?.dataset.renderer==='three-webgl')host.dataset.renderer='svg';renderer?.domElement.remove();disposeScene();host=null;source=null;}
 function targetCamera(){
@@ -842,7 +844,7 @@ function targetCamera(){
  const top=shell?.querySelector('.hud-top')?.getBoundingClientRect(),bottom=shell?.querySelector('.hud-bottom')?.getBoundingClientRect(),side=!!top&&!!bottom&&top.right<bottom.left;
  const frame=cameraFrame(w,h,top&&!side?Math.max(0,top.bottom-rect.top+9):0,bottom&&!side?Math.max(0,rect.bottom-bottom.top+9):0,cameraMode,side?top!.right-rect.left+6:0,side?rect.right-bottom!.left+6:0);
  const p=world(cameraX,cameraY),cx=cameraMode==='overview'?0:p.x,cz=cameraMode==='overview'?0:p.z;
- const target=camera.clone();Object.assign(target,{left:frame.left,right:frame.right,top:frame.top,bottom:frame.bottom,zoom:cameraMode==='overview'?1:orbit.zoom});
+ const target=camera.clone();Object.assign(target,{left:frame.left,right:frame.right,top:frame.top,bottom:frame.bottom,zoom:cameraMode==='overview'?1:T.MathUtils.clamp(orbit.zoom*journeyZoom,.65,2.4)});
  const offset=orbitOffset(orbit,Math.hypot(frame.angle,frame.depth)),lookY=cameraMode==='cinema'?.35:cameraMode==='focus'?.23:0;
  target.position.set(cx+offset[0],lookY+offset[1],cz+offset[2]);target.lookAt(cx,lookY,cz);return target;
 }
@@ -962,9 +964,34 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
 }
 export function active(svg:SVGSVGElement){return source===svg&&!!pawn&&host?.dataset.renderer==='three-webgl';}
 function idOffset(){return host?.dataset.pawnModel==='P01'?Math.PI/2:0;}
-export function move(x:number,y:number,alpha:number,hop:number,burst:boolean){
- if(!pawn)return;if(renderer)renderer.shadowMap.needsUpdate=true;const p=world(x,y+11+hop,hop*.075);if(pawnBody){const dx=p.x-pawn.position.x,dz=p.z-pawn.position.z;const travel=Math.hypot(dx,dz);if(travel>.003){const heading=Math.atan2(dx,dz),delta=Math.atan2(Math.sin(heading-pawnHeading),Math.cos(heading-pawnHeading));pawnHeading+=delta*.38;stride+=travel*19;}pawnBody.rotation.y=pawnHeading-(idOffset());const gait=reducedMotion?0:Math.sin(stride)*.35;for(let i=0;i<pawnLegs.length;i++){pawnLegs[i].rotation.x=0;pawnLegs[i].rotation.z=0;if(idOffset())pawnLegs[i].rotation.z=gait*(i?1:-1);else pawnLegs[i].rotation.x=gait*(i?1:-1);}for(let i=0;i<pawnWings.length;i++)pawnWings[i].rotation.x=(i?1:-1)*Math.min(.7,hop*.035)*(reducedMotion?0:1);for(let i=0;i<pawnArms.length;i++){pawnArms[i].rotation.x=-gait*(i?1:-1)*.52;pawnArms[i].rotation.z=(i?1:-1)*(.23+Math.min(.11,hop*.007)*(reducedMotion?0:1));}pawnBody.position.y=reducedMotion?0:Math.abs(Math.sin(stride))*.017;}pawn.position.copy(p);pawn.scale.setScalar(Math.max(.8,alpha));if(fx){fx.position.copy(p);fx.position.y=.28;fx.visible=burst;}if(focus){cameraX=x;cameraY=y+11+hop;updateCamera();}else draw();
+/** Follow the ground, not the hopping body. The camera looks ahead to the next
+ * destination, then settles on the actual landmark; the player's orbit is never mutated. */
+export function move(x:number,y:number,alpha:number,hop:number,burst:boolean,journey?:{x:number;y:number;special:boolean;settled:boolean;cell:number}){
+ if(!pawn)return;
+ const now=performance.now(),dt=journeyLast?journeyDelta(now-journeyLast):16;journeyLast=now;
+ if(renderer&&now-journeyShadow>=90){renderer.shadowMap.needsUpdate=true;journeyShadow=now;}
+ const p=world(x,y+11+hop,hop*.052);
+ if(pawnBody){
+  const dx=p.x-pawn.position.x,dz=p.z-pawn.position.z,travel=Math.hypot(dx,dz),moving=travel>.003;
+  if(moving){const heading=Math.atan2(dx,dz),delta=Math.atan2(Math.sin(heading-pawnHeading),Math.cos(heading-pawnHeading));pawnHeading+=delta*(1-Math.exp(-dt/85));if(alpha>.45)stride+=Math.min(travel,.16)*19;}
+  pawnBody.rotation.y=pawnHeading-idOffset();
+  const gait=reducedMotion||!moving?0:Math.sin(stride)*.26;
+  for(let i=0;i<pawnLegs.length;i++){pawnLegs[i].rotation.x=0;pawnLegs[i].rotation.z=0;if(idOffset())pawnLegs[i].rotation.z=gait*(i?1:-1);else pawnLegs[i].rotation.x=gait*(i?1:-1);}
+  for(let i=0;i<pawnWings.length;i++)pawnWings[i].rotation.x=(i?1:-1)*Math.min(.5,hop*.035)*(reducedMotion?0:1);
+  for(let i=0;i<pawnArms.length;i++){pawnArms[i].rotation.x=-gait*(i?1:-1)*.52;pawnArms[i].rotation.z=(i?1:-1)*(.23+Math.min(.11,hop*.007)*(reducedMotion?0:1));}
+  pawnBody.position.y=reducedMotion||!moving?0:Math.abs(Math.sin(stride))*.012;
+ }
+ pawn.position.copy(p);pawn.scale.setScalar(Math.max(.12,alpha));
+ if(fx){fx.position.copy(p);fx.position.y=.28;fx.visible=!!journey?.special&&journey.settled;}
+ if(journey&&host){host.dataset.journeyCell=String(journey.cell);host.dataset.journeyCamera=journey.special&&journey.settled?'hold':'track';}
+ if(focus){
+  const groundY=y+11+hop,lead=journey?.settled?1:.23;
+  const tx=journey?T.MathUtils.lerp(x,journey.x,lead):x,ty=journey?T.MathUtils.lerp(groundY,journey.y,lead):groundY;
+  const blend=1-Math.exp(-dt/(journey?.settled?105:145));
+  cameraX=T.MathUtils.lerp(cameraX,tx,blend);cameraY=T.MathUtils.lerp(cameraY,ty,blend);
+  journeyZoom=T.MathUtils.lerp(journeyZoom,journey?.special&&journey.settled?1.12:1,blend);updateCamera();
+ }else draw();
 }
 export function animate(duration:number,update:(p:number)=>void){
- cancelAnimationFrame(raf);animating=true;const start=performance.now();let stopped=false;const tick=(now:number)=>{if(stopped)return;const p=Math.max(0,Math.min(1,(now-start)/duration));update(p);if(p<1&&!stopped)raf=requestAnimationFrame(tick);else animating=false;};raf=requestAnimationFrame(tick);return ()=>{stopped=true;animating=false;cancelAnimationFrame(raf);};
+ cancelAnimationFrame(raf);animating=true;journeyLast=0;journeyShadow=0;let previous=performance.now(),elapsed=0,stopped=false;const tick=(now:number)=>{if(stopped)return;elapsed+=document.hidden?0:journeyDelta(now-previous);previous=now;const p=Math.min(1,elapsed/Math.max(1,duration));update(p);if(p<1&&!stopped)raf=requestAnimationFrame(tick);else animating=false;};raf=requestAnimationFrame(tick);return ()=>{stopped=true;animating=false;journeyZoom=1;journeyLast=0;cancelAnimationFrame(raf);};
 }

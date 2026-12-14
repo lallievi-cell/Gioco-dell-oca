@@ -156,7 +156,8 @@ try{
   assert.equal(await page.locator('.dice-3d-canvas').count(),1);
   await page.screenshot({path:'reports/screenshots/roll-'+width+'x'+height+'.png'});
   await page.locator('[data-action="confirm"]').click();
-  await page.waitForFunction(()=>!document.querySelector('.motion-stage'));
+  if(await page.locator('.journey-stage').count()){assert.ok(await page.locator('.journey-stage .motion-skip').isVisible());assert.ok(await page.locator('.journey-progress').isVisible());}
+  await page.waitForFunction(()=>!document.querySelector('.motion-stage'),{},{timeout:60000});
   for(let i=0;i<8;i++){const choice=page.locator('[data-action^="choice:"]').first();if(!await choice.count())break;await choice.click();await page.waitForFunction(()=>!document.querySelector('.motion-stage'));}
   await page.screenshot({path:'reports/screenshots/game-'+width+'x'+height+'.png'});
   // Wait for cosmetic count-up, then compare the DOM to the persisted real score.
