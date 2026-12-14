@@ -150,3 +150,19 @@ test('eight restoration finishes stay within conservative PBR and microrelief ra
 test('analytic water reflection is bounded and increases at grazing angles',()=>{
  for(const p of ATELIER_SURFACES){const a=waterFresnel(1,p.waterReflection,.9),b=waterFresnel(.5,p.waterReflection,.9),c=waterFresnel(0,p.waterReflection,.9);assert.ok(a>0&&a<b&&b<c&&c<=.48);}
 });
+
+import {CHAPTER_VISTAS,vistaForRound,vistaFootprint} from '../src/ui/board-art.ts';
+test('eight unique scenic landmarks fit their existing clearings without blocking route or number plaques',()=>{
+ assert.equal(CHAPTER_VISTAS.length,8);assert.equal(new Set(CHAPTER_VISTAS.map(v=>v.name)).size,8);
+ for(let round=1;round<=8;round++){
+  const vista=vistaForRound(round);assert.equal(vista,CHAPTER_VISTAS[round-1]);assert.ok(vista.parts.length>=8&&vista.parts.length<=18);
+  let budget=0,extent=0;
+  for(const p of vista.parts){assert.ok([p.x,p.y,p.z,p.w,p.h,p.d].every(Number.isFinite));assert.ok(p.w>0&&p.h>0&&p.d>0&&p.y-p.h/2>=-1e-8&&p.y+p.h/2<=.95);extent=Math.max(extent,vistaFootprint(p));budget+=p.shape==='column'?72:p.shape==='box'?12:8;}
+  assert.ok(extent<=.65&&budget<=1000);
+  for(const mirror of [false,true]){const points=routePoints(mirror),route=routeSamples(points),site=scenicSites(route,round)[0],r=site.radius*extent;
+   assert.ok(route.every(p=>Math.hypot(p.x-site.x,p.y-site.y)>=r+25));
+   assert.ok(numberPlaques(points).every(p=>Math.hypot(p.x-site.x,p.y-site.y)>=r+3));
+  }
+ }
+ assert.equal(vistaForRound(NaN),CHAPTER_VISTAS[0]);assert.equal(vistaForRound(999),CHAPTER_VISTAS[7]);
+});

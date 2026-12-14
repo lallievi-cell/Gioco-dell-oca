@@ -302,3 +302,23 @@ export function waterFresnel(cosine:number,reflection:number,gloss:number){
  const clamp=(n:number)=>Math.max(0,Math.min(1,Number.isFinite(n)?n:0));
  return (.02+.98*Math.pow(1-clamp(cosine),5))*clamp(reflection)*clamp(gloss);
 }
+
+/** One handcrafted scenic landmark per chapter. Coordinates and dimensions are
+ * fractions of the existing clearing radius, independent of engine cells. */
+type VistaMaterial='stone'|'brass'|'leaf'|'accent';
+export type VistaPart=Readonly<{shape:'box'|'column'|'gem';material:VistaMaterial;x:number;y:number;z:number;w:number;h:number;d:number}>;
+const vb=(material:VistaMaterial,x:number,y:number,z:number,w:number,h:number,d:number):VistaPart=>({shape:'box',material,x,y,z,w,h,d});
+const vc=(material:VistaMaterial,x:number,y:number,z:number,r:number,h:number):VistaPart=>({shape:'column',material,x,y,z,w:r*2,h,d:r*2});
+const vg=(material:VistaMaterial,x:number,y:number,z:number,w:number,h:number,d:number):VistaPart=>({shape:'gem',material,x,y,z,w,h,d});
+export const CHAPTER_VISTAS:readonly Readonly<{name:string;parts:readonly VistaPart[]}>[]=[
+ {name:'sun-gate',parts:[vb('stone',0,.055,0,.78,.11,.44),vb('brass',0,.12,0,.72,.025,.40),...[-1,1].flatMap(s=>[vb('stone',s*.25,.35,0,.14,.45,.16),vb('brass',s*.25,.59,0,.18,.035,.20),vb('stone',s*.25,.15,0,.20,.06,.22)]),vb('stone',0,.64,0,.69,.085,.20),vb('brass',0,.70,0,.58,.035,.17),vg('accent',0,.80,0,.16,.17,.13)]},
+ {name:'emerald-pergola',parts:[vc('stone',0,.055,0,.39,.11),...[-1,1].flatMap(x=>[-1,1].flatMap(z=>[vc('stone',x*.23,.32,z*.20,.05,.43),vc('brass',x*.23,.55,z*.20,.075,.05)])),...[-1,1].map(s=>vb('stone',s*.23,.60,0,.09,.08,.54)),...[-1,0,1].map(s=>vb('leaf',0,.67,s*.17,.58,.085,.12)),vg('accent',0,.76,0,.14,.14,.14)]},
+ {name:'silver-pavilion',parts:[vc('stone',0,.055,0,.37,.11),vc('brass',0,.125,0,.31,.03),...[-1,1].flatMap(x=>[-1,1].map(z=>vc('stone',x*.19,.34,z*.19,.045,.41))),vc('stone',0,.59,0,.32,.075),vg('stone',0,.71,0,.68,.21,.68),vg('brass',0,.85,0,.105,.13,.105)]},
+ {name:'amber-watchtower',parts:[vb('stone',0,.06,0,.67,.12,.58),vb('stone',0,.34,0,.40,.48,.40),...[-1,1].map(s=>vb('brass',s*.13,.43,.207,.04,.17,.025)),vb('brass',0,.59,0,.49,.055,.49),vb('stone',0,.64,0,.45,.055,.45),...[-1,1].flatMap(x=>[-1,1].map(z=>vb('stone',x*.18,.73,z*.18,.11,.16,.11))),vg('accent',0,.80,0,.14,.15,.14)]},
+ {name:'mist-cairn',parts:[vc('stone',0,.05,0,.40,.10),...[-1,1].flatMap(s=>[vb('stone',s*.23,.30,0,.16,.46,.20),vb('stone',s*.23,.55,0,.19,.09,.23)]),vb('stone',0,.63,0,.67,.12,.25),vb('brass',0,.70,0,.39,.025,.18),vg('accent',0,.35,0,.12,.21,.12),...[-1,1].map(s=>vg('stone',0,.20,s*.29,.14,.22,.14))]},
+ {name:'cinder-forge',parts:[vc('stone',0,.06,0,.38,.12),vb('stone',0,.29,-.13,.53,.34,.23),...[-1,1].map(s=>vb('stone',s*.23,.30,.08,.11,.36,.25)),vb('brass',0,.49,0,.57,.065,.44),vb('stone',0,.59,-.10,.23,.18,.22),vb('brass',0,.70,-.10,.27,.045,.27),vg('accent',0,.22,.08,.20,.23,.17),...[-1,1].map(s=>vg('accent',s*.17,.15,.20,.09,.13,.09))]},
+ {name:'lunar-observatory',parts:[vc('stone',0,.065,0,.37,.13),vc('brass',0,.15,0,.31,.04),vc('stone',0,.31,0,.10,.29),vc('stone',0,.49,0,.22,.075),...[-1,1].flatMap(s=>[vb('brass',s*.17,.59,0,.035,.23,.045),vb('brass',s*.11,.72,0,.13,.035,.045)]),vg('accent',0,.65,0,.15,.23,.15),...[-1,0,1].map(s=>vb('brass',s*.13,.19,.22,.035,.025,.055))]},
+ {name:'stellar-altar',parts:[vc('stone',0,.065,0,.39,.13),vc('brass',0,.15,0,.33,.04),...[-1,1].flatMap(x=>[-1,1].flatMap(z=>[vc('stone',x*.22,.35,z*.22,.045,.38),vg('brass',x*.22,.59,z*.22,.11,.13,.11)])),vc('stone',0,.29,0,.115,.22),vg('accent',0,.58,0,.25,.40,.25),vg('brass',0,.81,0,.095,.105,.095)]}
+];
+export function vistaForRound(round:number){return CHAPTER_VISTAS[Math.max(0,Math.min(7,Math.floor(Number.isFinite(round)?round:1)-1))];}
+export function vistaFootprint(p:VistaPart){return Math.hypot(p.x,p.z)+(p.shape==='column'?p.w/2:Math.hypot(p.w,p.d)/2);}

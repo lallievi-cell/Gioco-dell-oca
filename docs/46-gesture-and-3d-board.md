@@ -198,3 +198,6 @@ Contextual encounter light accents coordinated with the existing journey timelin
 
 ## Alpha 0.44.8 — Cinematic Lighting VI
 Resource lifecycle cleanup for all used material maps and cached encounter textures. Actual renderer counters sampled from existing draws, with no new render pass. Browser check asserts real light count and shadow casters, logs render metrics, captures ephemeral recovery reward at insertion without weakening its checks. Previous mobile suite failed the transient reward lookup; fix requires rerun. No mechanics/save changes. Visual/native-device acceptance still open.
+
+## Alpha 0.44.9 — Living Worlds I
+Eight handcrafted chapter vistas: sun gate, emerald pergola, silver pavilion, amber watchtower, mist cairn, cinder forge, lunar observatory and stellar altar. One primary clearing per chapter, existing material batches and pop-up animation; other clearings retain previous features. Bounded geometry, no new textures/lights or gameplay changes. Unit tests and browser markers; device acceptance pending.
