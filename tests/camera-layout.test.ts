@@ -89,3 +89,20 @@ test('arrival camera snapshot is accepted only for the same completed board and 
  for(const b of [{...a,round:'2'},{...a,mirror:'true'},{...a,mode:'cinema' as const},{...a,position:7}])assert.equal(canHandoff(a,b,true),false);
  assert.equal(canHandoff({...a,position:-1},{...a,position:-1},true),false);
 });
+
+import {blendProjection,plaqueVisibility} from '../src/ui/camera-layout.ts';
+test('book handoff reaches an exact endpoint even for floating-point start fractions',()=>{
+ for(const kind of ['opening','chapter'] as const){assert.equal(bookCameraProgress(kind,1),1);assert.equal(bookCameraProgress(kind,1.01),1);assert.equal(bookCameraProgress(kind,NaN),0);}
+});
+test('projection blend keeps HUD aim between endpoints and never overshoots',()=>{
+ const a={...zoomedProjection(cameraFrame(390,844,100,220,'overview'),1),zoom:1},b={...zoomedProjection(cameraFrame(390,844,170,100,'cinema'),2.1),zoom:2.1};
+ const anchor=(p:typeof a)=>(p.top+p.bottom)/(p.top-p.bottom)*p.zoom;
+ assert.deepEqual(blendProjection(a,b,0),a);assert.deepEqual(blendProjection(a,b,1),b);
+ for(let i=0;i<=100;i++){const t=i/100,p=blendProjection(a,b,t);assert.ok(Math.abs(anchor(p)-(anchor(a)+(anchor(b)-anchor(a))*t))<1e-10);assert.ok(p.right>p.left&&p.top>p.bottom&&p.zoom>=1);}
+});
+test('number plaques preserve important cells and fade peripheral labels at high zoom',()=>{
+ assert.deepEqual(plaqueVisibility(1000,'focus',2,true),{visible:true,opacity:1});
+ assert.deepEqual(plaqueVisibility(1000,'overview',1,false),{visible:true,opacity:.92});
+ assert.ok(plaqueVisibility(70,'focus',1,false).opacity>plaqueVisibility(70,'focus',1.7,false).opacity);
+ assert.equal(plaqueVisibility(200,'cinema',1,false).visible,false);
+});

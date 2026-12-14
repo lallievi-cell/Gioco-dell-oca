@@ -126,7 +126,32 @@ export type CameraIdentity=Readonly<{round:string;mirror:string;mode:CameraMode;
 export function canHandoff(from:CameraIdentity,to:CameraIdentity,completed:boolean){
  return completed&&from.round===to.round&&from.mirror===to.mirror&&from.mode===to.mode&&from.position===to.position&&Number.isInteger(to.position)&&to.position>=0&&to.position<=63;
 }
-export function cameraEase(p:number){const u=clamp(Number.isFinite(p)?p:0,0,1);return u*u*u*(u*(u*6-15)+10);}
+export function cameraEase(p:number){const u=clamp(Number.isFinite(p)?p:0,0,1);return u===0||u===1?u:clamp(u*u*u*(u*(u*6-15)+10),0,1);}
 export function bookCameraProgress(kind:'opening'|'chapter',p:number){
- return cameraEase((p-(kind==='opening'?.80:.68))/(kind==='opening'?.20:.32));
+ if(p>=1)return 1;
+ const start=kind==='opening'?.80:.68;
+ return cameraEase((p-start)/(1-start));
+}
+
+/** Interpolate effective orthographic bounds, not pre-zoom bounds: HUD-safe aim
+ * stays between its endpoint screen positions throughout a transition. */
+export type ProjectionPose=Readonly<{left:number;right:number;top:number;bottom:number;zoom:number}>;
+export function blendProjection(a:ProjectionPose,b:ProjectionPose,t:number):ProjectionPose{
+ const u=clamp(Number.isFinite(t)?t:0,0,1);if(u===0)return a;if(u===1)return b;
+ const lerp=(x:number,y:number)=>x+(y-x)*u;
+ const zoom=lerp(a.zoom,b.zoom);
+ const axis=(lo:'left'|'bottom',hi:'right'|'top')=>{
+  const spanA=(a[hi]-a[lo])/a.zoom,spanB=(b[hi]-b[lo])/b.zoom;
+  const span=lerp(spanA,spanB)*zoom;
+  const centreA=(a[hi]+a[lo])/(a[hi]-a[lo])*a.zoom,centreB=(b[hi]+b[lo])/(b[hi]-b[lo])*b.zoom;
+  const centre=lerp(centreA,centreB)*span/(2*zoom);return [centre-span/2,centre+span/2];
+ };
+ const [left,right]=axis('left','right'),[bottom,top]=axis('bottom','top');return {left,right,top,bottom,zoom};
+}
+export function plaqueVisibility(distance:number,mode:CameraMode,zoom:number,highlight:boolean){
+ if(highlight)return {visible:true,opacity:1};
+ if(mode==='overview')return {visible:true,opacity:.92};
+ const radius=124/clamp(Number.isFinite(zoom)?zoom:1,.85,1.8);
+ const fade=1-smooth01((distance-radius*.62)/(radius*.38));
+ return {visible:distance<radius,opacity:.88*fade};
 }

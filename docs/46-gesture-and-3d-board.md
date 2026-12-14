@@ -177,3 +177,6 @@ A turn camera stage links grip, roll, result and journey. The same wider board f
 
 ## Alpha 0.44.1 — Camera Director V
 Book opening and chapter turning gradually blend back to the selected camera before the animation ends; normal completed journeys returning to prep carry the actual last camera across scene reconstruction and ease to the resting view. No new render loop for book sequences, no new scene duplication, no save or engine changes. Skip/recovery do not carry a snapshot. Tests cover easing and snapshot matching; native visual and full mobile validation remain open.
+
+## Alpha 0.44.2 — Camera Director VI
+Repair floating-point endpoint in book transition without weakening the assertion. Correct orthographic projection blending under simultaneous zoom, keep number plaques aligned to parallel viewing rays, smoothly fade distant plaques and retain highlighted/actual journey cell. Avoid redundant buffer resizing and stale camera handoffs. No new render passes, gameplay or save changes. Audit implementation complete; CI, full mobile and visual acceptance still required.
