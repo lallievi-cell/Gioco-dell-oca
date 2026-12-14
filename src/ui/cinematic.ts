@@ -47,3 +47,12 @@ export function encounterLog(events:readonly TurnEvent[]){
 export function journeyWatchdogMs(duration:number){
  return Math.max(12000,Math.min(120000,Math.max(0,Number.isFinite(duration)?duration:0)*3+4000));
 }
+
+/** Emergency SVG playback can use bigger frame intervals than Three, but never
+ * skip an arrival or cross an entire reading window in one frame. */
+export function recoveredJourneyTime(elapsed:number,delta:number,beats:readonly JourneyBeat[],duration:number){
+ const step=Math.max(0,Math.min(250,Number.isFinite(delta)?delta:0));
+ const beat=beats.find(b=>elapsed<b.end);
+ const boundary=beat?(elapsed<beat.arrive?beat.arrive:beat.end):duration;
+ return Math.min(duration,boundary,elapsed+step);
+}
