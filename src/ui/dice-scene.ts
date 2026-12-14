@@ -58,11 +58,11 @@ function mountWebGL(host:HTMLElement,dice:readonly VisualDie[],animate:boolean,o
   rim(-3.88,0,.2,5);rim(3.88,0,.2,5);rim(0,-2.48,7.8,.2);rim(0,2.48,7.8,.2);
   const trimMat=new THREE.MeshStandardMaterial({color:0xb89556,metalness:.7,roughness:.35});for(const [x,z,w,depth] of [[-3.74,0,.038,4.65],[3.74,0,.038,4.65],[0,-2.34,7.46,.038],[0,2.34,7.46,.038]]){const trim=new THREE.Mesh(new THREE.BoxGeometry(w,.025,depth),trimMat);trim.position.set(x,.025,z);scene.add(trim);}
   const groups=dice.map(d=>makeDie(d));groups.forEach(g=>scene!.add(g));
-  let held:readonly HeldPose[]=heldPoses(dice.map(d=>d.id),null);const snapshot=()=>held;
+  let held:readonly HeldPose[]=heldPoses(dice.map(d=>d.id),null);const snapshot=()=>held;let holdQueued=false;
   const release=dice.map(d=>gesture?.held?.find(p=>p.id===d.id));
   host.dataset.diceRenderer='three-webgl';
   function draw(){renderer!.render(scene!,camera);}
-  function hold(input:HoldInput|null){if(!interactive||disposed)return;held=heldPoses(dice.map(d=>d.id),input);groups.forEach((g,i)=>{g.position.set(...held[i].position);g.quaternion.set(...held[i].quaternion);});host.dataset.grabbed=String(!!input);host.dataset.heldPose=JSON.stringify(held.map(p=>p.position));draw();}
+  function hold(input:HoldInput|null){if(!interactive||disposed)return;held=heldPoses(dice.map(d=>d.id),input);groups.forEach((g,i)=>{g.position.set(...held[i].position);g.quaternion.set(...held[i].quaternion);});host.dataset.grabbed=String(!!input);host.dataset.heldPose=JSON.stringify(held.map(p=>p.position));if(!holdQueued){holdQueued=true;raf=requestAnimationFrame(()=>{holdQueued=false;if(!disposed)draw();});}}
   // Final close-up: preserve perspective and fit every die, including separated dice.
   const destination=sim?sim.frames.at(-1)!.map(p=>p.position):dice.map((_,i)=>[(i-(dice.length-1)/2)*1.65,.5,0]);
   const minX=Math.min(...destination.map(p=>p[0])),maxX=Math.max(...destination.map(p=>p[0])),minZ=Math.min(...destination.map(p=>p[2])),maxZ=Math.max(...destination.map(p=>p[2]));
@@ -75,7 +75,7 @@ function mountWebGL(host:HTMLElement,dice:readonly VisualDie[],animate:boolean,o
    focus(1);host.dataset.topIndices=groups.map(g=>topIndex(g.quaternion)).join(',');
    host.dataset.diceSettled='true';draw();finish();
   }
-  if(interactive){hold(null);onDone();return {dispose,skip:()=>{},hold,snapshot};}
+  if(interactive){hold(null);draw();onDone();return {dispose,skip:()=>{},hold,snapshot};}
   if(!animate){final();return {dispose,skip:final,hold,snapshot};}
   const start=performance.now(),duration=1900;let previousY=groups.map(()=>2),previousImpact=-100;
   groups.forEach((g,i)=>{const pose=playbackPose(sim!,i,0,release[i]);g.position.copy(pose.position);g.quaternion.copy(pose.quaternion);});if(gesture?.held)host.dataset.launchFrom=JSON.stringify(groups.map(g=>g.position.toArray()));draw();

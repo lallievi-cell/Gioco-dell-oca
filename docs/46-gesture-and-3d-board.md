@@ -30,3 +30,5 @@ Ordered movement cues are derived from actual turn event stream, preserving repe
 
 ## Alpha 0.38.2 — Direct manipulation
 Removed directional arrow and canvas displacement. Pointer capture lifts and moves individual cube meshes in both renderers, rotation driven by travel. Release uses recent swipe, carries each visible held pose to the simulation; a short cosmetic interpolation bridges held orientation to the predetermined outcome's cube symmetry. Engine RNG unchanged. Stationary release/cancellation does not commit a roll. Matching tray heights and textured felt/wood/brass rim. Accessible button retained. Tests verify held poses and pre-release state. Native touch visual review outstanding.
+
+Alpha 0.38.3: keeps grab/rolling panels aligned to a common top anchor and identical tray dimensions. Input timestamps come from pointer events; WebGL held-frame rendering is coalesced to animation frames. Browser test compares tray screen coordinates across release and sends native emulated touchStart/touchMove/touchCancel/touchEnd to compatible renderer. The real-device interaction still needs human review.

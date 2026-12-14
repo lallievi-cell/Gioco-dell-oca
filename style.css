@@ -556,3 +556,8 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 @media(prefers-reduced-motion:no-preference){.feedback-relic{animation:relic-reveal .32s ease-out var(--reveal) both}@keyframes relic-reveal{from{opacity:0;transform:translateY(7px) scale(.86)}to{opacity:1;transform:none}}.chapter-arrival{animation:chapter-appear 1.8s ease-in-out both}@keyframes chapter-appear{0%{opacity:0;transform:translate(-50%,-44%)}16%,78%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(-50%,-53%)}}}
 
 .throw-pad{height:clamp(150px,27vh,238px);border-color:#c3a36a;box-shadow:inset 0 0 0 2px #3a2a19,0 6px 16px #0005}.throw-preview{transition:none;transform:none!important}.throw-label{font-size:10px;letter-spacing:1px;background:linear-gradient(90deg,transparent,#142a23d9 20%,#142a23d9 80%,transparent);padding:4px 8px;bottom:5px}.throw-pad.aiming .throw-label{color:#ffe7a4}.throw-instruction{font:13px/1.35 system-ui;color:#5e4731}
+
+/* Keep the tray fixed in screen space from grab to the first rolling frame. */
+.modal:has(.throw-pad),.modal:has(.dice-stage){align-items:flex-start;padding-top:max(12px,calc((100dvh - 570px)/2),env(safe-area-inset-top));padding-bottom:10px}
+.modal:has(.throw-pad)>.panel,.modal:has(.dice-stage)>.panel{max-height:100%;width:100%;max-width:540px}
+.throw-pad{margin:3px 0 5px;border-radius:8px;flex-shrink:0}.panel:has(.throw-pad) h2,.panel:has(.dice-stage) h2{margin-bottom:10px;line-height:1.2}.panel:has(.throw-pad) .throw-instruction{margin:8px 0 4px}.throw-actions{margin-top:7px}
