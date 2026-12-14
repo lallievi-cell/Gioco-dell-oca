@@ -4,7 +4,13 @@ import type {ThrowGesture,HoldInput,HeldPose} from './throw-gesture.ts';
 // The engine uses opposite(index) = 5-index. This is the permanent face layout.
 export const NORMALS=[[0,1,0],[1,0,0],[0,0,1],[0,0,-1],[-1,0,0],[0,-1,0]] as const;
 export type Pose={position:[number,number,number];quaternion:[number,number,number,number]};
-export type Throw={frames:Pose[][];offsets:Quaternion[];topIndices:number[]};
+export type DiceImpact=Readonly<{frame:number;strength:number;kind:'floor'|'rim'|'dice'}>;
+export type Throw={frames:Pose[][];offsets:Quaternion[];topIndices:number[];impacts:DiceImpact[]};
+/** Pick the strongest new collision, even when playback skips rendered frames. */
+export function impactBetween(sim:Throw,from:number,to:number):DiceImpact|undefined{
+ const end=sim.frames.length-1,lo=Math.max(from,to-.12)*end,hi=to*end;
+ let best:DiceImpact|undefined;for(const hit of sim.impacts)if(hit.frame>lo&&hit.frame<=hi&&(!best||hit.strength>best.strength))best=hit;return best;
+}
 const up=new Vector3(0,1,0);
 const normal=(i:number)=>new Vector3(...NORMALS[i]);
 export function topIndex(q:Quaternion):number{
@@ -41,23 +47,31 @@ function attempt(count:number,seed:number,gesture?:ThrowGesture){
   if(held)body.quaternion.set(...held.quaternion);else body.quaternion.setFromEuler(rnd()*6.28,rnd()*6.28,rnd()*6.28);
   world.addBody(body);return body;
  });
- const frames:Pose[][]=[capture(bodies)];
+ const frames:Pose[][]=[capture(bodies)];const impacts:DiceImpact[]=[];let frame=1;
+ // Cannon emits contact-begin events before solving the collision. Ignore resting chatter.
+ for(const body of bodies)body.addEventListener('collide',(e:{body:Body;contact:{getImpactVelocityAlongNormal():number}})=>{
+  const other=e.body;if(other.mass>0&&body.id>other.id)return;
+  const speed=Math.abs(e.contact.getImpactVelocityAlongNormal());if(!Number.isFinite(speed)||speed<.85)return;
+  const kind=other.mass>0?'dice':other.position.y<0?'floor':'rim';
+  const strength=Math.min(1,speed/9),hit:DiceImpact={frame,strength,kind};const last=impacts.at(-1);
+  if(last&&last.frame===frame&&last.kind===kind){if(strength>last.strength)impacts[impacts.length-1]=hit;}else impacts.push(hit);
+ });
  for(let i=0;i<360;i++){
-  world.step(1/120);world.step(1/120);frames.push(capture(bodies));
-  if(i>=100&&bodies.every(b=>b.position.y<.56&&b.velocity.length()<.10&&b.angularVelocity.length()<.12&&normal(topIndex(new Quaternion(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w))).applyQuaternion(new Quaternion(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w)).y>.997))return frames;
+  frame=i+1;world.step(1/120);world.step(1/120);frames.push(capture(bodies));
+  if(i>=100&&bodies.every(b=>b.position.y<.56&&b.velocity.length()<.10&&b.angularVelocity.length()<.12&&normal(topIndex(new Quaternion(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w))).applyQuaternion(new Quaternion(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w)).y>.997))return {frames,impacts};
  }
  return null;
 }
 export function simulateThrow(indices:readonly number[],seed=9137,gesture?:ThrowGesture):Throw|null{
  if(indices.length<1||indices.length>3||indices.some(i=>!Number.isInteger(i)||i<0||i>5))throw RangeError('dice');
- let frames:Pose[][]|null=null;
- for(let i=0;i<4&&!frames;i++)frames=attempt(indices.length,seed+Math.imul(i,7919),gesture);
- if(!frames)return null;
+ let result:ReturnType<typeof attempt>=null;
+ for(let i=0;i<4&&!result;i++)result=attempt(indices.length,seed+Math.imul(i,7919),gesture);
+ if(!result)return null;const {frames,impacts}=result;
  const last=frames.at(-1)!;
  const offsets=last.map((p,i)=>faceOffset(new Quaternion(...p.quaternion),indices[i]));
  const topIndices=last.map((p,i)=>topIndex(new Quaternion(...p.quaternion).multiply(offsets[i])));
  if(topIndices.some((v,i)=>v!==indices[i]))throw Error('wrong die face');
- return {frames,offsets,topIndices};
+ return {frames,offsets,topIndices,impacts};
 }
 export function restingQuaternion(index:number){return faceOffset(new Quaternion(),index);}
 

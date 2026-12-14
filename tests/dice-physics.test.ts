@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Quaternion,Vector3} from 'three';
-import {NORMALS,topIndex,faceOffset,simulateThrow,restingQuaternion,playbackFraction} from '../src/ui/dice-physics.ts';
+import {NORMALS,topIndex,faceOffset,simulateThrow,restingQuaternion,playbackFraction,impactBetween} from '../src/ui/dice-physics.ts';
 test('all six fixed faces preserve opposite index, and exact result is visible',()=>{
  for(let i=0;i<6;i++){assert.deepEqual(NORMALS[i].map(v=>v===0?0:-v),[...NORMALS[5-i]]);assert.equal(topIndex(restingQuaternion(i)),i);
  for(let j=0;j<6;j++){const q=new Quaternion().setFromUnitVectors(new Vector3(...NORMALS[j]),new Vector3(0,1,0));assert.equal(topIndex(q.clone().multiply(faceOffset(q,i))),i);}}
@@ -24,3 +24,6 @@ test('last swipe reverses previous shake and stationary release cancels',()=>{co
 test('held cube centers move within tray and release starts from held pose',()=>{const ids=['a','b','c'];for(const x of [0,150,300]){const poses=heldPoses(ids,normalizedHold(x,0,300,200,75));assert.ok(poses.every(p=>Math.abs(p.position[0])<=2.89&&Math.abs(p.position[2])<=1.43&&p.position[1]>1));}const held=heldPoses(['a'],normalizedHold(180,100,300,200,100));const gesture={x:1,z:0,strength:.6,spin:.5,held};const sim=simulateThrow([3],9137,gesture)??simulateThrow([3],9137);assert.ok(sim);const first=playbackPose(sim,0,0,held[0]);assert.deepEqual(first.position.toArray(),held[0].position);assert.ok(Math.abs(first.quaternion.dot(new Quaternion(...held[0].quaternion)))>0.99999);assert.equal(topIndex(playbackPose(sim,0,1,held[0]).quaternion),3);});
 
 test('slow renderer does not swallow a final flick with a duplicate pointerup',()=>{const samples=[{x:0,y:0,at:0},{x:80,y:0,at:550},{x:80,y:0,at:760}];assert.ok(gestureFromSamples(samples,300)?.x===1);assert.equal(gestureFromSamples([...samples,{x:80,y:0,at:1100}],300),null);});
+
+
+test('collision timeline records physical hits and catches skipped playback frames',()=>{const sim=simulateThrow([2,4],9137);assert.ok(sim);assert.ok(sim.impacts.length>0);assert.ok(sim.impacts.some(h=>h.kind==='floor'));for(const h of sim.impacts){assert.ok(h.frame>0&&h.frame<sim.frames.length);assert.ok(h.strength>0&&h.strength<=1);}const h=sim.impacts[0],f=h.frame/(sim.frames.length-1);assert.ok(impactBetween(sim,Math.max(0,f-.02),f+1e-8));assert.equal(impactBetween(sim,1,1),undefined);assert.deepEqual(sim.topIndices,[2,4]);});

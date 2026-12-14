@@ -99,6 +99,13 @@ export class Soundscape{
   gain.gain.setValueAtTime(.0001,start);gain.gain.exponentialRampToValueAtTime(volume,start+.003);gain.gain.exponentialRampToValueAtTime(.0001,start+length);
   this.track(src,this.effectVoices);src.onended=()=>{this.effectVoices.delete(src);src.disconnect();filter.disconnect();gain.disconnect();};src.start(start);src.stop(start+length+.01);
  }
+ /** Short differentiated transients, driven by measured physical impact. */
+ diceImpact(strength:number,kind:'floor'|'rim'|'dice'){
+  const c=this.ctx;if(!c||c.state!=='running'||!this.prefs.enabled||!this.prefs.effects||this.hidden||this.effectVoices.size>32)return;
+  const s=Math.max(.08,Math.min(1,strength)),t=c.currentTime+.008;
+  this.texture(t,kind==='floor'?.045:.032,kind==='floor'?650:kind==='rim'?1350:1950,.025+s*.21);
+  this.tone(kind==='floor'?40:kind==='rim'?52:60,t,.055,'bass',.025+s*.13,this.effectsBus!,this.effectVoices);
+ }
  play(sound:Sound){
   const c=this.ctx;if(!c||c.state!=='running'||!this.prefs.enabled||!this.prefs.effects||this.hidden)return;
   // Bound simultaneous effects; music is on a separate bus.
@@ -107,7 +114,7 @@ export class Soundscape{
   const n=(p:number,d:number,l=.18,v:'pluck'|'bell'|'bass'='pluck',g=.34)=>this.tone(p,t+d,l,v,g,this.effectsBus!,this.effectVoices);
   switch(sound){
    case 'tap':n(69,0,.065,'pluck',.13);break;
-   case 'dice':for(let i=0;i<5;i++){this.texture(t+i*.045,.035,900+i*120,.22);n(43+i%3*3,i*.045,.045,'bass',.13);}break;
+   case 'dice':this.texture(t,.075,1150,.085);break;
    case 'step':this.texture(t,.045,540,.07);n(42,0,.045,'bass',.07);break;
    case 'goose':n(74,0,.14,'pluck');n(81,.07,.19,'bell',.22);break;
    case 'bounce':n(57,0,.12,'bass');n(50,.09,.16,'pluck');break;

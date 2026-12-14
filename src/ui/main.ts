@@ -42,6 +42,7 @@ let audioPrefs:AudioPrefs=DEFAULT_AUDIO,audioOpen=false;
 try{audioPrefs=readAudio(localStorage);}catch{}
 const soundscape=new Soundscape(audioPrefs);
 const sound=(cue:Sound)=>soundscape.play(cue);
+const diceImpact=(hit:import('./dice-physics.ts').DiceImpact)=>soundscape.diceImpact(hit.strength,hit.kind);
 function storeAudio(){soundscape.update(audioPrefs);try{localStorage.setItem(AUDIO_KEY,JSON.stringify(audioPrefs));}catch{}}
 document.addEventListener('visibilitychange',()=>soundscape.setHidden(document.hidden));
 let run:Run|null=null,saved:Run|null=null,selected:string[]=[],error='',help=false,showHome=true,sealPick:SealId|null=null,talPick:TalismanId|null=null;
@@ -76,8 +77,8 @@ function showDiceScene(){
  const data=p.input.roll.map(x=>({id:x.id,faces:x.faces??active!.bag.dice[x.id].faces,index:x.index??(x.faces??active!.bag.dice[x.id].faces).indexOf(x.face),material:x.material}));
  if(new URLSearchParams(location.search).get('dice')==='flat'){transfer?.scene.dispose();host.dataset.diceRenderer='fallback';finish();return;}
  diceTimeout=window.setTimeout(()=>{if(stamp!==diceEpoch)return;host.dataset.diceError='Animation timeout';host.dataset.diceRenderer='fallback';diceScene?.dispose();diceScene=null;finish();},10000);
- if(transfer){diceScene=transfer.scene;try{if(diceScene.launch(data,gesture,animate,finish,()=>sound('step'))){host.dataset.continuousThrow='true';return;}}catch(e){console.warn('Continuous launch fallback',e);}diceScene.dispose();diceScene=null;delete host.dataset.diceRenderer;}
- void import('./dice-scene.js?v=0385').then(m=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback')return;diceScene=m.mountDice(host,data,animate,finish,()=>sound('step'),gesture);}).catch(e=>{host.dataset.diceError=String(e);console.warn('Dice import fallback',e);host.dataset.diceRenderer='fallback';finish();});
+ if(transfer){diceScene=transfer.scene;try{if(diceScene.launch(data,gesture,animate,finish,diceImpact)){host.dataset.continuousThrow='true';return;}}catch(e){console.warn('Continuous launch fallback',e);}diceScene.dispose();diceScene=null;delete host.dataset.diceRenderer;}
+ void import('./dice-scene.js?v=0390').then(m=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback')return;diceScene=m.mountDice(host,data,animate,finish,diceImpact,gesture);}).catch(e=>{host.dataset.diceError=String(e);console.warn('Dice import fallback',e);host.dataset.diceRenderer='fallback';finish();});
 }
 let inspectCell:number|null=null,oddsOpen=false,nextRuleOpen=false,diceGuideOpen=false,contractOpen=false;
 try{const response=await fetch('./assets/art.json');if(response.ok){const art=await response.json();if(art.cover==='cover.webp'){coverPath='./assets/cover.webp';paintedCover=true;}if(Array.isArray(art.miniatures))miniatureArt=new Set(art.miniatures.filter((id:unknown)=>typeof id==='string'&&['goose','bridge','inn','well','maze','prison','skeleton','garden'].includes(id)));if(Array.isArray(art.landscapes))landscapeArt=new Set(art.landscapes.filter((id:unknown)=>typeof id==='string'&&/^R0[1-8]$/.test(id)));if(Array.isArray(art.tiles))tileArt=new Set(art.tiles.filter((id:unknown)=>typeof id==='string'&&tileKeys.includes(id)));if(Array.isArray(art.dice))diceArt=new Set(art.dice.filter((id:unknown)=>typeof id==='string'&&diceKeys.includes(id)));if(Array.isArray(art.feathers))featherArt=new Set(art.feathers.filter((id:unknown)=>typeof id==='string'&&/^F(?:00[1-9]|0[1-7][0-9]|080)$/.test(id)));if(Array.isArray(art.seals))sealArt=new Set(art.seals.filter((id:unknown)=>typeof id==='string'&&/^S(?:0[1-9]|1[0-2])$/.test(id)));if(Array.isArray(art.talismans))talismanArt=new Set(art.talismans.filter((id:unknown)=>typeof id==='string'&&/^T(?:0[1-9]|1[0-5])$/.test(id)));if(Array.isArray(art.rules))ruleArt=new Set(art.rules.filter((id:unknown)=>typeof id==='string'&&/^R(?:0[1-9]|1[0-9]|20)$/.test(id)));}}catch{}
@@ -332,7 +333,7 @@ function bindForgePreview(){
  const stamp=diceEpoch,index=forgeMode==='face'?forgeIndex:0,faces=[...die.faces];if(forgeMode==='face')faces[index]=run.shop.faceOffers[forgeOffer];
  const material=forgeMode==='material'?run.shop.materialOffers[forgeMat]:die.material;
  const data=[{id,faces,index,material}];
- void import('./dice-scene.js?v=0385').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
+ void import('./dice-scene.js?v=0390').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
 }
 function forgeView(r:Run){
  const s=r.shop!,available=Object.keys(r.bag.dice).filter(id=>!r.bag.destroyed.includes(id)&&!r.bag.dice[id].loan);
@@ -424,7 +425,7 @@ function bindThrowPad(){
  const stamp=diceEpoch,data=ids.map(id=>({id,faces:active.bag.dice[id].faces,index:0,material:active.bag.dice[id].material}));
  const label=pad.querySelector<HTMLElement>('.throw-label')!;
  let pointer=-1,samples:SwipeSample[]=[],travel=0,held:HoldInput|null=null;
- void import('./dice-scene.js?v=0385').then(m=>{if(stamp===diceEpoch&&host.isConnected){diceScene=m.mountDice(host,data,false,()=>{},()=>{},undefined,true);if(held)diceScene.hold(held);}}).catch(()=>{});
+ void import('./dice-scene.js?v=0390').then(m=>{if(stamp===diceEpoch&&host.isConnected){diceScene=m.mountDice(host,data,false,()=>{},()=>{},undefined,true);if(held)diceScene.hold(held);}}).catch(()=>{});
  const update=(e:PointerEvent)=>{
   const last=samples.at(-1),at=e.timeStamp;if(last)travel+=Math.hypot(e.clientX-last.x,e.clientY-last.y);
   samples.push({x:e.clientX,y:e.clientY,at});while(samples.length>3&&(at-samples[0].at>1000||samples.length>64))samples.shift();
@@ -432,7 +433,7 @@ function bindThrowPad(){
  };
  const reset=()=>{pointer=-1;held=null;samples=[];travel=0;pad.classList.remove('aiming');label.textContent='TIENI PREMUTO E LANCIA';diceScene?.hold(null);};
  pad.addEventListener('pointerdown',e=>{if(pointer!==-1||!e.isPrimary||e.button!==0)return;e.preventDefault();pointer=e.pointerId;samples=[];travel=0;pad.setPointerCapture(pointer);pad.classList.add('aiming');label.textContent='MUOVI I DADI · RILASCIA PER LANCIARE';update(e);});
- pad.addEventListener('pointermove',e=>{if(e.pointerId===pointer)update(e);});
+ pad.addEventListener('pointermove',e=>{if(e.pointerId!==pointer)return;const batch=e.getCoalescedEvents?.()??[];for(const sample of batch)update(sample);const last=batch.at(-1);if(!last||last.clientX!==e.clientX||last.clientY!==e.clientY||last.timeStamp!==e.timeStamp)update(e);});
  pad.addEventListener('pointercancel',reset);pad.addEventListener('lostpointercapture',()=>{if(pointer!==-1)reset();});
  pad.addEventListener('pointerup',e=>{if(e.pointerId!==pointer)return;update(e);const gesture=gestureFromSamples(samples,pad.clientWidth);if(!gesture){reset();return;}
   const poses=diceScene?.snapshot();pointer=-1;pad.classList.remove('aiming');if(poses?.length===ids.length)commitGesture({...gesture,held:poses});else commitGesture(gesture);});
