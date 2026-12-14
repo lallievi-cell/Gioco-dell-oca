@@ -279,8 +279,9 @@ function artwork(url:string,stamp:number,onReady:()=>void){
   const im=old??new Image();im.addEventListener('load',()=>ready(im),{once:true});if(!old){imageCache.set(url,im);im.src=url;}
  }return tex;
 }
-function artDisc(group:T.Group,url:string,r:number,x:number,y:number,z:number,stamp:number,onReady:()=>void){
- const m=new T.MeshBasicMaterial({map:artwork(url,stamp,onReady),transparent:true,opacity:1,depthWrite:true});
+function artDisc(group:T.Group,url:string,r:number,x:number,y:number,z:number,stamp:number,onReady:()=>void,paintedTile=false){
+ const map=artwork(url,stamp,onReady);
+ const m=paintedTile?new T.MeshStandardMaterial({map,roughness:.82,metalness:0,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.19,transparent:true,depthWrite:true}):new T.MeshBasicMaterial({map,transparent:true,opacity:1,depthWrite:true});
  const disc=mesh(new T.CircleGeometry(r,36),m,x,y,z);disc.rotation.x=-Math.PI/2;disc.castShadow=false;disc.receiveShadow=false;group.add(disc);return disc;
 }
 /** Subtle micro-roughness in linear data space; shared bump/roughness
@@ -469,10 +470,21 @@ function characterBody(id:number,stone:T.Material,brass:T.Material,dark:T.Materi
 /** An open, bound atlas. Two leaf stacks, curved spine, leather boards, gilded edges.
  * The upper parchment is the same terrain mesh that supports the unmodified route. */
 /** Inked folios, laid paper and leather tooling, baked into existing surfaces. */
-function codexPaper(art:BoardArt,round:number,points:readonly {x:number;y:number}[],plants:ReturnType<typeof vegetationLayout>,light:ChapterLighting){
+function codexPaper(art:BoardArt,round:number,points:readonly {x:number;y:number}[],plants:ReturnType<typeof vegetationLayout>,light:ChapterLighting,painting?:HTMLImageElement){
  const c=document.createElement('canvas');c.width=1024;c.height=832;const x=c.getContext('2d')!;
  const w=c.width,h=c.height,ink='#725438',gold='#98743c';
  x.fillStyle='#f9efd8';x.fillRect(0,0,w,h);
+ // Existing painted chapter plate: crop the central ground, avoiding the horizon.
+ if(painting?.naturalWidth){
+  const inset=46,layer=document.createElement('canvas');layer.width=w;layer.height=h;const brush=layer.getContext('2d')!;
+  const sx=painting.naturalWidth*.12,sy=painting.naturalHeight*.22,sw=painting.naturalWidth*.76,sh=painting.naturalHeight*.65;
+  brush.drawImage(painting,sx,sy,sw,sh,inset,inset,w-2*inset,h-2*inset);
+  brush.globalCompositeOperation='destination-in';
+  const mask=brush.createRadialGradient(w/2,h/2,h*.28,w/2,h/2,w*.56);
+  mask.addColorStop(0,'#fff');mask.addColorStop(.60,'#fff');mask.addColorStop(1,'#ffffff00');
+  brush.fillStyle=mask;brush.fillRect(0,0,w,h);
+  brush.globalCompositeOperation='source-over';x.save();x.globalAlpha=.60;x.drawImage(layer,0,0);x.restore();
+ }
  let seed=round*149+917;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  for(let i=0;i<120;i++){const px=rnd()*w,py=rnd()*h,r=12+rnd()*72,grad=x.createRadialGradient(px,py,0,px,py,r);grad.addColorStop(0,i%3?'#ac8f5d14':'#ffffff65');grad.addColorStop(1,'#ffffff00');x.fillStyle=grad;x.fillRect(px-r,py-r,r*2,r*2);}
  for(let i=0;i<6400;i++){x.fillStyle=i%3?'#775b3211':'#ffffff70';x.fillRect(rnd()*w,rnd()*h,.5+rnd()*2.2,.4+rnd()*1.1);}
@@ -803,7 +815,20 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   surfaceRelief(wood,'wood',art.ground);surfaceRelief(stone,'stone',art.ground);brass.roughnessMap=brass.bumpMap=finishTexture('brass');brass.bumpScale=.008;roof.roughnessMap=roof.bumpMap=finishTexture('roof');roof.bumpScale=.014;
   presentation(stage,art,brass,wood,lighting);const root=new T.Group();stage.add(root);worldStage=root;
   const mirror=svg.getAttribute('data-mirror')==='true',points=routePoints(mirror),smooth=routeSamples(points),current=Number(svg.getAttribute('data-current-position'));
-  const sites=scenicSites(smooth,round),biome=biomeForRound(round),terrain=mat(0xffffff),numbers=numberPlaques(points),planting=vegetationLayout(smooth,sites,biome);surfaceRelief(terrain,'terrain','#f0e2c3');terrain.map?.dispose();terrain.map=codexPaper(art,round,points,planting,lighting);terrain.bumpScale=.016;const folio=reliefMesh(smooth,art,terrain,sites);folio.userData.popKind='folio';root.add(folio);
+  const sites=scenicSites(smooth,round),biome=biomeForRound(round),terrain=mat(0xffffff),numbers=numberPlaques(points),planting=vegetationLayout(smooth,sites,biome);surfaceRelief(terrain,'terrain','#f0e2c3');terrain.map?.dispose();const landscapeURL=svg.querySelector('.atlas-landscape')?.getAttribute('href')??'';
+  const cachedPainting=landscapeURL?imageCache.get(landscapeURL):undefined,paintedNow=!!(cachedPainting?.complete&&cachedPainting.naturalWidth);
+  terrain.map=codexPaper(art,round,points,planting,lighting,paintedNow?cachedPainting:undefined);terrain.bumpScale=.016;
+  wrap.dataset.paintedFolio=paintedNow?'ready':landscapeURL?'loading':'fallback';
+  if(landscapeURL&&!paintedNow){
+   const image=cachedPainting??new Image();const applyPainting=()=>{
+    if(stamp!==revision||!host||!image.naturalWidth)return;
+    const previous=terrain.map;terrain.map=codexPaper(art,round,points,planting,lighting,image);previous?.dispose();terrain.needsUpdate=true;
+    host.dataset.paintedFolio='ready';if(host.classList.contains('three-ready'))draw();
+   };
+   image.addEventListener('load',applyPainting,{once:true});image.addEventListener('error',()=>{if(stamp===revision&&host)host.dataset.paintedFolio='fallback';},{once:true});
+   if(!cachedPainting){imageCache.set(landscapeURL,image);image.src=landscapeURL;}
+   else if(image.complete&&!image.naturalWidth)wrap.dataset.paintedFolio='fallback';
+  }const folio=reliefMesh(smooth,art,terrain,sites);folio.userData.popKind='folio';root.add(folio);
   const decorationCount=scenery(root,smooth,wood,leaf,stone,art,sites,biome,planting);scenicVignettes(root,sites,art,stone,leaf,brass,biome,weather,lighting,finish);
   const roadCount=roadMesh(root,smooth,stone,dark,art);
   const visited=routeSamples(points.slice(0,current+1));if(visited.length>1){const curve=new T.CatmullRomCurve3(visited.map(p=>world(p.x,p.y,.16)));root.add(mesh(new T.TubeGeometry(curve,Math.min(180,visited.length),.025,5,false),mat(0xf6d289,.4,.35)));}
@@ -817,7 +842,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
    const r=special?.29:.235,base=cylinder(g,brass,r,.13,0,.14,0);base.userData.position=n;picks.push(base);
    const top=cylinder(g,special?stone:(signMats[glyph]??stone),r*.88,.055,0,.23,0);top.userData.position=n;picks.push(top);
    if(special){landmarkCount++;landmarkTypes.add(glyph);const m=monument(glyph,stone,brass,wood,roof,leaf,dark);m.position.z=-.055;g.add(m);m.traverse(o=>{if(o instanceof T.Mesh){o.userData.position=n;picks.push(o);}});}
-   else{const url=el.querySelector('.tile-art')?.getAttribute('href');if(url){artCount++;const disc=artDisc(g,url,r*.83,0,.262,0,stamp,()=>onArt(url));disc.userData.position=n;picks.push(disc);}const accent=torus(g,brass,.115,.014,0,.271,0);accent.userData.position=n;picks.push(accent);const icon=new T.Group();
+   else{const url=el.querySelector('.tile-art')?.getAttribute('href');if(url){artCount++;const disc=artDisc(g,url,r*.855,0,.262,0,stamp,()=>onArt(url),true);disc.userData.position=n;picks.push(disc);}const accent=torus(g,brass,url?r*.88:.115,url?.006:.014,0,.271,0);accent.userData.position=n;picks.push(accent);const icon=new T.Group();
     if(glyph==='grain'){for(const k of [-1,0,1]){const stalk=box(icon,brass,.012,.075,.018,k*.045,.32,0);stalk.rotation.z=k*-.2;for(let j=0;j<2;j++)sphere(icon,brass,.024,k*.045,.34+j*.025,0,.75,1,.65);}}
     else if(glyph==='water'){sphere(icon,stone,.066,0,.32,0,.75,1.1,.75);}
     else if(glyph==='fire'){const flame=mesh(new T.ConeGeometry(.066,.14,9),brass,0,.33,0);icon.add(flame);}
@@ -834,7 +859,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   const p=points[current]??points[0];pawn.position.copy(world(p.x,p.y));if(!current)groundAura(root,arrivalGlow,p.x,p.y,.45);stride=0;
   if(!glowMeshes.some(m=>m.material===destinationGlow))destinationGlow.dispose();if(!glowMeshes.some(m=>m.material===arrivalGlow))arrivalGlow.dispose();if(!glowMeshes.length)glowTex.dispose();
   fx=mesh(new T.TorusGeometry(.32,.021,8,28),new T.MeshBasicMaterial({color:0xffe6a1,transparent:true,opacity:.85}));fx.rotation.x=-Math.PI/2;fx.visible=false;root.add(fx);createCelebration(root);
-  wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';wrap.dataset.meshCells=String(svg.querySelectorAll('.atlas-cell').length);wrap.dataset.decorations=String(decorationCount.trees);wrap.dataset.understory=String(decorationCount.understory);wrap.dataset.vegetationBatches=String(decorationCount.batches);wrap.dataset.vegetationArt='sculpted-grove-v1';wrap.dataset.artTheme=art.name;wrap.dataset.lighting=lighting.name;wrap.dataset.shadowMaps='1';wrap.dataset.contactShading='baked-folio';wrap.dataset.materialArt='atelier-pbr-v1';wrap.dataset.waterArt='analytic-fresnel-v1';wrap.dataset.biome=biome.id;wrap.dataset.grove=biome.grove;wrap.dataset.scenicFeature=biome.feature;wrap.dataset.atmosphere=weather.motif;wrap.dataset.atmosphereParticles=String(weather.count);wrap.dataset.presentation='open-codex-v1';wrap.dataset.popupArt='staggered-v1';wrap.dataset.folioArt='illuminated-v1';wrap.dataset.numberLayout='edge-plaques';wrap.dataset.numberPlaques=String(cellNumbers.length);wrap.dataset.surfaceArt='atlas-materials-v2';wrap.dataset.landmarkArt='collector-v1';wrap.dataset.landmarkCount=String(landmarkCount);wrap.dataset.landmarkTypes=String(landmarkTypes.size);wrap.dataset.pavingStones=String(roadCount);wrap.dataset.articulatedParts=String(pawnLegs.length+pawnWings.length+pawnArms.length);wrap.dataset.pawnArt='travellers-v2';wrap.dataset.destinationLights=String(glowMeshes.length);wrap.dataset.scenicSites=String(sites.length);wrap.dataset.scenicKind=sites[0]?.kind??'none';wrap.dataset.pawnModel='P0'+id;wrap.dataset.sceneRevision=String(stamp);wrap.dataset.artSurfaces=String(artCount);wrap.dataset.artTextures=String(loaded.size);atmosphere(root,art,weather);renderer.shadowMap.needsUpdate=true;
+  wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';wrap.dataset.meshCells=String(svg.querySelectorAll('.atlas-cell').length);wrap.dataset.decorations=String(decorationCount.trees);wrap.dataset.understory=String(decorationCount.understory);wrap.dataset.vegetationBatches=String(decorationCount.batches);wrap.dataset.vegetationArt='sculpted-grove-v1';wrap.dataset.artTheme=art.name;wrap.dataset.lighting=lighting.name;wrap.dataset.shadowMaps='1';wrap.dataset.contactShading='baked-folio';wrap.dataset.materialArt='atelier-pbr-v1';wrap.dataset.waterArt='analytic-fresnel-v1';wrap.dataset.biome=biome.id;wrap.dataset.grove=biome.grove;wrap.dataset.scenicFeature=biome.feature;wrap.dataset.atmosphere=weather.motif;wrap.dataset.atmosphereParticles=String(weather.count);wrap.dataset.presentation='open-codex-v1';wrap.dataset.popupArt='staggered-v1';wrap.dataset.folioArt='illuminated-v1';wrap.dataset.numberLayout='edge-plaques';wrap.dataset.numberPlaques=String(cellNumbers.length);wrap.dataset.surfaceArt='atlas-materials-v2';wrap.dataset.illustrationArt='painted-inlays-v1';wrap.dataset.landmarkArt='collector-v1';wrap.dataset.landmarkCount=String(landmarkCount);wrap.dataset.landmarkTypes=String(landmarkTypes.size);wrap.dataset.pavingStones=String(roadCount);wrap.dataset.articulatedParts=String(pawnLegs.length+pawnWings.length+pawnArms.length);wrap.dataset.pawnArt='travellers-v2';wrap.dataset.destinationLights=String(glowMeshes.length);wrap.dataset.scenicSites=String(sites.length);wrap.dataset.scenicKind=sites[0]?.kind??'none';wrap.dataset.pawnModel='P0'+id;wrap.dataset.sceneRevision=String(stamp);wrap.dataset.artSurfaces=String(artCount);wrap.dataset.artTextures=String(loaded.size);atmosphere(root,art,weather);renderer.shadowMap.needsUpdate=true;
   const nextMode=wrap.dataset.camera==='cinema'?'cinema':wrap.dataset.camera==='focus'?'focus':'overview';if(nextMode!==cameraMode)orbit=orbitPreset(nextMode);cameraMode=nextMode;cameraX=p.x;cameraY=p.y;focus=cameraMode!=='overview';publishOrbit();observer=new ResizeObserver(size);observer.observe(wrap);const shell=wrap.closest('.immersive-shell');for(const el of shell?.querySelectorAll('.hud-top,.hud-bottom')??[])observer.observe(el);size();
  }catch(e){console.warn('Three board fallback',e);detach();wrap.dataset.renderer='svg';}
 }

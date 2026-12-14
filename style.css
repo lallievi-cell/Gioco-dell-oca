@@ -710,3 +710,12 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 @media(max-width:365px){.royal-hud .hud-titlebar .iconbtn{padding-inline:5px}.royal-hud .hud-camera-dock .camera-option{padding-inline:3px;gap:2px}.royal-hud .hud-camera-dock .camera-option .hud-glyph{width:11px;height:11px;flex-basis:11px}.royal-hud .die .die-display{gap:2px}}
 @media(orientation:landscape) and (max-height:500px){.royal-hud .hud-titlebar .iconbtn{padding-inline:4px}.royal-hud .hud-camera-dock .camera-option{font-size:9px;padding-inline:3px}.royal-hud .rollbar button{font-size:10px;gap:2px}.royal-hud .rollbar .primary{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.royal-hud .die{transition:none}.royal-hud :is(.hud-titlebar,.hud-camera-dock,.rollbar) button:active{transform:none}}
+
+/* 0.41.7 — authored raster plates, inlaid in the codex rather than replaced by glyphs. */
+.codex-illustration{width:min(185px,42vw);aspect-ratio:3/1;margin:0 auto 2px;overflow:hidden;border:1px solid #d5b67b;border-radius:4px;box-shadow:0 2px 8px #0009,inset 0 0 0 2px #b58d50}
+.codex-illustration img{width:100%;height:100%;object-fit:cover;object-position:center 22%;display:block}
+.codex-opening .codex-illustration{display:none}
+.inspect-miniature-plate{display:flex;align-items:center;gap:12px;padding:4px 8px;border-block:1px solid #ad8c5650;margin:6px 0;color:#6b563b;font:600 12px Georgia}
+.inspect-miniature-plate img{width:66px;height:66px;object-fit:contain;filter:drop-shadow(0 2px 2px #34251944)}
+.inspect-painted-tile{border:1px solid #b29460;box-shadow:0 2px 5px #34251955}
+@media(max-height:700px){.codex-illustration{width:130px}.inspect-miniature-plate img{width:48px;height:48px}}
