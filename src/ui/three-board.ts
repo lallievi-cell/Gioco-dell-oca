@@ -405,27 +405,66 @@ function characterBody(id:number,stone:T.Material,brass:T.Material,dark:T.Materi
 }
 /** An open, bound atlas. Two leaf stacks, curved spine, leather boards, gilded edges.
  * The upper parchment is the same terrain mesh that supports the unmodified route. */
+/** Inked folios, laid paper and leather tooling, baked into existing surfaces. */
+function codexPaper(art:BoardArt,round:number){
+ const c=document.createElement('canvas');c.width=1024;c.height=832;const x=c.getContext('2d')!;
+ const w=c.width,h=c.height,ink='#725438',gold='#98743c';
+ x.fillStyle='#f9efd8';x.fillRect(0,0,w,h);
+ let seed=round*149+917;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ for(let i=0;i<120;i++){const px=rnd()*w,py=rnd()*h,r=12+rnd()*72,grad=x.createRadialGradient(px,py,0,px,py,r);grad.addColorStop(0,i%3?'#ac8f5d14':'#ffffff65');grad.addColorStop(1,'#ffffff00');x.fillStyle=grad;x.fillRect(px-r,py-r,r*2,r*2);}
+ for(let i=0;i<6400;i++){x.fillStyle=i%3?'#775b3211':'#ffffff70';x.fillRect(rnd()*w,rnd()*h,.5+rnd()*2.2,.4+rnd()*1.1);}
+ const gutter=x.createLinearGradient(w/2-24,0,w/2+24,0);gutter.addColorStop(0,'#705a3500');gutter.addColorStop(.5,'#72553955');gutter.addColorStop(1,'#705a3500');x.fillStyle=gutter;x.fillRect(w/2-24,0,48,h);
+ // Each ornament remains in the outer folio margin, off the playable tiles.
+ x.strokeStyle=gold;x.lineWidth=1.6;x.strokeRect(13,13,w-26,h-26);x.lineWidth=.8;x.strokeRect(19,19,w-38,h-38);
+ for(const sx of [-1,1])for(const sy of [-1,1]){
+  x.save();x.translate(sx<0?27:w-27,sy<0?27:h-27);x.scale(-sx,-sy);
+  x.strokeStyle=ink;x.lineWidth=1.4;x.beginPath();x.moveTo(0,45);x.bezierCurveTo(0,10,9,0,46,0);x.moveTo(0,30);x.quadraticCurveTo(22,25,26,0);x.moveTo(9,9);x.bezierCurveTo(42,4,36,32,14,19);x.stroke();
+  x.fillStyle=gold;for(let i=0;i<3;i++){x.beginPath();x.ellipse(7+i*10,8+i*5,5,2,-.55,0,Math.PI*2);x.fill();}x.restore();
+ }
+ // Folio typography and chapter-specific bookplate, positioned above/below the route.
+ const roman=['I','II','III','IV','V','VI','VII','VIII'][Math.max(0,Math.min(7,round-1))]??'I';
+ x.textAlign='center';x.textBaseline='middle';x.fillStyle=ink;x.font='600 15px Georgia';x.fillText('SPIRALE LXIII  ·  LIBRO DEL VIANDANTE',w*.25,34);
+ x.font='600 16px Georgia';x.fillText(art.name.toLocaleUpperCase('it-IT'),w*.75,34);
+ x.font='italic 13px Georgia';x.fillText('FORTUNA  ·  INGEGNO',w*.25,h-33);
+ x.font='600 14px Georgia';x.fillText('CAPITOLO '+roman+'   ·   '+String(round*2).padStart(2,'0'),w*.75,h-33);
+ // Repeating narrow illuminated marginal motifs: botanical, lunar, or solar.
+ x.strokeStyle=gold;x.fillStyle=ink;x.lineWidth=1;
+ for(let side of [0,1])for(let i=0;i<12;i++){
+  const px=side?w-26:26,py=90+i*59;x.save();x.translate(px,py);x.rotate(side?Math.PI/2:-Math.PI/2);
+  if(round===6||round===8){x.beginPath();x.moveTo(0,-6);x.lineTo(3,-2);x.lineTo(7,0);x.lineTo(3,2);x.lineTo(0,6);x.lineTo(-3,2);x.lineTo(-7,0);x.lineTo(-3,-2);x.closePath();x.stroke();}
+  else if(round===7){x.beginPath();x.arc(0,0,5,-Math.PI*.6,Math.PI*.6);x.quadraticCurveTo(0,0,2.9,-4);x.stroke();}
+  else{x.beginPath();x.moveTo(-7,0);x.quadraticCurveTo(0,-8,7,0);x.quadraticCurveTo(0,8,-7,0);x.moveTo(-7,0);x.lineTo(7,0);x.stroke();}x.restore();
+ }
+ const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex;
+}
+function bindingTexture(kind:'leather'|'edges'){
+ const c=document.createElement('canvas');c.width=512;c.height=128;const x=c.getContext('2d')!;x.fillStyle='#e7e7e7';x.fillRect(0,0,512,128);
+ let seed=kind==='leather'?9173:2237;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ if(kind==='leather'){for(let i=0;i<5800;i++){const px=rnd()*512,py=rnd()*128;x.fillStyle=i%2?'#60606024':'#ffffff5a';x.beginPath();x.ellipse(px,py,.45+rnd()*1.4,.4+rnd()*.8,rnd()*Math.PI,0,Math.PI*2);x.fill();}}
+ else{for(let i=0;i<54;i++){const y=i*128/54+(rnd()-.5)*.8;x.strokeStyle=i%7?'#7b66463a':'#69583b82';x.lineWidth=.5+rnd()*.4;x.beginPath();x.moveTo(0,y);for(let xx=16;xx<=512;xx+=16)x.lineTo(xx,y+Math.sin(xx*.023+i)*.22);x.stroke();}}
+ const tex=new T.CanvasTexture(c);tex.colorSpace=kind==='leather'?T.NoColorSpace:T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;if(kind==='leather')tex.repeat.set(3,2);return tex;
+}
 function presentation(root:T.Group,art:BoardArt,brass:T.Material,wood:T.Material){
  const table=new T.MeshStandardMaterial({color:new T.Color(art.sky).multiplyScalar(.43),roughness:.96});
  const floor=mesh(new T.PlaneGeometry(120,120),table,0,-.91,0);floor.rotation.x=-Math.PI/2;floor.castShadow=false;root.add(floor);
  const c=document.createElement('canvas');c.width=c.height=256;const ctx=c.getContext('2d')!,grad=ctx.createRadialGradient(128,128,26,128,128,126);grad.addColorStop(0,'#00000066');grad.addColorStop(.64,'#00000033');grad.addColorStop(1,'#00000000');ctx.fillStyle=grad;ctx.fillRect(0,0,256,256);
  const shadow=mesh(new T.PlaneGeometry(W*1.7,H*1.7),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false}),0,-.90,0);shadow.rotation.x=-Math.PI/2;shadow.castShadow=false;root.add(shadow);
- const leather=mat(0x284339,.05,.79),page=mat(0xe4cfa1,0,.91),pageDark=mat(0xb79b6c,0,.92),ribbon=mat(0x823c37,0,.85);
+ const leather=mat(0x243b31,.05,.83),page=mat(0xe4cfa1,0,.91),pageDark=mat(0xb79b6c,0,.92),ribbon=mat(0x823c37,0,.85);leather.bumpMap=bindingTexture('leather');leather.bumpScale=.035;page.map=bindingTexture('edges');
  // Leather covers extend beyond the page edges; spine is rounded rather than a square platform.
  const book=new T.Group();
  for(const sign of [-1,1]){
   const cx=sign*(W/4+.13);
   book.add(mesh(new RoundedBoxGeometry(W/2+.78,.20,H+.88,3,.095),leather,cx,-.69,0));
   book.add(mesh(new RoundedBoxGeometry(W/2+.48,.44,H+.57,3,.09),page,cx,-.36,0));
-  for(let i=0;i<5;i++){
-   const y=-.54+i*.084;
+  for(let i=0;i<9;i++){
+   const y=-.54+i*.042;
    book.add(mesh(new RoundedBoxGeometry(W/2+.47-(i%2)*.018,.012,H+.575-(i%2)*.012,1,.005),i===0?brass:pageDark,cx,y,0));
   }
   // Slim gold tooling along the leather board, visible in low oblique views.
   for(const z of [-1,1])box(book,brass,W/2+.50,.024,.036,cx,-.582,z*(H/2+.367));
   box(book,brass,.036,.024,H+.65,sign*(W/2+.43),-.582,0);
   for(const z of [-1,1]){
-   const corner=box(book,brass,.24,.048,.22,sign*(W/2+.33),-.575,z*(H/2+.31));corner.rotation.y=.16*sign*z;
+   const cx=sign*(W/2+.33),cz=z*(H/2+.31),corner=box(book,brass,.24,.048,.22,cx,-.575,cz);corner.rotation.y=.16*sign*z;torus(book,brass,.065,.012,cx,-.538,cz);cylinder(book,brass,.024,.026,cx,-.536,cz);
   }
  }
  const spine=cylinder(book,leather,.265,H+.72,0,-.59,0,.265);spine.rotation.x=Math.PI/2;
@@ -597,7 +636,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   surfaceRelief(wood,'wood',art.ground);surfaceRelief(stone,'stone',art.ground);
   presentation(root,art,brass,wood);
   const mirror=svg.getAttribute('data-mirror')==='true',points=routePoints(mirror),smooth=routeSamples(points),current=Number(svg.getAttribute('data-current-position'));
-  const sites=scenicSites(smooth,round),biome=biomeForRound(round),terrain=mat(0xffffff),numbers=numberPlaques(points);surfaceRelief(terrain,'terrain','#f0e2c3');root.add(reliefMesh(smooth,art,terrain,sites));
+  const sites=scenicSites(smooth,round),biome=biomeForRound(round),terrain=mat(0xffffff),numbers=numberPlaques(points);surfaceRelief(terrain,'terrain','#f0e2c3');terrain.map?.dispose();terrain.map=codexPaper(art,round);terrain.bumpScale=.016;root.add(reliefMesh(smooth,art,terrain,sites));
   const decorationCount=scenery(root,smooth,wood,leaf,stone,art,sites,biome);scenicVignettes(root,sites,art,stone,leaf,brass,biome,weather);
   const roadCount=roadMesh(root,smooth,stone,dark,art);
   const visited=routeSamples(points.slice(0,current+1));if(visited.length>1){const curve=new T.CatmullRomCurve3(visited.map(p=>world(p.x,p.y,.16)));root.add(mesh(new T.TubeGeometry(curve,Math.min(180,visited.length),.025,5,false),mat(0xf6d289,.4,.35)));}
@@ -628,7 +667,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   const p=points[current]??points[0];pawn.position.copy(world(p.x,p.y));if(!current)groundAura(root,arrivalGlow,p.x,p.y,.45);stride=0;
   if(!glowMeshes.some(m=>m.material===destinationGlow))destinationGlow.dispose();if(!glowMeshes.some(m=>m.material===arrivalGlow))arrivalGlow.dispose();if(!glowMeshes.length)glowTex.dispose();
   fx=mesh(new T.TorusGeometry(.32,.021,8,28),new T.MeshBasicMaterial({color:0xffe6a1,transparent:true,opacity:.85}));fx.rotation.x=-Math.PI/2;fx.visible=false;root.add(fx);createCelebration(root);
-  wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';wrap.dataset.meshCells=String(svg.querySelectorAll('.atlas-cell').length);wrap.dataset.decorations=String(decorationCount);wrap.dataset.artTheme=art.name;wrap.dataset.biome=biome.id;wrap.dataset.grove=biome.grove;wrap.dataset.scenicFeature=biome.feature;wrap.dataset.atmosphere=weather.motif;wrap.dataset.atmosphereParticles=String(weather.count);wrap.dataset.presentation='open-codex-v1';wrap.dataset.numberLayout='edge-plaques';wrap.dataset.numberPlaques=String(cellNumbers.length);wrap.dataset.surfaceArt='atlas-materials-v2';wrap.dataset.landmarkArt='collector-v1';wrap.dataset.landmarkCount=String(landmarkCount);wrap.dataset.landmarkTypes=String(landmarkTypes.size);wrap.dataset.pavingStones=String(roadCount);wrap.dataset.articulatedParts=String(pawnLegs.length+pawnWings.length+pawnArms.length);wrap.dataset.pawnArt='travellers-v2';wrap.dataset.destinationLights=String(glowMeshes.length);wrap.dataset.scenicSites=String(sites.length);wrap.dataset.scenicKind=sites[0]?.kind??'none';wrap.dataset.pawnModel='P0'+id;wrap.dataset.sceneRevision=String(stamp);wrap.dataset.artSurfaces=String(artCount);wrap.dataset.artTextures=String(loaded.size);atmosphere(root,art,weather);renderer.shadowMap.needsUpdate=true;
+  wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';wrap.dataset.meshCells=String(svg.querySelectorAll('.atlas-cell').length);wrap.dataset.decorations=String(decorationCount);wrap.dataset.artTheme=art.name;wrap.dataset.biome=biome.id;wrap.dataset.grove=biome.grove;wrap.dataset.scenicFeature=biome.feature;wrap.dataset.atmosphere=weather.motif;wrap.dataset.atmosphereParticles=String(weather.count);wrap.dataset.presentation='open-codex-v1';wrap.dataset.folioArt='illuminated-v1';wrap.dataset.numberLayout='edge-plaques';wrap.dataset.numberPlaques=String(cellNumbers.length);wrap.dataset.surfaceArt='atlas-materials-v2';wrap.dataset.landmarkArt='collector-v1';wrap.dataset.landmarkCount=String(landmarkCount);wrap.dataset.landmarkTypes=String(landmarkTypes.size);wrap.dataset.pavingStones=String(roadCount);wrap.dataset.articulatedParts=String(pawnLegs.length+pawnWings.length+pawnArms.length);wrap.dataset.pawnArt='travellers-v2';wrap.dataset.destinationLights=String(glowMeshes.length);wrap.dataset.scenicSites=String(sites.length);wrap.dataset.scenicKind=sites[0]?.kind??'none';wrap.dataset.pawnModel='P0'+id;wrap.dataset.sceneRevision=String(stamp);wrap.dataset.artSurfaces=String(artCount);wrap.dataset.artTextures=String(loaded.size);atmosphere(root,art,weather);renderer.shadowMap.needsUpdate=true;
   const nextMode=wrap.dataset.camera==='cinema'?'cinema':wrap.dataset.camera==='focus'?'focus':'overview';if(nextMode!==cameraMode)orbit=orbitPreset(nextMode);cameraMode=nextMode;cameraX=p.x;cameraY=p.y;focus=cameraMode!=='overview';publishOrbit();observer=new ResizeObserver(size);observer.observe(wrap);const shell=wrap.closest('.immersive-shell');for(const el of shell?.querySelectorAll('.hud-top,.hud-bottom')??[])observer.observe(el);size();
  }catch(e){console.warn('Three board fallback',e);detach();wrap.dataset.renderer='svg';}
 }
