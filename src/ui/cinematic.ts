@@ -56,3 +56,16 @@ export function recoveredJourneyTime(elapsed:number,delta:number,beats:readonly 
  const boundary=beat?(elapsed<beat.arrive?beat.arrive:beat.end):duration;
  return Math.min(duration,boundary,elapsed+step);
 }
+
+/** Presentation only: expose the next beat while travelling, and its encounter
+ * only after arrival. Counts are timeline segments, not dice movements. */
+export function journeyReadout(beat:JourneyBeat,index:number,total:number,settled:boolean,previousCell:number){
+ const special=settled&&beat.cue!=='step';
+ return {stage:special?'encounter':settled?'arrival':'travel',from:previousCell,to:beat.position,segment:Math.max(1,index+1),total:Math.max(1,total),
+  title:special?CUE_COPY[beat.cue]:settled?'Casella '+beat.position:'Verso la casella '+beat.position,
+  detail:special?CUE_DETAIL[beat.cue]:'',
+  cue:special?beat.cue:'step' as Cue};
+}
+export function journeyCompletion(elapsed:number,duration:number){
+ return Number.isFinite(elapsed)&&Number.isFinite(duration)&&duration>0?Math.max(0,Math.min(1,elapsed/duration)):0;
+}

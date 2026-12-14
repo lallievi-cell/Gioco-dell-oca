@@ -40,3 +40,14 @@ test('recovery clock makes progress without skipping arrival or event boundaries
  for(const beat of beats){assert.ok(observed.includes(beat.arrive));assert.ok(observed.includes(beat.end));}
  assert.equal(recoveredJourneyTime(0,NaN,beats,end),0);
 });
+
+import {journeyReadout,journeyCompletion} from '../src/ui/cinematic.ts';
+test('journey HUD never announces an encounter before its actual arrival',()=>{
+ const beats=beatTimeline(motionBeats(5,12,[{type:'step',position:6},{type:'land',position:6,detail:'bridge'},{type:'teleport',position:12,detail:'bridge'}]));
+ const first=journeyReadout(beats[0],0,beats.length,false,5);assert.equal(first.stage,'travel');assert.equal(first.cue,'step');assert.equal(first.detail,'');assert.equal(first.from,5);assert.equal(first.to,6);
+ const arrival=journeyReadout(beats[0],0,beats.length,true,5);assert.equal(arrival.stage,'encounter');assert.equal(arrival.cue,'bridge');assert.ok(arrival.detail);
+ const next=journeyReadout(beats[1],1,beats.length,false,6);assert.equal(next.from,6);assert.equal(next.to,12);assert.equal(next.cue,'step');assert.equal(next.segment,2);
+});
+test('whole journey progress is monotone across encounter boundaries and finite',()=>{
+ let prev=0;for(let t=0;t<=10000;t+=100){const p=journeyCompletion(t,10000);assert.ok(p>=prev&&p<=1);prev=p;}assert.equal(prev,1);assert.equal(journeyCompletion(NaN,100),0);assert.equal(journeyCompletion(500,0),0);assert.equal(journeyCompletion(200,100),1);
+});

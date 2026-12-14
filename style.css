@@ -1174,3 +1174,29 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 @media(orientation:portrait) and (max-height:700px){.game-shell.royal-hud[data-dice-atelier=felt-tray-v1]:not(.tutorial-shell) .die{min-height:49px;padding:3px}.royal-hud[data-dice-atelier] .dice-cradle .die-illustration{max-width:35px}.royal-hud[data-dice-atelier] .die .face-chip{min-height:15px;height:15px;font-size:11px}}
 @media(max-width:365px){.royal-hud[data-dice-atelier] .dice-selection-meter{gap:2px;padding:2px 3px}.royal-hud[data-dice-atelier] .dice-selection-meter i{display:none}.royal-hud[data-dice-atelier] .die .material{letter-spacing:.3px}}
 @media(orientation:landscape) and (max-height:500px){.game-shell.royal-hud[data-dice-atelier=felt-tray-v1]:not(.tutorial-shell) .die{min-height:46px;padding:2px}.royal-hud[data-dice-atelier] .dice-cradle .die-illustration{max-width:30px}.royal-hud[data-dice-atelier] .die .face-chip{height:14px;min-height:14px;font-size:10px}.royal-hud[data-dice-atelier] .rollbar .primary{font-size:12px}.royal-hud[data-dice-atelier] .dice-selection-meter i{display:none}}
+
+/* Contextual HUD. Keep the command band's measured height during playback;
+   only the real journey controls remain focusable. The board does not reflow. */
+.royal-hud[data-hud-context=grip] :is(.hud-top,.hud-bottom),
+.royal-hud[data-hud-context=roll] :is(.hud-top,.hud-bottom),
+.royal-hud[data-hud-context=result] :is(.hud-top,.hud-bottom){opacity:.42}
+.royal-hud[data-game-screen=chapter-stage-v1].journey-active .hud-bottom[data-journey-dock=active]{opacity:1;pointer-events:none!important}
+.royal-hud.journey-active .hud-bottom[data-journey-dock=active]>:not(.journey-docked){visibility:hidden;pointer-events:none!important}
+.royal-hud[data-game-screen].journey-active .hud-bottom .journey-docked{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:8px;padding:8px 10px;z-index:6;background:linear-gradient(180deg,#1d3428,#11231b)}
+.royal-hud.journey-active .journey-docked .motion-chapter{max-width:none;flex:0 1 auto;min-height:0;width:100%;border:1px solid #b69a6344;border-radius:9px;box-shadow:none;padding:9px 10px;background:linear-gradient(145deg,#2c4434,#172e23);gap:10px}
+.royal-hud.journey-active .journey-docked .journey-kicker{font-size:9px;letter-spacing:1px}
+.royal-hud.journey-active .journey-docked .motion-label{font-size:clamp(16px,5vw,22px);line-height:1.13}
+.royal-hud.journey-active .journey-docked .motion-caption{font-size:11px;color:#dfcda6}
+.royal-hud.journey-active .journey-docked .journey-detail{font-size:12px;max-width:none;line-height:1.25}
+.royal-hud.journey-active .journey-docked .journey-progress{height:4px;margin-top:3px}
+.royal-hud.journey-active .journey-docked .journey-illustration{flex:0 0 52px;width:52px;height:60px;border:0;background:none}
+.royal-hud.journey-active .journey-docked[data-hud-stage=encounter] .motion-chapter{border-color:var(--encounter-tint)}
+.royal-hud.journey-active .journey-docked .motion-skip{pointer-events:auto!important;align-self:flex-end;min-height:36px;border-color:#ac925f77;border-radius:7px;box-shadow:none;background:#253d2f;padding:5px 14px;color:#eddfbd}
+@media(orientation:landscape) and (max-height:500px){
+ .royal-hud[data-game-screen].journey-active .hud-bottom .journey-docked{padding:5px;gap:4px}
+ .royal-hud.journey-active .journey-docked .motion-chapter{padding:5px;gap:4px}
+ .royal-hud.journey-active .journey-docked .journey-illustration{flex-basis:30px;width:30px;height:36px}
+ .royal-hud.journey-active .journey-docked .motion-label{font-size:15px}
+ .royal-hud.journey-active .journey-docked .journey-detail{font-size:10px}
+}
+@media(max-height:700px) and (orientation:portrait){.royal-hud[data-game-screen].journey-active .hud-bottom .journey-docked{gap:4px;padding:5px 8px}.royal-hud.journey-active .journey-docked .motion-chapter{padding:6px 8px}.royal-hud.journey-active .journey-docked .motion-skip{min-height:32px}}
