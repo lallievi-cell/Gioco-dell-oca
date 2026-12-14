@@ -347,6 +347,15 @@ function updateCamera(smooth=false){
 function size(){if(!host||!renderer||!camera)return;renderer.setSize(Math.max(1,host.clientWidth),Math.max(1,host.clientHeight),false);updateCamera();}
 export function setCamera(mode:CameraMode,x:number,y:number,smooth=false){cameraMode=mode;focus=mode!=='overview';cameraX=x;cameraY=y;if(host)host.dataset.camera=mode;updateCamera(smooth);}
 export function setFocus(enabled:boolean,x:number,y:number){setCamera(enabled?'focus':'overview',x,y);}
+/** Keep the same board scene/canvas behind the dice modal. Its state is refreshed after confirmation. */
+export function reattachForModal(wrap:HTMLElement,svg:SVGSVGElement){
+ if(!host||!source||!renderer||!scene||!camera||renderer.getContext().isContextLost())return false;
+ for(const key of ['data-round','data-mirror','data-current-position'])if(source.getAttribute(key)!==svg.getAttribute(key))return false;
+ const old=host;observer?.disconnect();stopCamera();for(const [key,value] of Object.entries(old.dataset))if(value!==undefined)wrap.dataset[key]=value;
+ host=wrap;source=svg;wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';
+ // No GPU scene creation or resize while the roll dialog is open.
+ return true;
+}
 export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
  detach();const stamp=revision;
  try{
