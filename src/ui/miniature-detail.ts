@@ -92,3 +92,38 @@ export const MINIATURE_FINISHES=[
  {name:'saffron-and-jade',cloak:0xb48043,cloth:0xf0d6a5,leather:0x664630,steel:0x768783,roughness:.63,metalness:.04}
 ] as const;
 export function miniatureFinish(id:number){return MINIATURE_FINISHES[Math.max(0,Math.min(5,Math.floor(Number.isFinite(id)?id:1)-1))];}
+
+/** Painted silhouette separation, not emissive outlines or an extra light.
+ * A restrained, authored highlight colour is mixed into dark or low-contrast
+ * pigment only when it is close to the chapter's ground tone. */
+const channel=(color:number,shift:number)=>(color>>>shift)&255;
+export function pigmentLuma(color:number){
+ const linear=(v:number)=>{const s=v/255;return s<=.04045?s/12.92:Math.pow((s+.055)/1.055,2.4);};
+ return .2126*linear(channel(color,16))+.7152*linear(channel(color,8))+.0722*linear(channel(color,0));
+}
+export function mixPigment(a:number,b:number,t:number){
+ const w=Math.max(0,Math.min(1,Number.isFinite(t)?t:0));
+ return [16,8,0].reduce((out,s)=>out|(Math.round(channel(a,s)+(channel(b,s)-channel(a,s))*w)<<s),0)>>>0;
+}
+export function silhouettePigment(color:number,ground:number,highlight:number,maxMix=.22){
+ const l=pigmentLuma(color),g=pigmentLuma(ground),h=pigmentLuma(highlight);
+ // Move away from the ground, never flatten pale porcelain or dark eye detail.
+ if((l-g)*(h-l)<0&&Math.abs(l-g)>.025)return color;
+ const need=Math.max(0,1-Math.abs(l-g)/.15);
+ return mixPigment(color,highlight,Math.min(.28,Math.max(0,maxMix))*need);
+}
+export const SILHOUETTE_FINISHES=[
+ {name:'porcelain-relief',highlight:0x669da0,clothMix:0,cloakMix:.15,roughness:.43},
+ {name:'velvet-edge',highlight:0xd68368,clothMix:.08,cloakMix:.22,roughness:.70},
+ {name:'slate-and-iron',highlight:0x9ca5c5,clothMix:.08,cloakMix:.25,roughness:.80},
+ {name:'oak-and-olive',highlight:0xc2b779,clothMix:.08,cloakMix:.23,roughness:.73},
+ {name:'ash-and-lantern',highlight:0x969da6,clothMix:.10,cloakMix:.28,roughness:.77},
+ {name:'saffron-glaze',highlight:0xe6b77c,clothMix:.06,cloakMix:.19,roughness:.61}
+] as const;
+export function silhouetteFinish(id:number,ground:number){
+ const i=Math.max(0,Math.min(5,Math.floor(Number.isFinite(id)?id:1)-1)),f=MINIATURE_FINISHES[i],s=SILHOUETTE_FINISHES[i];
+ return {...f,name:s.name,cloak:silhouettePigment(f.cloak,ground,s.highlight,s.cloakMix),cloth:silhouettePigment(f.cloth,ground,0xffefd6,s.clothMix),roughness:s.roughness};
+}
+export function landmarkPigments(ground:number){
+ return {ivory:0xe5d9bb,ochre:silhouettePigment(0xca7836,ground,0xe9a861,.20),rose:silhouettePigment(0xc17a83,ground,0xe9a6ac,.19),iron:silhouettePigment(0x48514c,ground,0x829293,.26),water:silhouettePigment(0x438e91,ground,0x75b7b7,.22)};
+}

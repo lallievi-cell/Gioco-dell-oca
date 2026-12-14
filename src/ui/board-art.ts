@@ -261,7 +261,7 @@ export function shadowSpace(key:LightPoint,p:LightPoint){
  const length=Math.hypot(...key),horizontal=Math.hypot(key[0],key[2]);
  if(length<.01||horizontal<.01)return {x:p[0],y:p[2],depth:Math.max(1,length)-p[1]};
  const [dx,dy,dz]=key.map(v=>v/length),rx=key[2]/horizontal,rz=-key[0]/horizontal;
- return {x:rx*p[0]+rz*p[2],y:dy*rz*p[0]+(dz*rx-dx*rz)*p[1]-dy*rx*p[2],depth:length-(dx*p[0]+dy*p[1]+dz*p[2])};
+ return {x:(rx*p[0]+rz*p[2])||0,y:(dy*rz*p[0]+(dz*rx-dx*rz)*p[1]-dy*rx*p[2])||0,depth:length-(dx*p[0]+dy*p[1]+dz*p[2])};
 }
 export function bookShadowFrame(key:LightPoint,opening=false){
  const corners:ReturnType<typeof shadowSpace>[]=[];

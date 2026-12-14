@@ -186,3 +186,6 @@ Eight chapter-specific cinematic palettes applied to the existing hemisphere/key
 
 ## Alpha 0.44.4 — Cinematic Lighting II
 One existing shadow map with chapter-specific light-space book fitting, extra cover clearance during opening, and refined baked contact shading. No additional light, render pass or geometry. Tests cover conservative book bounds and directional contact lobes; mobile and actual screenshot acceptance pending.
+
+## Alpha 0.44.5 — Cinematic Lighting III
+Six authored miniature silhouette finishes with bounded chapter-aware pigment separation; landmark iron, ochre, rose and water pigments adapt similarly, ivory and eye details retained. Correct negative-zero shadow coordinate without weakening the geometric test. No gameplay, save, geometry or light count changes. Unit coverage and browser markers added; actual visual acceptance pending.
