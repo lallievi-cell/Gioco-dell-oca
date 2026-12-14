@@ -1,0 +1,41 @@
+name: Living Worlds visual audit
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/ui/board-art.ts'
+      - 'src/ui/three-board.ts'
+      - 'scripts/worlds-audit.mjs'
+      - '.github/workflows/worlds-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  chapter-matrix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - width: 390
+            height: 844
+          - width: 360
+            height: 640
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --no-audit --no-fund --package-lock=false
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/worlds-audit.mjs
+        env:
+          WORLD_WIDTH: ${{ matrix.width }}
+          WORLD_HEIGHT: ${{ matrix.height }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: worlds-${{ matrix.width }}x${{ matrix.height }}
+          path: reports/worlds/

@@ -213,3 +213,6 @@ Eight layered atmosphere profiles with deterministic off-route anchors, individu
 
 ## Alpha 0.45.3 — Living Worlds V
 Chapter-specific focal clearing order, lower foreground vegetation and restrained groups of taller silhouettes; subtle pigment wash under scenic sites in existing folio texture. Route, clearing locations, vegetation count and materials preserved, footprint only shrinks. Tests and browser markers; native visual and perf acceptance pending.
+
+## Alpha 0.45.4 — Living Worlds VI
+Bounded animation culling, unified paused water clock, reset ambient state. Separate chapter matrix tests eight worlds at 390x844 and 360x640 with screenshots and actual GPU counters, reduced-motion and grip pause/resume. No gameplay or save format changes. Visual review and real-device performance acceptance remain open.
