@@ -3,8 +3,8 @@ import {cameraFrame,orbitPreset,dragOrbit,zoomOrbit,orbitOffset} from './camera-
 import type {CameraMode,OrbitState} from './camera-layout.ts';
 import type {Cue} from './cinematic.ts';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {artForRound,terrainElevation,scenicSites,scenicHeight,roadStones,terrainTone,biomeForRound,atmosphereForRound,pageContour,parchmentWeight,numberPlaques,turningLeaf,vegetationLayout,lightingForRound,folioUV} from './board-art.ts';
-import type {BoardArt,ScenicSite,Biome,AtmosphereArt,ChapterLighting} from './board-art.ts';
+import {artForRound,terrainElevation,scenicSites,scenicHeight,roadStones,terrainTone,biomeForRound,atmosphereForRound,pageContour,parchmentWeight,numberPlaques,turningLeaf,vegetationLayout,lightingForRound,folioUV,finishForRound} from './board-art.ts';
+import type {BoardArt,ScenicSite,Biome,AtmosphereArt,ChapterLighting,MaterialFinish} from './board-art.ts';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {routePoints,routeSamples,BOARD_WIDTH,BOARD_HEIGHT} from './board-layout.ts';
@@ -241,7 +241,7 @@ function terrainTexture(){
  for(let i=0;i<12000;i++){x.fillStyle=['#7b80682b','#283f363b','#9e9a6f24'][i%3];x.fillRect(rnd()*256,rnd()*256,1+rnd()*4,1+rnd()*3);}
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(5,4);return tex;
 }
-function draw(){if(renderer&&scene&&camera){updateNumbers();updateCelebration();const time=reducedMotion?0:performance.now()*.001;for(const m of waterShaders)m.uniforms.time.value=time;renderer.render(scene,camera);}}
+function draw(){if(renderer&&scene&&camera){updateNumbers();updateCelebration();const time=reducedMotion?0:performance.now()*.001;for(const m of waterShaders){m.uniforms.time.value=time;camera.getWorldDirection(m.uniforms.viewDir.value).negate();}renderer.render(scene,camera);}}
 function createCelebration(root:T.Group){
  celebration=new T.Group();celebration.visible=false;root.add(celebration);
  celebrationRing=mesh(new T.TorusGeometry(.23,.021,8,36),new T.MeshBasicMaterial({transparent:true,opacity:.8,depthWrite:false,blending:T.AdditiveBlending}));celebrationRing.rotation.x=-Math.PI/2;celebrationRing.castShadow=false;celebration.add(celebrationRing);
@@ -282,44 +282,80 @@ function artDisc(group:T.Group,url:string,r:number,x:number,y:number,z:number,st
  const m=new T.MeshBasicMaterial({map:artwork(url,stamp,onReady),transparent:true,opacity:1,depthWrite:true});
  const disc=mesh(new T.CircleGeometry(r,36),m,x,y,z);disc.rotation.x=-Math.PI/2;disc.castShadow=false;disc.receiveShadow=false;group.add(disc);return disc;
 }
+/** Subtle micro-roughness in linear data space; shared bump/roughness
+ * texture for metal and ceramic, no additional geometry or render pass. */
+function finishTexture(kind:'stone'|'wood'|'brass'|'roof'){
+ const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d')!;
+ let seed=kind==='stone'?137:kind==='wood'?529:kind==='brass'?881:713;
+ const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ x.fillStyle='#e2e2e2';x.fillRect(0,0,128,128);
+ if(kind==='brass'){
+  for(let i=0;i<220;i++){x.strokeStyle=i%3?'#67676724':'#ffffff65';x.lineWidth=.35+rnd()*.55;const y=rnd()*128,xx=rnd()*128;x.beginPath();x.moveTo(xx,y);x.lineTo(Math.min(128,xx+9+rnd()*40),y+(rnd()-.5)*.8);x.stroke();}
+ }else{
+  for(let i=0;i<54;i++){const px=rnd()*128,py=rnd()*128,r=3+rnd()*19,g=x.createRadialGradient(px,py,0,px,py,r);g.addColorStop(0,i%3?'#8a8a8a50':'#ffffff5a');g.addColorStop(1,'#ffffff00');x.fillStyle=g;x.fillRect(px-r,py-r,r*2,r*2);}
+  if(kind==='roof')for(let j=0;j<7;j++){const y=9+j*18;x.fillStyle='#70707044';x.fillRect(0,y,128,1.3);x.fillStyle='#ffffff66';x.fillRect(0,y+1.3,128,.8);}
+ }
+ for(let i=0;i<1800;i++){x.fillStyle=i%2?'#5353531e':'#ffffff46';x.fillRect(rnd()*128,rnd()*128,kind==='brass'?2.4:1,1);}
+ const tex=new T.CanvasTexture(c);tex.colorSpace=T.NoColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;return tex;
+}
 function surfaceRelief(m:T.MeshStandardMaterial,kind:'wood'|'stone'|'terrain',ground:string){
  const map=surfaceTexture(kind,ground);m.map=map;
- const bump=surfaceTexture(kind,ground,true);m.bumpMap=bump;m.bumpScale=kind==='terrain'?.035:kind==='wood'?.018:.028;
+ const bump=surfaceTexture(kind,ground,true);m.bumpMap=bump;m.bumpScale=kind==='terrain'?.035:kind==='wood'?.018:.028;if(kind!=='terrain')m.roughnessMap=finishTexture(kind);
 }
 // A handcrafted presentation stage: engraved brass trim, corner rosettes,
 // a dark surrounding table and a soft pool of light beneath the physical atlas.
 // Small, bespoke scenic compositions in terrain clearings. No extra gameplay tiles.
 function poolRadius(a:number,r:number,seed:number){return r*(.88+.055*Math.sin(a*3+seed)+.035*Math.cos(a*5-seed));}
 function basinShape(radius:number,seed:number){const shape=new T.Shape();for(let i=0;i<=64;i++){const a=i/64*Math.PI*2,r=poolRadius(a,radius,seed),x=Math.cos(a)*r,y=Math.sin(a)*r;i===0?shape.moveTo(x,y):shape.lineTo(x,y);}shape.closePath();return shape;}
-function ripplingSurface(kind:ScenicSite['kind'],art:BoardArt,weather:AtmosphereArt){
- const colors=kind==='ember'?[0x3e201b,0xca592e,0xffcf73]:kind==='moon'?[0x24344e,0x596c98,0xc3e6ee]:[0x173e43,0x397d78,0xbce7d4];
+/** Lightweight analytic water: wave normals, view-dependent Fresnel, directional
+ * glints and a shoreline. No reflection camera or screen-space sampling. */
+function ripplingSurface(kind:ScenicSite['kind'],art:BoardArt,weather:AtmosphereArt,lighting:ChapterLighting,finish:MaterialFinish){
+ const colors=kind==='ember'?[0x301b18,0x9b3b20,0xffbf55]:kind==='moon'?[0x18283c,0x486488,0xb7d9e7]:[0x163d3f,0x477f76,0xc0e2d2];
  const m=new T.ShaderMaterial({
-  uniforms:{time:{value:0},flow:{value:weather.waterFlow},shine:{value:weather.waterGlint},deep:{value:new T.Color(colors[0])},shallow:{value:new T.Color(colors[1])},glint:{value:new T.Color(colors[2])},lightTint:{value:new T.Color(art.sun)}},
-  vertexShader:`varying vec2 vP;void main(){vP=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  uniforms:{time:{value:0},flow:{value:weather.waterFlow},shine:{value:weather.waterGlint},gloss:{value:finish.waterGloss},waveScale:{value:finish.waveScale},shoreWidth:{value:finish.shore},molten:{value:kind==='ember'?1:0},deep:{value:new T.Color(colors[0])},shallow:{value:new T.Color(colors[1])},glint:{value:new T.Color(colors[2])},lightTint:{value:new T.Color(art.sun)},skyTint:{value:new T.Color(art.fill)},lightDir:{value:new T.Vector3(...lighting.key).normalize()},viewDir:{value:new T.Vector3(0,1,0)}},
+  vertexShader:`attribute vec2 basin;varying vec2 vP,vBasin;void main(){vP=position.xy;vBasin=basin;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`
-   varying vec2 vP;uniform float time,flow,shine;uniform vec3 deep,shallow,glint,lightTint;
+   varying vec2 vP,vBasin;
+   uniform float time,flow,shine,gloss,waveScale,shoreWidth,molten;
+   uniform vec3 deep,shallow,glint,lightTint,skyTint,lightDir,viewDir;
    void main(){
     vec2 p=vP;float t=time*flow;
-    float wave=sin(p.x*21.+p.y*11.+t*1.6)+sin(p.x*13.-p.y*24.-t*1.15);
-    float wave2=sin(length(p+vec2(.13,-.09))*40.-t*2.3);
-    float ripples=smoothstep(.72,1.6,wave*.75+wave2*.35);
-    float filigree=pow(max(0.,sin(p.x*42.+sin(p.y*18.-t)*2.+t*.8)),16.);
-    vec3 col=mix(deep,shallow,.50+.18*wave+.10*wave2);
-    col=mix(col,glint,clamp((.24*ripples+.13*filigree)*shine,0.,.48));
-    col+=lightTint*.045*pow(max(0.,wave*.5),5.);
-    gl_FragColor=vec4(col,1.);
+    float a=dot(p,vec2(19.,11.))*waveScale+t*1.5;
+    float b=dot(p,vec2(11.,-23.))*waveScale-t*1.1;
+    float c=dot(p,vec2(31.,27.))*waveScale+t*.72;
+    float wave=.52*sin(a)+.32*sin(b)+.16*sin(c);
+    vec2 slope=.043*cos(a)*vec2(.75,.43)+.028*cos(b)*vec2(.43,-.90)+.013*cos(c)*vec2(.76,.65);
+    vec3 n=normalize(vec3(-slope.x,1.,slope.y)),v=normalize(viewDir),l=normalize(lightDir);
+    float angle=atan(p.y,p.x+0.00001);
+    float edgeR=vBasin.x*(.88+.055*sin(angle*3.+vBasin.y)+.035*cos(angle*5.-vBasin.y));
+    float radial=length(p)/max(.001,edgeR);
+    float bank=smoothstep(.57,1.,radial);
+    float lip=smoothstep(1.-shoreWidth,1.,radial);
+    float fresnel=.025+.975*pow(1.-clamp(dot(n,v),0.,1.),5.);
+    float spec=pow(max(0.,dot(n,normalize(l+v))),mix(35.,100.,gloss));
+    float ribbon=pow(max(0.,sin(c+sin(a)*1.6)),12.);
+    float caustic=pow(max(0.,sin(a+b*.47)*sin(b-c*.36)),5.);
+    vec3 col=mix(deep,shallow,clamp(.24+.22*wave+.46*bank,0.,1.));
+    col+=glint*caustic*.08*(1.-lip);
+    col=mix(col,skyTint,clamp(fresnel*.42*gloss,0.,.45));
+    col+=lightTint*spec*gloss*shine*.50+glint*ribbon*.085*shine;
+    col=mix(col,glint,lip*.12);
+    float fissure=1.-smoothstep(.035,.18,abs(sin(a*.81+sin(b)*1.4)));
+    vec3 lava=mix(deep,shallow,clamp(.48+.29*wave+.18*bank,0.,1.))+glint*(fissure*.34+.10*caustic)*(1.-lip);
+    lava=mix(lava,deep,lip*.65);
+    gl_FragColor=vec4(mix(col,lava,molten),1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
    }`,toneMapped:true
  });waterShaders.push(m);return m;
 }
-function scenicVignettes(root:T.Group,sites:readonly ScenicSite[],art:BoardArt,stone:T.Material,leaf:T.Material,brass:T.Material,biome:Biome,weather:AtmosphereArt){
+function scenicVignettes(root:T.Group,sites:readonly ScenicSite[],art:BoardArt,stone:T.Material,leaf:T.Material,brass:T.Material,biome:Biome,weather:AtmosphereArt,lighting:ChapterLighting,finish:MaterialFinish){
  if(!sites.length)return;const reeds=mat(art.leaf,0,.92),bloom=mat(art.accent,.1,.57);
- const water=ripplingSurface(sites[0].kind,art,weather);
+ const water=ripplingSurface(sites[0].kind,art,weather,lighting,finish);
  for(const site of sites){
   const g=new T.Group();g.position.copy(world(site.x,site.y));root.add(g);const r=site.radius/40,seed=site.seed*.001;
   const bank=mesh(new T.ShapeGeometry(basinShape(r,seed),24),stone,0,.051,0);bank.rotation.x=-Math.PI/2;bank.castShadow=false;g.add(bank);
-  const surface=mesh(new T.ShapeGeometry(basinShape(r*.84,seed),24),water,0,.062,0);surface.rotation.x=-Math.PI/2;surface.castShadow=false;surface.receiveShadow=false;g.add(surface);
+  const waterRadius=r*.84,waterGeo=new T.ShapeGeometry(basinShape(waterRadius,seed),24),basin=new Float32Array(waterGeo.attributes.position.count*2);for(let i=0;i<basin.length;i+=2){basin[i]=waterRadius;basin[i+1]=seed;}waterGeo.setAttribute('basin',new T.BufferAttribute(basin,2));const surface=mesh(waterGeo,water,0,.062,0);surface.rotation.x=-Math.PI/2;surface.castShadow=false;surface.receiveShadow=false;g.add(surface);
   const edge=new T.Group();
   for(let i=0;i<18;i++){
    const a=i/18*Math.PI*2,rr=poolRadius(a,r*.93,seed),x=Math.cos(a)*rr,z=-Math.sin(a)*rr;
@@ -662,19 +698,19 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
    });
   }
   if(stamp!==revision||!wrap.isConnected)return;
-  host=wrap;source=svg;scene=new T.Scene();reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;const round=Number(svg.getAttribute('data-round')),art=artForRound(round),weather=atmosphereForRound(round),lighting=lightingForRound(round);scene.background=new T.Color(art.sky);scene.environment=environment?.texture??null;scene.environmentIntensity=lighting.environment;renderer.toneMappingExposure=lighting.exposure;
+  host=wrap;source=svg;scene=new T.Scene();reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;const round=Number(svg.getAttribute('data-round')),art=artForRound(round),weather=atmosphereForRound(round),lighting=lightingForRound(round),finish=finishForRound(round);scene.background=new T.Color(art.sky);scene.environment=environment?.texture??null;scene.environmentIntensity=lighting.environment;renderer.toneMappingExposure=lighting.exposure;
   camera=new T.OrthographicCamera(-7.3,7.3,5.5,-5.5,.1,80);camera.position.set(0,15,8);camera.lookAt(0,0,0);
   scene.add(new T.HemisphereLight(art.fill,art.sky,lighting.hemisphere));
   const key=new T.DirectionalLight(art.sun,lighting.keyPower);key.position.set(...lighting.key);key.castShadow=true;key.shadow.mapSize.set(1024,1024);Object.assign(key.shadow.camera,{left:-9.8,right:9.8,top:9.8,bottom:-9.8,near:.1,far:40});key.shadow.camera.updateProjectionMatrix();key.shadow.normalBias=.015;key.shadow.bias=-.00015;key.shadow.radius=lighting.shadowRadius;scene.add(key);
   const fill=new T.DirectionalLight(art.fill,lighting.fillPower);fill.position.set(6,5,-5);scene.add(fill);
   const rim=new T.DirectionalLight(lighting.rimColor,lighting.rimPower);rim.position.set(-lighting.key[0]*.7,5,-lighting.key[2]*1.3);scene.add(rim);
   const root=new T.Group();scene.add(root);
-  const wood=mat(art.wood,.05,.67),brass=mat(art.gold,.70,.34),stone=mat(art.rock,0,.82),dark=mat(0x263e36),roof=mat(art.roof,.03,.68),leaf=mat(art.leaf,0,.94);
-  surfaceRelief(wood,'wood',art.ground);surfaceRelief(stone,'stone',art.ground);
+  const wood=mat(art.wood,.05,finish.wood),brass=mat(art.gold,.78,finish.brass),stone=mat(art.rock,0,finish.stone),dark=mat(0x263e36),roof=mat(art.roof,.03,finish.roof),leaf=mat(art.leaf,0,.94);
+  surfaceRelief(wood,'wood',art.ground);surfaceRelief(stone,'stone',art.ground);brass.roughnessMap=brass.bumpMap=finishTexture('brass');brass.bumpScale=.008;roof.roughnessMap=roof.bumpMap=finishTexture('roof');roof.bumpScale=.014;
   presentation(root,art,brass,wood,lighting);
   const mirror=svg.getAttribute('data-mirror')==='true',points=routePoints(mirror),smooth=routeSamples(points),current=Number(svg.getAttribute('data-current-position'));
   const sites=scenicSites(smooth,round),biome=biomeForRound(round),terrain=mat(0xffffff),numbers=numberPlaques(points),planting=vegetationLayout(smooth,sites,biome);surfaceRelief(terrain,'terrain','#f0e2c3');terrain.map?.dispose();terrain.map=codexPaper(art,round,points,planting,lighting);terrain.bumpScale=.016;root.add(reliefMesh(smooth,art,terrain,sites));
-  const decorationCount=scenery(root,smooth,wood,leaf,stone,art,sites,biome,planting);scenicVignettes(root,sites,art,stone,leaf,brass,biome,weather);
+  const decorationCount=scenery(root,smooth,wood,leaf,stone,art,sites,biome,planting);scenicVignettes(root,sites,art,stone,leaf,brass,biome,weather,lighting,finish);
   const roadCount=roadMesh(root,smooth,stone,dark,art);
   const visited=routeSamples(points.slice(0,current+1));if(visited.length>1){const curve=new T.CatmullRomCurve3(visited.map(p=>world(p.x,p.y,.16)));root.add(mesh(new T.TubeGeometry(curve,Math.min(180,visited.length),.025,5,false),mat(0xf6d289,.4,.35)));}
   const signMats:Record<string,T.Material>={grain:mat(0xc3a05b),water:mat(0x447e85),fire:mat(0xa55c42),stone:mat(0x87908a)};
@@ -704,7 +740,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   const p=points[current]??points[0];pawn.position.copy(world(p.x,p.y));if(!current)groundAura(root,arrivalGlow,p.x,p.y,.45);stride=0;
   if(!glowMeshes.some(m=>m.material===destinationGlow))destinationGlow.dispose();if(!glowMeshes.some(m=>m.material===arrivalGlow))arrivalGlow.dispose();if(!glowMeshes.length)glowTex.dispose();
   fx=mesh(new T.TorusGeometry(.32,.021,8,28),new T.MeshBasicMaterial({color:0xffe6a1,transparent:true,opacity:.85}));fx.rotation.x=-Math.PI/2;fx.visible=false;root.add(fx);createCelebration(root);
-  wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';wrap.dataset.meshCells=String(svg.querySelectorAll('.atlas-cell').length);wrap.dataset.decorations=String(decorationCount.trees);wrap.dataset.understory=String(decorationCount.understory);wrap.dataset.vegetationBatches=String(decorationCount.batches);wrap.dataset.vegetationArt='sculpted-grove-v1';wrap.dataset.artTheme=art.name;wrap.dataset.lighting=lighting.name;wrap.dataset.shadowMaps='1';wrap.dataset.contactShading='baked-folio';wrap.dataset.biome=biome.id;wrap.dataset.grove=biome.grove;wrap.dataset.scenicFeature=biome.feature;wrap.dataset.atmosphere=weather.motif;wrap.dataset.atmosphereParticles=String(weather.count);wrap.dataset.presentation='open-codex-v1';wrap.dataset.folioArt='illuminated-v1';wrap.dataset.numberLayout='edge-plaques';wrap.dataset.numberPlaques=String(cellNumbers.length);wrap.dataset.surfaceArt='atlas-materials-v2';wrap.dataset.landmarkArt='collector-v1';wrap.dataset.landmarkCount=String(landmarkCount);wrap.dataset.landmarkTypes=String(landmarkTypes.size);wrap.dataset.pavingStones=String(roadCount);wrap.dataset.articulatedParts=String(pawnLegs.length+pawnWings.length+pawnArms.length);wrap.dataset.pawnArt='travellers-v2';wrap.dataset.destinationLights=String(glowMeshes.length);wrap.dataset.scenicSites=String(sites.length);wrap.dataset.scenicKind=sites[0]?.kind??'none';wrap.dataset.pawnModel='P0'+id;wrap.dataset.sceneRevision=String(stamp);wrap.dataset.artSurfaces=String(artCount);wrap.dataset.artTextures=String(loaded.size);atmosphere(root,art,weather);renderer.shadowMap.needsUpdate=true;
+  wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';wrap.dataset.meshCells=String(svg.querySelectorAll('.atlas-cell').length);wrap.dataset.decorations=String(decorationCount.trees);wrap.dataset.understory=String(decorationCount.understory);wrap.dataset.vegetationBatches=String(decorationCount.batches);wrap.dataset.vegetationArt='sculpted-grove-v1';wrap.dataset.artTheme=art.name;wrap.dataset.lighting=lighting.name;wrap.dataset.shadowMaps='1';wrap.dataset.contactShading='baked-folio';wrap.dataset.materialArt='atelier-pbr-v1';wrap.dataset.waterArt='analytic-fresnel-v1';wrap.dataset.biome=biome.id;wrap.dataset.grove=biome.grove;wrap.dataset.scenicFeature=biome.feature;wrap.dataset.atmosphere=weather.motif;wrap.dataset.atmosphereParticles=String(weather.count);wrap.dataset.presentation='open-codex-v1';wrap.dataset.folioArt='illuminated-v1';wrap.dataset.numberLayout='edge-plaques';wrap.dataset.numberPlaques=String(cellNumbers.length);wrap.dataset.surfaceArt='atlas-materials-v2';wrap.dataset.landmarkArt='collector-v1';wrap.dataset.landmarkCount=String(landmarkCount);wrap.dataset.landmarkTypes=String(landmarkTypes.size);wrap.dataset.pavingStones=String(roadCount);wrap.dataset.articulatedParts=String(pawnLegs.length+pawnWings.length+pawnArms.length);wrap.dataset.pawnArt='travellers-v2';wrap.dataset.destinationLights=String(glowMeshes.length);wrap.dataset.scenicSites=String(sites.length);wrap.dataset.scenicKind=sites[0]?.kind??'none';wrap.dataset.pawnModel='P0'+id;wrap.dataset.sceneRevision=String(stamp);wrap.dataset.artSurfaces=String(artCount);wrap.dataset.artTextures=String(loaded.size);atmosphere(root,art,weather);renderer.shadowMap.needsUpdate=true;
   const nextMode=wrap.dataset.camera==='cinema'?'cinema':wrap.dataset.camera==='focus'?'focus':'overview';if(nextMode!==cameraMode)orbit=orbitPreset(nextMode);cameraMode=nextMode;cameraX=p.x;cameraY=p.y;focus=cameraMode!=='overview';publishOrbit();observer=new ResizeObserver(size);observer.observe(wrap);const shell=wrap.closest('.immersive-shell');for(const el of shell?.querySelectorAll('.hud-top,.hud-bottom')??[])observer.observe(el);size();
  }catch(e){console.warn('Three board fallback',e);detach();wrap.dataset.renderer='svg';}
 }

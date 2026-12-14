@@ -178,3 +178,17 @@ export function lightingForRound(round:number){return CHAPTER_LIGHTING[Math.max(
 /** Convert exact board coordinates to the contoured folio texture's UV footprint.
  * The plane extends .22 world units beyond each original side (8.8 map units). */
 export function folioUV(x:number,y:number){return {u:(x+8.8)/537.6,v:(y+8.8)/437.6};}
+
+/** Material finish values are independent of gameplay and scene scale. */
+export type MaterialFinish=Readonly<{stone:number;wood:number;brass:number;roof:number;waterGloss:number;waveScale:number;shore:number}>;
+export const MATERIAL_FINISHES:readonly MaterialFinish[]=[
+ {stone:.88,wood:.76,brass:.45,roof:.76,waterGloss:.74,waveScale:1,shore:.13},
+ {stone:.84,wood:.70,brass:.41,roof:.70,waterGloss:.81,waveScale:.82,shore:.12},
+ {stone:.76,wood:.64,brass:.37,roof:.66,waterGloss:.91,waveScale:.94,shore:.17},
+ {stone:.91,wood:.81,brass:.48,roof:.80,waterGloss:.66,waveScale:1.13,shore:.15},
+ {stone:.93,wood:.83,brass:.50,roof:.84,waterGloss:.70,waveScale:1.18,shore:.16},
+ {stone:.95,wood:.88,brass:.54,roof:.86,waterGloss:.38,waveScale:.72,shore:.19},
+ {stone:.81,wood:.75,brass:.39,roof:.71,waterGloss:.90,waveScale:.64,shore:.10},
+ {stone:.83,wood:.72,brass:.36,roof:.70,waterGloss:.88,waveScale:.76,shore:.12}
+];
+export function finishForRound(round:number){return MATERIAL_FINISHES[Math.max(0,Math.min(7,Math.floor(Number.isFinite(round)?round:1)-1))];}

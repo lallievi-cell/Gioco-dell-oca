@@ -64,3 +64,11 @@ test('baked folio occlusion aligns with the extended page mesh',()=>{
  assert.deepEqual(folioUV(260,210),{u:.5,v:.5});const p=folioUV(-8.8,-8.8),q=folioUV(528.8,428.8);
  assert.ok(Math.hypot(p.u,p.v)<1e-8);assert.ok(Math.hypot(q.u-1,q.v-1)<1e-8);
 });
+
+import {MATERIAL_FINISHES,finishForRound} from '../src/ui/board-art.ts';
+test('chapter finishes are bounded, distinct and keep molten basins less glossy than water',()=>{
+ assert.equal(MATERIAL_FINISHES.length,8);
+ assert.equal(new Set(MATERIAL_FINISHES.map(m=>JSON.stringify(m))).size,8);
+ for(let round=1;round<=8;round++){const m=finishForRound(round);assert.equal(m,MATERIAL_FINISHES[round-1]);for(const k of ['stone','wood','brass','roof','waterGloss'] as const)assert.ok(m[k]>0&&m[k]<=1);assert.ok(m.waveScale>=.6&&m.waveScale<=1.2);assert.ok(m.shore>=.1&&m.shore<=.2);}
+ assert.ok(finishForRound(6).waterGloss<finishForRound(3).waterGloss);assert.equal(finishForRound(NaN),MATERIAL_FINISHES[0]);
+});
