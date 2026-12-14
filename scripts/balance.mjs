@@ -1,4 +1,5 @@
-import {writeFileSync,mkdirSync} from 'node:fs';
+import {writeFileSync,mkdirSync,readFileSync} from 'node:fs';
+import {TARGETS} from '../src/engine/score.ts';
 import {newRun,startRoll,chooseWild,confirmRoll,choose,nextRound,buyFeather,buySeal,forge,buyTalisman,useTalisman,selectionLimit,requiredDice,merchandisePrice,sealCost,talismanCapacity,standardCell} from '../src/engine/run.ts';
 import {resolveTurn} from '../src/engine/turn.ts';
 import {feather,seal,talisman} from '../src/engine/content.ts';
@@ -11,7 +12,7 @@ const curves={
  gradual:[600n,950n,1550n,2500n,4000n,6500n,10500n,18000n],
  moderate:[550n,900n,1650n,2800n,4800n,8500n,15000n,28000n]
 };
-const curveName=process.argv[3]??'original';
+const curveName=process.argv[3]??'released';
 if(!Object.hasOwn(curves,curveName))throw Error('Unknown curve');
 function withCurve(r){const c=curves[curveName];if(!c)return r;const n=c[r.round-1];return {...r,target:r.rule==='brokenSpiral'?(5n*n+3n)/4n:n};}
 const priority=['F034','F074','F010','F020','F012','F073','F001','F002','F014','F078','F075','F021','F071','F080','F039','F040','F030','F022'];
@@ -88,17 +89,18 @@ export function play(seed,policy){
 function quantile(values,p){if(!values.length)return null;const a=[...values].sort((x,y)=>x<y?-1:x>y?1:0);return String(a[Math.floor((a.length-1)*p)]);}
 function interval(k,n){const p=k/n,z=1.96,d=1+z*z/n,m=(p+z*z/(2*n))/d,h=z*Math.sqrt((p*(1-p)+z*z/(4*n))/n)/d;return [Math.max(0,m-h),Math.min(1,m+h)].map(x=>Math.round(x*10000)/100);}
 export function audit(n){
- const report={version:'0.10',curve:curveName,targets:curves[curveName]?.map(String)??null,seedsPerPolicy:n,policies:{}};
+ const version=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version;
+ const report={version,baselinePolicyVersion:'0.10',curve:curveName,targets:(curves[curveName]??TARGETS[curveName==='released'?'gradual':'legacy']).map(String),seedPrefix:'balance-v1:',seedsPerPolicy:n,pawn:'P01',ascension:0,preview:'six stratified tuples; not exact expectation',policies:{}};
  for(const policy of policies){
   const reached=Array(8).fill(0),cleared=Array(8).fill(0),byRound=Array.from({length:8},()=>[]),failures={},builds={},errors=[];
-  let wins=0,rolls=0,selected=0;
+  let wins=0,rolls=0,selected=0,errorCount=0;
   for(let i=0;i<n;i++){
    try{const x=play('balance-v1:'+i,policy);wins+=Number(x.won);rolls+=x.rolls;selected+=x.selected;for(let j=0;j<8;j++){if(x.completed>=j)reached[j]++;if(x.completed>j)cleared[j]++;}for(const q of x.roundStats)byRound[q.round-1].push(q);if(x.failure){const k=x.failure.round+':'+x.failure.rule+':'+x.failure.cause;failures[k]=(failures[k]??0)+1;}for(const id of x.equipped)builds[id]=(builds[id]??0)+1;
-   }catch(e){if(errors.length<10)errors.push({seed:i,error:String(e)});else if(errors.length===10)errors.push({error:'additional errors omitted'});}
+   }catch(e){errorCount++;if(errors.length<10)errors.push({seed:i,error:String(e)});else if(errors.length===10)errors.push({error:'additional errors omitted'});}
   }
-  const summary={wins,winRate:100*wins/n,winCI95:interval(wins,n),reached,cleared,avgDice:rolls?selected/rolls:0,rounds:byRound.map((a,i)=>({round:i+1,scores:[.1,.5,.9].map(p=>quantile(a.map(x=>BigInt(x.score)),p)),turnsMedian:quantile(a.map(x=>x.turns),.5),coinsMedian:quantile(a.map(x=>x.coins),.5)})),failures,builds,errors};
+  const summary={wins,errorCount,validRuns:n-errorCount,winRate:100*wins/n,winCI95:interval(wins,n),reached,cleared,avgDice:rolls?selected/rolls:0,rounds:byRound.map((a,i)=>({round:i+1,scores:[.1,.5,.9].map(p=>quantile(a.map(x=>BigInt(x.score)),p)),turnsMedian:quantile(a.map(x=>x.turns),.5),coinsMedian:quantile(a.map(x=>x.coins),.5)})),failures,builds,errors};
   report.policies[policy]=summary;
-  console.log('AUDIT '+JSON.stringify({curve:curveName,policy,n,wins,winRate:summary.winRate,winCI95:summary.winCI95,reached,cleared,avgDice:summary.avgDice,rounds:summary.rounds,failures,errors}));
+  console.log('AUDIT '+JSON.stringify({curve:curveName,policy,n,wins,errorCount,validRuns:summary.validRuns,winRate:summary.winRate,winCI95:summary.winCI95,reached,cleared,avgDice:summary.avgDice,rounds:summary.rounds,failures,errors}));
  }
  return report;
 }
