@@ -350,7 +350,7 @@ try{
   assert.ok(await page.locator('.three-board-canvas').evaluate(c=>!!c.getContext('webgl2')));
   await page.screenshot({path:'reports/screenshots/three-board-'+width+'x'+height+'.png'});
   const sceneRevision=await page.locator('.playable-board').getAttribute('data-scene-revision');
-  assert.equal(await page.locator('.playable-board').getAttribute('data-presentation'),'engraved');
+  assert.equal(await page.locator('.playable-board').getAttribute('data-presentation'),'engraved');assert.equal(await page.locator('.playable-board').getAttribute('data-surface-art'),'atlas-materials-v2');
   assert.ok(Number(await page.locator('.playable-board').getAttribute('data-scenic-sites'))>=2);
   assert.equal(await page.locator('.playable-board').getAttribute('data-scenic-kind'),'water');
   assert.equal(await page.locator('.playable-board').getAttribute('data-pawn-model'),'P01');

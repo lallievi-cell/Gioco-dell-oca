@@ -51,3 +51,6 @@ User reported freeze and loss of 3D. Found two concrete code paths: adjustment d
 
 ## Alpha 0.39.4 — Startup recovery
 User reported that the game no longer loaded. The previous CI build/deployment passed; exact device failure remains unconfirmed. Startup is now emitted as a versioned bundled entry, avoiding stale cached static import combinations. Heavy renderer modules remain lazy. Art manifests run in parallel with 1.8s abort deadlines; missing art falls back to existing defaults. HTML includes visible boot state, retry, compatible-mode link, and module failure message, without deleting save data. No physics or rules changes.
+
+## Alpha 0.40.0 — Atlas material and signage pass
+Reauthored 256px procedural surface maps with layered mineral weathering, wood grain, organic terrain patches and separate neutral relief maps. Refined numbered brass-edged plaques with stronger contrast and engraved details; richer road variation and restrained lighting. Same mesh counts, physics, RNG, startup recovery and renderer allocation as 0.39.4. No new external or generated raster assets; actual phone visual evaluation pending. Browser regression checks the surface-art revision.
