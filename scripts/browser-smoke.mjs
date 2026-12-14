@@ -15,7 +15,7 @@ try{
   await page.locator('.cover-art').evaluate(i=>i.decode());
   const art=await page.evaluate(async()=>await (await fetch('./assets/art.json')).json());
   assert.equal(await page.locator('.cover-art').getAttribute('src'),'./assets/'+art.cover);
-  assert.equal(await page.locator('.painted-home').count(),art.cover==='cover.webp'?1:0);
+  assert.equal(await page.locator('.painted-home').count(),art.cover==='cover.webp'?1:0);assert.equal(await page.locator('.royal-home').getAttribute('data-interface-art'),'royal-codex-v1');assert.ok(await page.locator('.home-actions .royal-command').count()>=4);
   const home=await page.locator('.home-actions').boundingBox();assert.ok(home&&home.y+home.height<=height+1,'home controls clipped');
   await page.screenshot({path:'reports/screenshots/home-'+width+'x'+height+'.png'});
   // Audio preferences are independent and require a user gesture.
@@ -61,7 +61,7 @@ try{
   assert.deepEqual(realBefore,realAfter);
   assert.equal(await page.locator('[data-action="tutorial-start"]').textContent(),'Ripeti il tutorial');
   await page.locator('[data-action="new"]').click();
-  assert.equal(await page.locator('.pawn-tab').count(),6);
+  assert.equal(await page.locator('.pawn-tab').count(),6);assert.ok(await page.locator('.royal-pawn-panel .pawn-availability').isVisible());
   await page.locator('[data-action="inspect-pawn:P02"]').click();assert.ok(await page.locator('[data-action="pawn:P02"]').isDisabled());
   await page.locator('[data-action="inspect-pawn:P01"]').click();
   const panel=await page.locator('.pawn-panel').boundingBox(),play=await page.locator('.pawn-play').boundingBox();
@@ -185,7 +185,7 @@ try{
   await page.locator('[data-action="resume"]').click();
   assert.equal(await page.locator('.relic-card').count(),2);
   assert.equal(await page.locator('.shop-tab').count(),4);
-  assert.ok(await page.locator('.market-shell').isVisible());assert.equal(await page.locator('.shop-tab.current').getAttribute('aria-pressed'),'true');
+  assert.ok(await page.locator('.royal-market .market-purse').isVisible());assert.equal(await page.locator('.royal-market .market-purse strong').textContent(),'100');assert.ok(await page.locator('.market-shell').isVisible());assert.equal(await page.locator('.shop-tab.current').getAttribute('aria-pressed'),'true');
   const footer=await page.locator('.shopfooter').boundingBox();
   assert.ok(footer&&footer.y+footer.height<=height+1,'shop footer clipped');
   await page.locator('[data-action="shop-tab:seals"]').click();

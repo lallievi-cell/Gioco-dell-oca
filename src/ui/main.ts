@@ -39,7 +39,7 @@ function setBoardCamera(wrap:HTMLElement,svg:SVGSVGElement,x:number,y:number){
 }
 function refreshBoardCamera(){const wrap=app.querySelector<HTMLElement>('.board-wrap'),svg=wrap?.querySelector<SVGSVGElement>('svg.board');if(!wrap||!svg)return;const pos=svg.getAttribute('data-current-position')??'0',anchor=svg.querySelector('[data-anchor="'+pos+'"]');if(anchor)setBoardCamera(wrap,svg,Number(anchor.getAttribute('data-x')),Number(anchor.getAttribute('data-y')));}
 window.addEventListener('resize',()=>{if(!motionBusy)refreshBoardCamera();});
-function syncBoard(){refreshBoardCamera();const wrap=app.querySelector<HTMLElement>('.board-wrap'),svg=wrap?.querySelector<SVGSVGElement>('svg.board');if(!wrap||!svg){gpu?.detach();return;}if((!threeMode&&(tutorial?.run??run)?.phase==='adjust')||new URLSearchParams(location.search).get('renderer')==='svg'){gpu?.detach();wrap.dataset.renderer='svg';return;}if(gpu){if(threeMode&&'reattachForModal' in gpu&&(throwOpen||(tutorial?.run??run)?.phase==='adjust')&&gpu.reattachForModal(wrap,svg))return;void gpu.sync(wrap,svg);return;}gpuLoad??=threeMode?import('./three-board.js?v=0422'):import('./pixi-scene.js');void gpuLoad.then(m=>{gpu=m;if(wrap.isConnected&&svg.isConnected)void m.sync(wrap,svg);}).catch(()=>{wrap.dataset.renderer='svg';});}
+function syncBoard(){refreshBoardCamera();const wrap=app.querySelector<HTMLElement>('.board-wrap'),svg=wrap?.querySelector<SVGSVGElement>('svg.board');if(!wrap||!svg){gpu?.detach();return;}if((!threeMode&&(tutorial?.run??run)?.phase==='adjust')||new URLSearchParams(location.search).get('renderer')==='svg'){gpu?.detach();wrap.dataset.renderer='svg';return;}if(gpu){if(threeMode&&'reattachForModal' in gpu&&(throwOpen||(tutorial?.run??run)?.phase==='adjust')&&gpu.reattachForModal(wrap,svg))return;void gpu.sync(wrap,svg);return;}gpuLoad??=threeMode?import('./three-board.js?v=0423'):import('./pixi-scene.js');void gpuLoad.then(m=>{gpu=m;if(wrap.isConnected&&svg.isConnected)void m.sync(wrap,svg);}).catch(()=>{wrap.dataset.renderer='svg';});}
 let audioPrefs:AudioPrefs=DEFAULT_AUDIO,audioOpen=false;
 try{audioPrefs=readAudio(localStorage);}catch{}
 const soundscape=new Soundscape(audioPrefs);
@@ -81,7 +81,7 @@ function showDiceScene(){
  if(new URLSearchParams(location.search).get('dice')==='flat'){transfer?.scene.dispose();host.dataset.diceRenderer='fallback';finish();return;}
  diceTimeout=window.setTimeout(()=>{if(stamp!==diceEpoch)return;host.dataset.diceError='Animation timeout';if(diceScene){try{diceScene.skip();if(host.dataset.diceSettled==='true')return;}catch{}}host.dataset.diceRenderer='fallback';diceScene?.dispose();diceScene=null;finish();},9000);
  if(transfer){diceScene=transfer.scene;try{if(diceScene.launch(data,gesture,animate,finish,diceImpact)){host.dataset.continuousThrow='true';return;}}catch(e){console.warn('Continuous launch fallback',e);}diceScene.dispose();diceScene=null;delete host.dataset.diceRenderer;}
- void import('./dice-scene.js?v=0422').then(m=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback')return;diceScene=m.mountDice(host,data,animate,finish,diceImpact,gesture);}).catch(e=>{host.dataset.diceError=String(e);console.warn('Dice import fallback',e);host.dataset.diceRenderer='fallback';finish();});
+ void import('./dice-scene.js?v=0423').then(m=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback')return;diceScene=m.mountDice(host,data,animate,finish,diceImpact,gesture);}).catch(e=>{host.dataset.diceError=String(e);console.warn('Dice import fallback',e);host.dataset.diceRenderer='fallback';finish();});
 }
 let inspectCell:number|null=null,oddsOpen=false,nextRuleOpen=false,diceGuideOpen=false,contractOpen=false;
 // Optional art manifests must never leave the startup screen waiting indefinitely.
@@ -387,7 +387,7 @@ function bindForgePreview(){
  const stamp=diceEpoch,index=forgeMode==='face'?forgeIndex:0,faces=[...die.faces];if(forgeMode==='face')faces[index]=run.shop.faceOffers[forgeOffer];
  const material=forgeMode==='material'?run.shop.materialOffers[forgeMat]:die.material;
  const data=[{id,faces,index,material}];
- void import('./dice-scene.js?v=0422').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
+ void import('./dice-scene.js?v=0423').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
 }
 function forgeView(r:Run){
  const s=r.shop!,available=Object.keys(r.bag.dice).filter(id=>!r.bag.destroyed.includes(id)&&!r.bag.dice[id].loan);
@@ -479,7 +479,7 @@ function bindThrowPad(){
  const stamp=diceEpoch,data=ids.map(id=>({id,faces:active.bag.dice[id].faces,index:0,material:active.bag.dice[id].material}));
  const label=pad.querySelector<HTMLElement>('.throw-label')!;
  let pointer=-1,samples:SwipeSample[]=[],travel=0,held:HoldInput|null=null;
- void import('./dice-scene.js?v=0422').then(m=>{if(stamp===diceEpoch&&host.isConnected){diceScene=m.mountDice(host,data,false,()=>{},()=>{},undefined,true);if(held)diceScene.hold(held);}}).catch(()=>{});
+ void import('./dice-scene.js?v=0423').then(m=>{if(stamp===diceEpoch&&host.isConnected){diceScene=m.mountDice(host,data,false,()=>{},()=>{},undefined,true);if(held)diceScene.hold(held);}}).catch(()=>{});
  const update=(e:PointerEvent)=>{
   const last=samples.at(-1),at=e.timeStamp;if(last)travel+=Math.hypot(e.clientX-last.x,e.clientY-last.y);
   samples.push({x:e.clientX,y:e.clientY,at});while(samples.length>3&&(at-samples[0].at>1000||samples.length>64))samples.shift();
@@ -550,13 +550,48 @@ function toggleExplore(){
  // Layout observer on Three.js adjusts the projection, not the world. No scene rebuild.
 }
 
+/** Secondary screens share the live game's brass/green visual language.
+ * Keep the existing action IDs and engine state; decorate only the rendered DOM. */
+function royalInterface(){
+ const shell=app.querySelector<HTMLElement>('.shell');if(!shell||shell.classList.contains('tutorial-shell'))return;
+ shell.dataset.interfaceArt='royal-codex-v1';
+ const embellish=(button:HTMLButtonElement,key:string)=>{const label=button.textContent?.trim()??'';button.insertAdjacentHTML('afterbegin',hudGlyph(key));button.setAttribute('aria-label',label);button.classList.add('royal-command');};
+ if(shell.classList.contains('home-shell')){
+  shell.classList.add('royal-home');
+  const keys:Record<string,string>={resume:'book',new:'explore',challenges:'score',daily:'turns','tutorial-start':'help'};
+  for(const button of shell.querySelectorAll<HTMLButtonElement>('.home-actions button')){const key=keys[button.dataset.action??''];if(key)embellish(button,key);}
+  const resume=shell.querySelector<HTMLElement>('.home-actions [data-action="resume"]');
+  if(resume&&saved&&!['won','lost'].includes(saved.phase)){
+   const meta=document.createElement('span');meta.className='resume-meta';meta.textContent=pawn(pawnOf(saved)).name+' · Casella '+saved.position+' · '+saved.turns+' lanci';resume.append(meta);
+  }
+  const cover=shell.querySelector('.cover');if(cover){const stamp=document.createElement('span');stamp.className='royal-cover-stamp';stamp.setAttribute('aria-hidden','true');stamp.innerHTML='LXIII <i>✦</i>';cover.append(stamp);}
+ }
+ const picker=shell.querySelector<HTMLElement>('.pawn-panel');
+ if(picker){
+  picker.classList.add('royal-pawn-panel');const info=picker.querySelector('.pawn-info');
+  const available=unlocked(profile,activePawn),p=pawn(activePawn);
+  const marker=document.createElement('span');marker.className='pawn-availability';marker.textContent=available?'VIANDANTE DISPONIBILE':'DA SBLOCCARE';info?.prepend(marker);
+  for(const tab of picker.querySelectorAll<HTMLButtonElement>('.pawn-tab')){const id=tab.dataset.action?.split(':')[1] as PawnId;if(!id)continue;const isOpen=unlocked(profile,id);tab.title=pawn(id).name+(isOpen?'':' · Da sbloccare');tab.setAttribute('aria-label',tab.title);if(!isOpen){const lock=document.createElement('i');lock.className='pawn-lock-mark';lock.textContent='◆';lock.setAttribute('aria-hidden','true');tab.append(lock);}}
+  const play=picker.querySelector<HTMLButtonElement>('.pawn-play');if(play&&available)embellish(play,'explore');
+ }
+ if(shell.classList.contains('market-shell')){
+  shell.classList.add('royal-market');
+  const tabs:Record<string,string>={feathers:'feather',seals:'score',talismans:'coins',forge:'roll'};
+  for(const tab of shell.querySelectorAll<HTMLButtonElement>('.shop-tab')){const key=tabs[tab.dataset.action?.split(':')[1]??''];const emblem=tab.querySelector('.shop-tab-emblem');if(key&&emblem)emblem.innerHTML=hudGlyph(key);}
+  const footer=shell.querySelector('.market-footer');if(footer){
+   for(const button of footer.querySelectorAll<HTMLButtonElement>('button'))embellish(button,button.dataset.action==='next'?'explore':'coins');
+   const coin=document.createElement('div');coin.className='market-purse';coin.innerHTML=hudGlyph('coins')+'<strong>'+num(BigInt(run?.coins??0))+'</strong><span>Ducati</span>';footer.prepend(coin);
+  }
+ }
+ const storyPanel=shell.querySelector('.story-panel');if(storyPanel)storyPanel.classList.add('royal-story');
+}
 function render(){
  if(chapterSkip)chapterSkip();clearDiceScene();const theme=audioTheme();soundscape.setTheme(theme);app.dataset.audioTheme=theme;
  if(tutorial||tutorialFinished){app.innerHTML=tutorialView();if(throwOpen)app.querySelector('.shell')?.insertAdjacentHTML('beforeend',throwDialog());syncBoard();showDiceScene();bindThrowPad();return;}
- let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.42.2</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
+ let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.42.3</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
  if(error)body+='<div class="error" role="alert">'+esc(error)+'</div>';
  if(showHome||!run){
-  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.42.2</span></footer></section>';
+  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.42.3</span></footer></section>';
  }else{
   const r=run;body+='<div class="mini pawn-run-label">'+(portraitIds.has(pawnOf(r))?portrait(pawnOf(r),'pawn-hud'):'')+esc(pawn(pawnOf(r)).name)+' · '+(r.mode==='daily'?'Giornaliera locale, non classificata':r.mode==='challenge'?'Sfida '+r.challengeId:r.mode==='endless'?'Endless':'Piumaggio '+levelOf(r))+'</div>'+stats(r)+feathers(r);
   if(r.phase==='roundWon')body+=shopView(r);
@@ -593,7 +628,7 @@ function render(){
  if(contractOpen&&run?.contract&&!showHome)body+=contractGuide(run);
  if(nextRuleOpen&&run?.phase==='roundWon'){const next=upcomingRule(run),info=ruleInfo(next);if(info)body+=modal(info.name,ruleImage(next,'next-rule-hero')+'<p>'+esc(ruleDescription(next))+'</p>'+btn('Chiudi','close-next-rule',false,'primary'));}
  if(audioOpen)body+=audioModal();
- app.innerHTML=body+(throwOpen?throwDialog():'')+'</div>';immersiveHUD();syncBoard();showDiceScene();bindThrowPad();bindForgePreview();
+ app.innerHTML=body+(throwOpen?throwDialog():'')+'</div>';royalInterface();immersiveHUD();syncBoard();showDiceScene();bindThrowPad();bindForgePreview();
 }
 const val=(id:string)=>(document.getElementById(id) as HTMLSelectElement).value;
 app.addEventListener('input',e=>{

@@ -750,3 +750,54 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 .last-turn-button .last-arrival{display:block;color:#e3c88e;font:500 9px/1.25 system-ui;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .turn-journey-log .journey-log-row{display:grid;gap:2px;padding:6px 0;border-bottom:1px solid #bca17155}.journey-log-row span{font-size:11px}
 @media(orientation:landscape) and (max-height:500px){.immersive-shell.journey-active .journey-stage{inset-inline:25%;bottom:3%}.journey-stage .journey-illustration{width:34px;height:39px;flex-basis:34px}}
+
+/* Royal Interface — screen hierarchy follows the open codex, not a web dashboard. */
+.royal-command{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:0}
+.royal-command .hud-glyph{width:17px;height:17px;flex:0 0 17px;color:inherit;pointer-events:none}
+.royal-home{--folio-gold:#d6b77d;background:radial-gradient(ellipse at 50% 25%,#304739,#14251e 75%);color:#f1dfbb}
+.royal-home header{border-color:#bca16b70}
+.royal-home .iconbtn{background:linear-gradient(145deg,#385044,#152a22);border-color:#ac8c55;color:#f0dbaf;box-shadow:inset 0 0 0 2px #14271f}
+.royal-home .landing.home{gap:7px}
+.royal-home .cover{border:1px solid #c9ab72;box-shadow:0 5px 16px #0007,inset 0 0 0 3px #14271f,inset 0 0 0 4px #c5a36d99;border-radius:4px}
+.royal-home .cover-kicker{color:#f3d9a1;letter-spacing:2.5px}
+.royal-home .cover h1{text-shadow:0 3px 3px #151b14,0 1px 14px #0009}
+.royal-cover-stamp{position:absolute;bottom:26px;right:9px;color:#e5c688;border:1px solid #c8a667;background:#132a22c9;padding:5px 7px;font:600 10px Georgia;letter-spacing:2px}
+.royal-cover-stamp i{font-style:normal;color:#e8c477}
+.royal-home .home-actions{gap:6px}
+.royal-home .home-actions .primary,.royal-pawn-panel .pawn-play{background:linear-gradient(110deg,#b38a4e,#f4d8a0 47%,#bd9458);color:#2c2317;border:1px solid #ffe6b4;box-shadow:inset 0 0 0 2px #9a703b,inset 0 0 0 3px #f7e0ad88,0 3px 6px #0007;text-shadow:none}
+.royal-home .home-actions [data-action=resume].primary{display:grid;grid-template-columns:20px auto;justify-content:center;column-gap:7px;row-gap:2px;padding:5px 8px;line-height:1.15}
+.royal-home .resume-meta{grid-column:2;font:500 10px/1.2 system-ui;color:#523c25;text-align:left}
+.royal-home .home-actions .secondary,.royal-home .home-modes button,.royal-home .tutorial-entry{background:linear-gradient(145deg,#324b3e,#172c23);color:#f1dfb7;border:1px solid #aa8e5c;border-radius:4px;box-shadow:inset 0 0 0 2px #172a22}
+.royal-home .home-actions .tutorial-entry{font-size:12px;min-height:44px}
+.royal-home .home-footer{color:#d1b680;border-color:#ad915c55}
+.royal-pawn-panel{background:radial-gradient(ellipse at 50% 34%,#455a40,#253c2e 55%,#142820);border-color:#d4b377;box-shadow:inset 0 0 0 3px #14271f,inset 0 0 0 4px #987c48,0 15px 40px #000a;border-radius:6px}
+.royal-pawn-panel .portrait-disc{background:radial-gradient(circle,#d3ad6f38,transparent 71%);border-color:#d7b57488;box-shadow:0 0 0 5px #b3975c20,0 0 0 6px #b3975c70}
+.royal-pawn-panel .pawn-availability{font:650 9px system-ui;letter-spacing:1.8px;color:#dfc58e}
+.royal-pawn-panel .pawn-info p{color:#f2e3c2}
+.royal-pawn-panel .asc-select,.royal-pawn-panel .pawn-close{background:#1d342a;color:#f0dfb8;border-color:#ae905a}
+.royal-pawn-panel .pawn-tab{background:radial-gradient(ellipse,#58694c,#20372b);border-color:#ad915d;border-radius:4px}
+.royal-pawn-panel .pawn-tab.current{background:radial-gradient(ellipse,#ac925a,#42513b);border-color:#f6dfa2}
+.royal-pawn-panel .pawn-lock-mark{position:absolute;top:3px;left:3px;font:9px system-ui;color:#f0d7aa;text-shadow:0 1px 3px #000}
+.royal-market .market-footer{display:grid;grid-template-columns:minmax(44px,.6fr) minmax(0,1.05fr) minmax(0,1.5fr);align-items:stretch;gap:4px}
+.royal-market .market-footer .royal-command{font-size:12px;padding:4px;gap:3px;white-space:normal}
+.royal-market .market-footer .royal-command .hud-glyph{width:13px;height:13px;flex-basis:13px}
+.royal-market .market-purse{display:grid;grid-template-columns:auto 1fr;align-content:center;column-gap:3px;padding:4px;background:#14271fe8;border:1px solid #ac925d;border-radius:4px;color:#f4d99e;min-width:0}
+.royal-market .market-purse .hud-glyph{width:13px;height:13px;align-self:center}
+.royal-market .market-purse strong{font:600 13px/1.1 Georgia;overflow:hidden;text-overflow:ellipsis}
+.royal-market .market-purse span{grid-column:2;font:9px system-ui;color:#d9bd86}
+.royal-market .shop-tab-emblem .hud-glyph{width:14px;height:14px;display:block}
+.royal-market .market-offers .relic-card{box-shadow:inset 0 0 0 2px #14271f,0 3px 10px #0005}
+.royal-market .market-offers .relic-art-button{border:1px solid #b7975a77;border-radius:3px}
+.royal-market .market-offers .offer-description{color:#f0dfbd}
+.royal-market .market-offers .offer-more{color:#e4c384}
+.royal-market .shop-equipped .mini{color:#e1c994}
+.royal-story{border:2px solid #b79b66;background:linear-gradient(90deg,#d9bc86 0%,#f6e5bb 4%,#f9edcd 50%,#f0dfb4 96%,#c6a575 100%);box-shadow:inset 0 0 0 3px #e5c995,inset 0 0 0 4px #9d7c48,0 16px 55px #000a}
+.royal-story .story-page{border-block:1px solid #b79a6c66}
+.royal-story .story-nav button{background:#e5cfa5;color:#3a2d20;border-color:#a28350}
+.royal-story>.primary{background:linear-gradient(145deg,#355042,#1a3327);border-color:#9c804e;color:#f5e1b8;box-shadow:none}
+@media(max-height:700px){.royal-home .home-actions{gap:4px}.royal-home .resume-meta{font-size:9px}.royal-pawn-panel .pawn-availability{font-size:8px}.royal-market .market-footer .royal-command{font-size:11px}}
+@media(orientation:landscape) and (max-height:500px){
+ .royal-pawn-panel{max-width:740px;height:100%;display:grid;grid-template-columns: minmax(0,1fr) minmax(0,1.2fr);grid-template-rows:auto minmax(0,1fr) auto auto;gap:5px 12px}
+ .royal-pawn-panel .pawn-head{grid-column:1/-1}.royal-pawn-panel .pawn-stage{grid-column:1;grid-row:2/4;min-height:0}.royal-pawn-panel .pawn-info{grid-column:2;grid-row:2;align-content:center;min-height:0;overflow:auto}.royal-pawn-panel .pawn-roster{grid-column:2;grid-row:3}.royal-pawn-panel .pawn-play{grid-column:1/-1;grid-row:4}
+ .royal-pawn-panel .pawn-info h3{font-size:20px}.royal-pawn-panel .pawn-info p{font-size:11px}.royal-pawn-panel .asc-select{min-height:34px}.royal-pawn-panel .pawn-tab{height:44px}
+}
