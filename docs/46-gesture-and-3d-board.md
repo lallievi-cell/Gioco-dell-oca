@@ -195,3 +195,6 @@ Masterpiece materials: eight restoration finishes, restrained brass highlights, 
 
 ## Alpha 0.44.7 — Cinematic Lighting V
 Contextual encounter light accents coordinated with the existing journey timeline; thirteen distinct special cues, restrained fill/rim changes, neutral atlas/reduced motion, reset on finish/skip. No added lights or shadows; no change to exposure, physics, rules, save or hold duration. Pure tests and browser markers; full device and visual acceptance pending.
+
+## Alpha 0.44.8 — Cinematic Lighting VI
+Resource lifecycle cleanup for all used material maps and cached encounter textures. Actual renderer counters sampled from existing draws, with no new render pass. Browser check asserts real light count and shadow casters, logs render metrics, captures ephemeral recovery reward at insertion without weakening its checks. Previous mobile suite failed the transient reward lookup; fix requires rerun. No mechanics/save changes. Visual/native-device acceptance still open.
