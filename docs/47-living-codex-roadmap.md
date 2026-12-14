@@ -18,3 +18,6 @@ Atomic versioned changes, preserve existing game and saves, no unrelated rendere
 0.43.5 introduces authored local miniature detail specifications, merged into existing static/arm materials. Geometry budget <=20 primitives and <=3000 estimated added triangles per character. No new animation loop. Next step after review: inspect silhouettes/lighting of all six at gameplay scale and refine, then proceed to phase 2. 
 
 0.43.6 adds six hand-authored material palettes with differentiated cloth, leather, metal and glaze roughness. The lantern and alchemist vial use subtle emissive materials instead of additional lights. Unit coverage and browser marker extended. No geometry, light count, engine, save or camera change. Actual small-screen visual comparison remains open.
+
+## Interlude — Camera Director (before lighting)
+0.43.7: HUD-safe orthographic projection under zoom, bounded ground lookahead, dead zone, portal-specific cut/widening, eased mode transitions and cached HUD measurement during journeys. Atlante remains fixed; Viandante and Cinema retain the chosen orbit. References: Armello free/follow view, Mario Party strategic overview, Dorfromantik orbit/zoom, Cinemachine dead zone and damping. No engine/time/save/geometry changes. Verify mobile footage and all encounter types before declaring the camera finished.

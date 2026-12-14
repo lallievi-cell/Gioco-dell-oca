@@ -33,3 +33,30 @@ export function orbitOffset(o:OrbitState,distance=14):[number,number,number]{
  const horizontal=distance*Math.cos(o.pitch);
  return [horizontal*Math.sin(o.yaw),distance*Math.sin(o.pitch),horizontal*Math.cos(o.yaw)];
 }
+
+/** Keep the aim point in the HUD-safe screen centre at any orthographic zoom. */
+export function zoomedProjection(frame:Pick<ReturnType<typeof cameraFrame>,'left'|'right'|'top'|'bottom'>,zoom:number){
+ const z=Number.isFinite(zoom)&&zoom>0?zoom:1,cx=(frame.left+frame.right)/2,cy=(frame.top+frame.bottom)/2;
+ const dx=cx/z-cx,dy=cy/z-cy;
+ return {left:frame.left+dx,right:frame.right+dx,top:frame.top+dy,bottom:frame.bottom+dy};
+}
+export type DirectorState=Readonly<{x:number;y:number;zoom:number}>;
+export type DirectorBeat=Readonly<{x:number;y:number;special:boolean;settled:boolean;jump?:boolean}>;
+/** Track ground coordinates only. Bounded lookahead, no spin or elastic overshoot.
+ * Zoom out before long relocations, then settle on the destination during the reading hold. */
+export function directJourney(state:DirectorState,x:number,y:number,beat:DirectorBeat|undefined,dt:number,mode:CameraMode,manualZoom=1,reduced=false):DirectorState{
+ const ms=Number.isFinite(dt)?clamp(dt,0,100):0;
+ if(!Number.isFinite(x)||!Number.isFinite(y))return state;
+ if(reduced)return {x,y,zoom:1};
+ const bx=beat?.x??x,by=beat?.y??y,dx=bx-x,dy=by-y,d=Math.hypot(dx,dy),settled=beat?.settled??false;
+ const lead=settled||beat?.jump?0:Math.min(mode==='cinema'?22:30,d*.28),k=d>0?lead/d:0;
+ const tx=x+dx*k,ty=y+dy*k,ex=tx-state.x,ey=ty-state.y,error=Math.hypot(ex,ey);
+ const zone=settled?0:(mode==='cinema'?5:9)/Math.max(1,manualZoom);
+ const gain=error>zone?(error-zone)/Math.max(error,1e-6):0;
+ // A portal's invisible relocation may cut; never sweep the camera across the whole book.
+ const cut=!!beat?.jump&&Math.hypot(x-state.x,y-state.y)>94&&d<16;
+ const blend=1-Math.exp(-ms/(settled?100:mode==='cinema'?155:180));
+ const desired=settled&&beat?.special?1.06:beat?.jump&&!settled?clamp(1-d/440,.72,1):1;
+ const z=state.zoom+(desired-state.zoom)*(1-Math.exp(-ms/210));
+ return {x:cut?x:state.x+ex*gain*blend,y:cut?y:state.y+ey*gain*blend,zoom:clamp(z,.72,1.06)};
+}

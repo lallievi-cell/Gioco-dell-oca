@@ -162,3 +162,6 @@ First pass of the Living Codex cycle, recorded in docs/47-living-codex-roadmap.m
 
 ## Alpha 0.43.6 — Masterpiece Miniatures II
 Six individual material recipes replace the shared character cloth/leather/steel values, with porcelain-like plumage for the Goose, oxblood velvet for Baro, worn slate and iron for Galeotto, olive and oak for Mastro, ash and amber for Becchino and saffron/jade for Alchimista. Existing lantern and vial receive restrained emissive material; no new light, geometry or renderer pass. New unit and browser assertions cover material selection. Visual review and mobile smoke remain required.
+
+## Alpha 0.43.7 — Camera Director I
+Correct orthographic HUD alignment at arbitrary zoom, add ground-based dead zone and bounded lookahead, widen on long portal travel and cut only at the relocation, and use 620ms quintic preset transitions. Reduced motion retains immediate ground tracking. Cache HUD frame during travel, invalidated on resize and journey lifecycle. No rule, clock, renderer fallback or save changes. Added projection, tracking and portal tests; browser marker verifies integration. Native motion quality and full smoke remain open.

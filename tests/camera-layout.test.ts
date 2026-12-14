@@ -12,3 +12,26 @@ test('semi-free pawn orbit clamps pitch and zoom and keeps a fixed radius',()=>{
  assert.ok(dragOrbit(o,0,-9000).pitch>=Math.PI/9);assert.equal(zoomOrbit(o,99).zoom,2.4);assert.equal(zoomOrbit(o,.001).zoom,.65);assert.equal(zoomOrbit(o,0),o);
  assert.ok(Math.abs(Math.hypot(...orbitOffset(r,14))-14)<1e-8);
 });
+
+import {zoomedProjection,directJourney} from '../src/ui/camera-layout.ts';
+test('HUD-safe target remains at the same screen location across zoom',()=>{
+ for(const frame of [cameraFrame(390,844,90,250,'focus'),cameraFrame(844,390,0,0,'cinema',170,260)])for(const zoom of [.65,1,1.6,2.4]){
+  const f=zoomedProjection(frame,zoom);
+  assert.ok(Math.abs((f.left+f.right)*zoom-(frame.left+frame.right))<1e-9);
+  assert.ok(Math.abs((f.top+f.bottom)*zoom-(frame.top+frame.bottom))<1e-9);
+  assert.ok(Math.abs((f.right-f.left)-(frame.right-frame.left))<1e-9);
+ }
+});
+test('director ignores micro motion, caps lead, and settles without overshoot',()=>{
+ let s={x:100,y:100,zoom:1};assert.equal(directJourney(s,103,100,undefined,16,'focus').x,100);
+ for(let i=0;i<60;i++)s=directJourney(s,110,100,{x:500,y:100,special:false,settled:false},16,'focus');
+ assert.ok(s.x>110&&s.x<=140);
+ for(let i=0;i<60;i++)s=directJourney(s,120,100,{x:120,y:100,special:true,settled:true},16,'focus');
+ assert.ok(Math.abs(s.x-120)<.02&&s.zoom<=1.06&&s.zoom>1.05);
+});
+test('portal prepares with a wider shot then relocates without sweeping the map',()=>{
+ let s={x:10,y:20,zoom:1};for(let i=0;i<30;i++)s=directJourney(s,10,20,{x:400,y:300,jump:true,special:true,settled:false},16,'cinema');
+ assert.equal(s.x,10);assert.ok(s.zoom<.85);
+ s=directJourney(s,400,300,{x:400,y:300,jump:true,special:true,settled:false},16,'cinema');assert.equal(s.x,400);assert.equal(s.y,300);
+ assert.deepEqual(directJourney(s,42,45,undefined,16,'focus',1,true),{x:42,y:45,zoom:1});
+});
