@@ -891,3 +891,33 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
  @keyframes laureate-talisman{0%{opacity:0;transform:translate(-50%,8px)}12%,83%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-4px)}}
 }
 @media(max-height:700px){.reward-theatre .feedback-relics .factor-icon{width:23px;height:23px}.reward-theatre .reward-crest{width:23px;height:23px;top:-12px}}
+
+/* Gilded Table — presentation only. The physical tray's size, canvas and gesture stay untouched. */
+.throw-director .throw-engraving{position:absolute;inset:5px;border:1px solid #d5b77c65;border-radius:4px;pointer-events:none;z-index:2}
+.throw-engraving i{position:absolute;width:18px;height:18px;border:solid #e3c88a;border-width:2px 0 0 2px;box-shadow:-1px -1px 3px #201d16}
+.throw-engraving i:nth-child(1){top:0;left:0}
+.throw-engraving i:nth-child(2){top:0;right:0;transform:rotate(90deg)}
+.throw-engraving i:nth-child(3){bottom:0;right:0;transform:rotate(180deg)}
+.throw-engraving i:nth-child(4){bottom:0;left:0;transform:rotate(270deg)}
+.throw-stage-mark{position:absolute;top:11px;left:50%;transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:4px;padding:3px 7px;border:1px solid #c8a86c88;border-radius:3px;background:#15271edc;color:#f0d7a2;font:650 9px/1 system-ui;letter-spacing:1px;pointer-events:none}
+.throw-stage-mark .hud-glyph{width:12px;height:12px}
+.throw-director[data-grip-state=held] .throw-stage-mark{color:#ffe8b1;border-color:#e8c989}
+.throw-director .throw-label{z-index:3;letter-spacing:.8px}
+.panel:has(.throw-director),.panel.dice-director{border-color:#b99a62;background:linear-gradient(125deg,#f9ebce,#e7d3a9);box-shadow:inset 0 0 0 3px #efdfb9,inset 0 0 0 4px #b79860,0 16px 38px #0009}
+.panel:has(.throw-director) h2,.panel.dice-director h2{color:#51402c;font-family:Georgia,serif;letter-spacing:.3px}
+.panel:has(.throw-director) .throw-actions .primary,.panel.dice-director .choices .primary{background:linear-gradient(145deg,#345242,#1c3429);border-color:#9e854f;color:#f9e7bc;box-shadow:inset 0 0 0 2px #172a22,inset 0 0 0 3px #c5a36d50}
+.dice-director .dice-stage{border-color:#b99a61;box-shadow:inset 0 0 0 2px #4d3924,0 2px 8px #2c231633}
+.dice-impact-glint{position:absolute;inset:0;z-index:2;opacity:0;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 0 2px #ffe4a8,inset 0 0 17px #e6c27a;background:radial-gradient(ellipse,transparent 58%,#ead19a40)}
+.dice-director .dice-stage-status{min-height:1.35em;line-height:1.35;font-size:12px;letter-spacing:.2px;color:#5a432a}
+.dice-director[data-roll-presentation=settled] .dice-stage-status{font-weight:750;color:#315344}
+.dice-director[data-roll-presentation=settled] .dice-stage-status[data-roll-kind=choice]{color:#8e572b}
+.dice-director .rolled-die{border-color:#ac8c56;background:linear-gradient(150deg,#f0deb5,#c5a469);box-shadow:inset 0 0 0 2px #ead3a680}
+.dice-director .rolled-value{background:linear-gradient(145deg,#3e5440,#1d342a);border-color:#f0d29a;color:#fff0c8}
+.dice-director .rolled-material{background:#263a2be8;color:#f4dfb5;letter-spacing:.5px}
+@media(prefers-reduced-motion:no-preference){
+ .throw-director .throw-engraving{transition:border-color .15s ease}
+ .throw-director[data-grip-state=held] .throw-engraving{border-color:#e8c98ab0}
+ .dice-director[data-roll-presentation=settled] .rolled-die{animation:roll-table-reveal .29s cubic-bezier(.2,.8,.25,1) calc(var(--die-index,0)*65ms) both}
+ .dice-director[data-roll-presentation=settled] .dice-stage-status{animation:director-title .26s ease-out both}
+ @keyframes roll-table-reveal{from{opacity:.55;transform:translateY(3px) scale(.96)}to{opacity:1;transform:none}}
+}

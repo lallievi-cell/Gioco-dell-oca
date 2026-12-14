@@ -328,7 +328,7 @@ try{
   await page.evaluate(async()=>{const {newRun}=await import('./src/engine/run.js');const {save}=await import('./src/persist/save.js');save(localStorage,newRun('touch-grab-browser'));});
   await page.goto('http://127.0.0.1:4173/?renderer=svg&dice=canvas');await page.locator('[data-action="resume"]').click();await page.locator('[data-action^="die:"]').first().click();await page.locator('[data-action="roll"]').click();
   await page.waitForFunction(()=>!!document.querySelector('.throw-preview')?.getAttribute('data-held-pose'));
-  const touchBox=await page.locator('.throw-pad').boundingBox();assert.ok(touchBox);await page.locator('.throw-preview canvas').evaluate(c=>c.dataset.gripCanvas='touch-original');
+  assert.equal(await page.locator('.throw-pad').getAttribute('data-grip-state'),'ready');assert.equal(await page.locator('.throw-engraving').count(),1);const touchBox=await page.locator('.throw-pad').boundingBox();assert.ok(touchBox);await page.locator('.throw-preview canvas').evaluate(c=>c.dataset.gripCanvas='touch-original');
   const cdp=await page.context().newCDPSession(page),touch=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y])=>({x,y,id:0}))});
   const xy=(x,y)=>[touchBox.x+touchBox.width*x,touchBox.y+touchBox.height*y];
   await touch('touchStart',[xy(.3,.7)]);assert.equal(await page.locator('.throw-preview').getAttribute('data-grabbed'),'true');await touch('touchCancel',[]);
@@ -336,7 +336,7 @@ try{
   await touch('touchStart',[xy(.3,.7)]);await touch('touchMove',[xy(.55,.48)]);await touch('touchMove',[xy(.86,.2)]);await touch('touchEnd',[]);
   await page.waitForFunction(()=>document.querySelector('.dice-stage')?.getAttribute('data-dice-settled')==='true',{},{timeout:20000});
   assert.equal(await page.locator('.dice-stage').getAttribute('data-dice-renderer'),'canvas-3d');
-  assert.ok(await page.locator('.dice-stage').getAttribute('data-launch-from'));assert.equal(await page.locator('.dice-stage canvas').getAttribute('data-grip-canvas'),'touch-original');
+  assert.ok(await page.locator('.dice-stage').getAttribute('data-launch-from'));assert.equal(await page.locator('.dice-stage canvas').getAttribute('data-grip-canvas'),'touch-original');assert.equal(await page.locator('.dice-stage').getAttribute('data-roll-art'),'gilded-table-v1');await page.waitForFunction(()=>document.querySelector('.dice-director')?.getAttribute('data-roll-presentation')==='settled');assert.ok(['result','choice'].includes(await page.locator('.dice-stage-status').getAttribute('data-roll-kind')));
   const touchIndex=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');return load(localStorage).pending.input.roll.map(x=>x.index).join(',');});
   assert.equal(await page.locator('.dice-stage').getAttribute('data-top-indices'),touchIndex);await cdp.detach();
   await page.evaluate(async()=>{const {newRun}=await import('./src/engine/run.js');const {save}=await import('./src/persist/save.js');save(localStorage,newRun('three-board-browser'));});

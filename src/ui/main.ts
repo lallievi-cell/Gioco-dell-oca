@@ -21,6 +21,7 @@ import {CHALLENGES,dailySeed} from '../engine/modes.ts';
 import type {ChallengeId} from '../engine/modes.ts';
 import {ASCENSIONS} from '../engine/ascension.ts';
 import {movementPreview} from '../engine/preview.ts';
+import {rollPresentation,impactGlow} from './roll-presentation.ts';
 import {ruleInfo,threat} from '../engine/rules.ts';
 import {load,save,clear} from '../persist/save.ts';
 import {PAWNS,pawn,featherSlots,talismanSlots,sealPrice} from '../engine/pawns.ts';
@@ -39,7 +40,7 @@ function setBoardCamera(wrap:HTMLElement,svg:SVGSVGElement,x:number,y:number){
 }
 function refreshBoardCamera(){const wrap=app.querySelector<HTMLElement>('.board-wrap'),svg=wrap?.querySelector<SVGSVGElement>('svg.board');if(!wrap||!svg)return;const pos=svg.getAttribute('data-current-position')??'0',anchor=svg.querySelector('[data-anchor="'+pos+'"]');if(anchor)setBoardCamera(wrap,svg,Number(anchor.getAttribute('data-x')),Number(anchor.getAttribute('data-y')));}
 window.addEventListener('resize',()=>{if(!motionBusy)refreshBoardCamera();});
-function syncBoard(){refreshBoardCamera();const wrap=app.querySelector<HTMLElement>('.board-wrap'),svg=wrap?.querySelector<SVGSVGElement>('svg.board');if(!wrap||!svg){gpu?.detach();return;}if((!threeMode&&(tutorial?.run??run)?.phase==='adjust')||new URLSearchParams(location.search).get('renderer')==='svg'){gpu?.detach();wrap.dataset.renderer='svg';return;}if(gpu){if(threeMode&&'reattachForModal' in gpu&&(throwOpen||(tutorial?.run??run)?.phase==='adjust')&&gpu.reattachForModal(wrap,svg))return;void gpu.sync(wrap,svg);return;}gpuLoad??=threeMode?import('./three-board.js?v=0428'):import('./pixi-scene.js');void gpuLoad.then(m=>{gpu=m;if(wrap.isConnected&&svg.isConnected)void m.sync(wrap,svg);}).catch(()=>{wrap.dataset.renderer='svg';});}
+function syncBoard(){refreshBoardCamera();const wrap=app.querySelector<HTMLElement>('.board-wrap'),svg=wrap?.querySelector<SVGSVGElement>('svg.board');if(!wrap||!svg){gpu?.detach();return;}if((!threeMode&&(tutorial?.run??run)?.phase==='adjust')||new URLSearchParams(location.search).get('renderer')==='svg'){gpu?.detach();wrap.dataset.renderer='svg';return;}if(gpu){if(threeMode&&'reattachForModal' in gpu&&(throwOpen||(tutorial?.run??run)?.phase==='adjust')&&gpu.reattachForModal(wrap,svg))return;void gpu.sync(wrap,svg);return;}gpuLoad??=threeMode?import('./three-board.js?v=0429'):import('./pixi-scene.js');void gpuLoad.then(m=>{gpu=m;if(wrap.isConnected&&svg.isConnected)void m.sync(wrap,svg);}).catch(()=>{wrap.dataset.renderer='svg';});}
 let audioPrefs:AudioPrefs=DEFAULT_AUDIO,audioOpen=false;
 try{audioPrefs=readAudio(localStorage);}catch{}
 const soundscape=new Soundscape(audioPrefs);
@@ -74,14 +75,32 @@ function showDiceScene(){
  if(transfer){const old=transfer.host;old.className=host.className;old.setAttribute('aria-label',host.getAttribute('aria-label')??'Vassoio dei dadi tridimensionali');host.replaceWith(old);host=old;}
  let gesture=throwGesture;throwGesture=undefined;
  if(gesture?.held){const ordered=p.input.roll.map(d=>gesture!.held!.find(x=>x.id===d.id));gesture={...gesture,held:ordered.every(Boolean)?ordered as NonNullable<ThrowGesture['held']>:undefined};}
- const stamp=diceEpoch,animate=revealRoll&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&new URLSearchParams(location.search).get('dice')!=='flat';
- const finish=()=>{if(stamp!==diceEpoch||!host.isConnected)return;clearTimeout(diceTimeout);diceRolling=false;host.closest('.panel')?.classList.remove('dice-is-rolling');const controls=host.parentElement?.querySelector<HTMLElement>('.choices');if(controls)controls.inert=false;host.parentElement?.querySelector('[data-action="skip-dice"]')?.remove();const status=host.parentElement?.querySelector('.dice-stage-status');if(status)status.textContent='Risultato del lancio · '+(host.dataset.diceRenderer==='three-webgl'?'3D':host.dataset.diceRenderer==='canvas-3d'?'3D compatibile':'modalità di emergenza');};
+ const stamp=diceEpoch,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,animate=revealRoll&&!reduced&&new URLSearchParams(location.search).get('dice')!=='flat';
+ const panel=host.closest<HTMLElement>('.panel'),status=host.parentElement?.querySelector<HTMLElement>('.dice-stage-status');
+ panel?.classList.add('dice-director');panel?.setAttribute('data-roll-presentation',animate?'rolling':'ready');host.dataset.rollArt='gilded-table-v1';
+ const glint=document.createElement('span');glint.className='dice-impact-glint';glint.setAttribute('aria-hidden','true');host.append(glint);
+ let finished=false,glow:Animation|null=null;
+ if(status&&animate)status.textContent='I dadi rotolano…';
+ const impact=(hit:import('./dice-physics.ts').DiceImpact)=>{
+  diceImpact(hit);
+  if(reduced||!animate||finished||!host.isConnected)return;
+  const opacity=impactGlow(hit.strength,hit.kind);if(opacity===0)return;
+  try{glow?.cancel();glow=glint.animate([{opacity},{opacity:0}],{duration:190,easing:'ease-out'});}catch{}
+ };
+ const finish=()=>{
+  if(finished||stamp!==diceEpoch||!host.isConnected)return;finished=true;glow?.cancel();clearTimeout(diceTimeout);diceRolling=false;panel?.classList.remove('dice-is-rolling');const controls=host.parentElement?.querySelector<HTMLElement>('.choices');if(controls)controls.inert=false;host.parentElement?.querySelector('[data-action="skip-dice"]')?.remove();
+  panel?.setAttribute('data-roll-presentation','settled');
+  if(status){
+   if(tutorial){status.textContent='Risultato del lancio';}
+   else{const result=rollPresentation(p.input.roll,p.unresolved);status.textContent=result.label;status.dataset.rollKind=result.kind;if(result.movement!==null)status.dataset.rollMovement=String(result.movement);status.title='Movimento dei dadi, prima di regole, effetti e caselle speciali';}
+  }
+ };
  diceRolling=animate;if(animate){host.closest('.panel')?.classList.add('dice-is-rolling');const controls=host.parentElement?.querySelector<HTMLElement>('.choices');if(controls)controls.inert=true;}
  const data=p.input.roll.map(x=>({id:x.id,faces:x.faces??active!.bag.dice[x.id].faces,index:x.index??(x.faces??active!.bag.dice[x.id].faces).indexOf(x.face),material:x.material}));
  if(new URLSearchParams(location.search).get('dice')==='flat'){transfer?.scene.dispose();host.dataset.diceRenderer='fallback';finish();return;}
  diceTimeout=window.setTimeout(()=>{if(stamp!==diceEpoch)return;host.dataset.diceError='Animation timeout';if(diceScene){try{diceScene.skip();if(host.dataset.diceSettled==='true')return;}catch{}}host.dataset.diceRenderer='fallback';diceScene?.dispose();diceScene=null;finish();},9000);
- if(transfer){diceScene=transfer.scene;try{if(diceScene.launch(data,gesture,animate,finish,diceImpact)){host.dataset.continuousThrow='true';return;}}catch(e){console.warn('Continuous launch fallback',e);}diceScene.dispose();diceScene=null;delete host.dataset.diceRenderer;}
- void import('./dice-scene.js?v=0428').then(m=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback')return;diceScene=m.mountDice(host,data,animate,finish,diceImpact,gesture);}).catch(e=>{host.dataset.diceError=String(e);console.warn('Dice import fallback',e);host.dataset.diceRenderer='fallback';finish();});
+ if(transfer){diceScene=transfer.scene;try{if(diceScene.launch(data,gesture,animate,finish,impact)){host.dataset.continuousThrow='true';return;}}catch(e){console.warn('Continuous launch fallback',e);}diceScene.dispose();diceScene=null;delete host.dataset.diceRenderer;}
+ void import('./dice-scene.js?v=0429').then(m=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback')return;diceScene=m.mountDice(host,data,animate,finish,impact,gesture);}).catch(e=>{host.dataset.diceError=String(e);console.warn('Dice import fallback',e);host.dataset.diceRenderer='fallback';finish();});
 }
 let inspectCell:number|null=null,oddsOpen=false,nextRuleOpen=false,diceGuideOpen=false,contractOpen=false;
 // Optional art manifests must never leave the startup screen waiting indefinitely.
@@ -423,7 +442,7 @@ function bindForgePreview(){
  const stamp=diceEpoch,index=forgeMode==='face'?forgeIndex:0,faces=[...die.faces];if(forgeMode==='face')faces[index]=run.shop.faceOffers[forgeOffer];
  const material=forgeMode==='material'?run.shop.materialOffers[forgeMat]:die.material;
  const data=[{id,faces,index,material}];
- void import('./dice-scene.js?v=0428').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
+ void import('./dice-scene.js?v=0429').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
 }
 function forgeView(r:Run){
  const s=r.shop!,available=Object.keys(r.bag.dice).filter(id=>!r.bag.destroyed.includes(id)&&!r.bag.dice[id].loan);
@@ -503,7 +522,7 @@ function tutorialView(){
 }
 function throwDialog(){
  const active=tutorial?.run??run,ids=tutorial?.selected??selected;if(!active||!ids.length)return '';
- return modal('Lancia i dadi','<div class="throw-pad" role="img" aria-label="Vassoio: tieni premuto, muovi i dadi e rilascia per lanciare"><div class="throw-preview"></div><div class="throw-label">TIENI PREMUTO E LANCIA</div></div><p class="throw-instruction">Raccogli i dadi, scuotili e lanciali con uno swipe.</p><div class="throw-actions">'+btn('Indietro','cancel-throw')+btn('Lancia senza gesto','accessible-throw',false,'primary')+'</div>');
+ return modal('Lancia i dadi','<div class="throw-pad throw-director" data-grip-state="ready" role="img" aria-label="Vassoio: tieni premuto, muovi i dadi e rilascia per lanciare"><div class="throw-preview"></div><div class="throw-engraving" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="throw-stage-mark" aria-hidden="true">'+hudGlyph('roll')+'<span>'+ids.length+' '+(ids.length===1?'DADO':'DADI')+'</span></div><div class="throw-label">TIENI PREMUTO E LANCIA</div></div><p class="throw-instruction">Tieni premuto, muovi i dadi e rilascia il dito per lanciarli.</p><div class="throw-actions">'+btn('Indietro','cancel-throw')+btn('Lancia senza gesto','accessible-throw',false,'primary')+'</div>');
 }
 function commitGesture(g:ThrowGesture){
  if(!throwOpen)return;const host=app.querySelector<HTMLElement>('.throw-preview');if(host&&diceScene&&host.dataset.diceRenderer!=='fallback'&&host.querySelector('canvas')){gripTransfer={host,scene:diceScene};diceScene=null;}throwOpen=false;throwGesture=g;
@@ -515,14 +534,14 @@ function bindThrowPad(){
  const stamp=diceEpoch,data=ids.map(id=>({id,faces:active.bag.dice[id].faces,index:0,material:active.bag.dice[id].material}));
  const label=pad.querySelector<HTMLElement>('.throw-label')!;
  let pointer=-1,samples:SwipeSample[]=[],travel=0,held:HoldInput|null=null;
- void import('./dice-scene.js?v=0428').then(m=>{if(stamp===diceEpoch&&host.isConnected){diceScene=m.mountDice(host,data,false,()=>{},()=>{},undefined,true);if(held)diceScene.hold(held);}}).catch(()=>{});
+ void import('./dice-scene.js?v=0429').then(m=>{if(stamp===diceEpoch&&host.isConnected){diceScene=m.mountDice(host,data,false,()=>{},()=>{},undefined,true);if(held)diceScene.hold(held);}}).catch(()=>{});
  const update=(e:PointerEvent)=>{
   const last=samples.at(-1),at=e.timeStamp;if(last)travel+=Math.hypot(e.clientX-last.x,e.clientY-last.y);
   samples.push({x:e.clientX,y:e.clientY,at});while(samples.length>3&&(at-samples[0].at>1000||samples.length>64))samples.shift();
   const r=pad.getBoundingClientRect();held={...normalizedHold(e.clientX-r.left,e.clientY-r.top,r.width,r.height,travel),...gripVelocity(samples)};diceScene?.hold(held);
  };
- const reset=()=>{pointer=-1;held=null;samples=[];travel=0;pad.classList.remove('aiming');label.textContent='TIENI PREMUTO E LANCIA';diceScene?.hold(null);};
- pad.addEventListener('pointerdown',e=>{if(pointer!==-1||!e.isPrimary||e.button!==0)return;e.preventDefault();pointer=e.pointerId;samples=[];travel=0;pad.setPointerCapture(pointer);pad.classList.add('aiming');label.textContent='MUOVI I DADI · RILASCIA PER LANCIARE';update(e);});
+ const reset=()=>{pointer=-1;held=null;samples=[];travel=0;pad.classList.remove('aiming');pad.dataset.gripState='ready';label.textContent='TIENI PREMUTO E LANCIA';diceScene?.hold(null);};
+ pad.addEventListener('pointerdown',e=>{if(pointer!==-1||!e.isPrimary||e.button!==0)return;e.preventDefault();pointer=e.pointerId;samples=[];travel=0;pad.setPointerCapture(pointer);pad.classList.add('aiming');pad.dataset.gripState='held';label.textContent='MUOVI I DADI · RILASCIA PER LANCIARE';update(e);});
  pad.addEventListener('pointermove',e=>{if(e.pointerId!==pointer)return;const batch=e.getCoalescedEvents?.()??[];for(const sample of batch)update(sample);const last=batch.at(-1);if(!last||last.clientX!==e.clientX||last.clientY!==e.clientY||last.timeStamp!==e.timeStamp)update(e);});
  pad.addEventListener('pointercancel',reset);pad.addEventListener('lostpointercapture',()=>{if(pointer!==-1)reset();});
  pad.addEventListener('pointerup',e=>{if(e.pointerId!==pointer)return;update(e);const gesture=gestureFromSamples(samples,pad.clientWidth);if(!gesture){reset();return;}
@@ -624,10 +643,10 @@ function royalInterface(){
 function render(){
  if(chapterSkip)chapterSkip();clearDiceScene();const theme=audioTheme();soundscape.setTheme(theme);app.dataset.audioTheme=theme;
  if(tutorial||tutorialFinished){app.innerHTML=tutorialView();if(throwOpen)app.querySelector('.shell')?.insertAdjacentHTML('beforeend',throwDialog());syncBoard();showDiceScene();bindThrowPad();return;}
- let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.42.8</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
+ let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.42.9</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
  if(error)body+='<div class="error" role="alert">'+esc(error)+'</div>';
  if(showHome||!run){
-  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.42.8</span></footer></section>';
+  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.42.9</span></footer></section>';
  }else{
   const r=run;body+='<div class="mini pawn-run-label">'+(portraitIds.has(pawnOf(r))?portrait(pawnOf(r),'pawn-hud'):'')+esc(pawn(pawnOf(r)).name)+' · '+(r.mode==='daily'?'Giornaliera locale, non classificata':r.mode==='challenge'?'Sfida '+r.challengeId:r.mode==='endless'?'Endless':'Piumaggio '+levelOf(r))+'</div>'+stats(r)+feathers(r);
   if(r.phase==='roundWon')body+=shopView(r);
