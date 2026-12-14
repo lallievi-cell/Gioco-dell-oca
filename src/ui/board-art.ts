@@ -192,3 +192,11 @@ export const MATERIAL_FINISHES:readonly MaterialFinish[]=[
  {stone:.83,wood:.72,brass:.36,roof:.70,waterGloss:.88,waveScale:.76,shore:.12}
 ];
 export function finishForRound(round:number){return MATERIAL_FINISHES[Math.max(0,Math.min(7,Math.floor(Number.isFinite(round)?round:1)-1))];}
+
+/** Timing for the opening of the atlas; hinge angle and growth have exact endpoints. */
+export function codexAwakening(progress:number){
+ const p=Math.max(0,Math.min(1,Number.isFinite(progress)?progress:0));
+ const ease=(v:number)=>{const t=Math.max(0,Math.min(1,v));return t*t*(3-2*t);};
+ const open=ease((p-.07)/.52),growth=ease((p-.59)/.35);
+ return {hinge:-Math.PI*(1-open),growth,opened:p>=.59};
+}

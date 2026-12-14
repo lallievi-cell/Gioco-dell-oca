@@ -654,3 +654,8 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 .codex-leaf-fallback{display:none;position:absolute;inset:24% 8% 23% 50%;background:linear-gradient(100deg,#a68a58,#e9d8ae 15%,#f3e7c9 82%,#c6ac7d);border:1px solid #b79862;box-shadow:0 3px 20px #0008;transform-origin:left center}
 .codex-fallback .codex-leaf-fallback{display:block;animation:codex-leaf 1.2s ease-in-out both}
 @keyframes codex-leaf{0%{transform:perspective(700px) rotateY(0)}80%{opacity:1}100%{transform:perspective(700px) rotateY(-180deg);opacity:0}}
+
+/* Opening the closed codex, before returning to the live pawn camera. */
+.codex-opening .codex-chapter-title{top:8%;text-shadow:0 2px 6px #000,0 1px 14px #000}
+.codex-opening.codex-fallback .codex-leaf-fallback{inset:23% 10% 22% 50%;background:linear-gradient(100deg,#152f27,#395545 12%,#243c32 88%,#152e26);border:2px solid #c7a86c;box-shadow:0 7px 22px #000b;animation:codex-cover 1.65s ease-in-out both}
+@keyframes codex-cover{0%,12%{transform:perspective(700px) rotateY(0)}80%{opacity:1}100%{transform:perspective(700px) rotateY(-180deg);opacity:0}}

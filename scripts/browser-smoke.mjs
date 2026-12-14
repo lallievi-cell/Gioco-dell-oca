@@ -392,11 +392,23 @@ try{
   // A real saved shop advances to the next chapter exactly once, with a skippable leaf.
   await page.evaluate(async()=>{const {newRun}=await import('./src/engine/run.js');const {stock}=await import('./src/engine/shop.js');const {save}=await import('./src/persist/save.js');const r=newRun('codex-turn'),x=stock(r.rng.shop,[],[]);save(localStorage,{...r,phase:'roundWon',position:63,score:r.target,completed:[r.target],shop:x.shop});});
   await page.reload();await page.locator('[data-action="resume"]').click();await page.locator('[data-action="next"]').click();
-  await page.waitForFunction(()=>document.querySelector('.atlas-hud-v2')?.getAttribute('data-chapter-transition-round')==='2');
-  await page.waitForFunction(()=>['three','css'].includes(document.querySelector('.atlas-hud-v2')?.getAttribute('data-chapter-transition-mode')??''));
+  const entered=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');const r=load(localStorage);return {round:r.round,phase:r.phase,error:document.querySelector('.error')?.textContent??'',reduced:matchMedia('(prefers-reduced-motion: reduce)').matches};});assert.equal(entered.round,2,JSON.stringify(entered));assert.equal(entered.phase,'prep',JSON.stringify(entered));
+  await page.waitForFunction(()=>document.querySelector('#app')?.getAttribute('data-codex-round')==='2');
+  await page.waitForFunction(()=>['three','css'].includes(document.querySelector('#app')?.getAttribute('data-codex-mode')??''));
   if(await page.locator('.codex-transition').isVisible()){await page.screenshot({path:'reports/screenshots/codex-turn-'+width+'x'+height+'.png'});const skip=page.locator('[data-action="skip-chapter"]');if(await skip.isVisible())await skip.click({timeout:1500}).catch(()=>{});}
-  await page.waitForFunction(()=>document.querySelector('.atlas-hud-v2')?.getAttribute('data-chapter-transition')==='complete'&&!document.querySelector('.codex-transition'));
+  await page.waitForFunction(()=>document.querySelector('#app')?.getAttribute('data-codex-state')==='complete'&&!document.querySelector('.codex-transition'));
   const roundAfter=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');return load(localStorage).round;});assert.equal(roundAfter,2);
+  await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-renderer')==='three-webgl');
+  // Start a real new classic run; skip is allowed, but persisted gameplay must stay at the start.
+  const encounter=page.locator('[data-action="close-encounter"]');if(await encounter.isVisible())await encounter.click();
+  await page.locator('[data-action="home"]').click();await page.locator('[data-action="new"]').click();
+  page.once('dialog',d=>d.accept());await page.locator('[data-action="pawn:P01"]').click();
+  await page.waitForFunction(()=>document.querySelector('#app')?.getAttribute('data-codex-kind')==='opening');
+  await page.waitForFunction(()=>['three','css'].includes(document.querySelector('#app')?.getAttribute('data-codex-mode')??''));
+  if(await page.locator('.codex-transition').isVisible()){await page.screenshot({path:'reports/screenshots/codex-opening-'+width+'x'+height+'.png'});const skip=page.locator('[data-action="skip-chapter"]');if(await skip.isVisible())await skip.click({timeout:1500}).catch(()=>{});}
+  await page.waitForFunction(()=>document.querySelector('#app')?.getAttribute('data-codex-state')==='complete');
+  const openingSave=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');const r=load(localStorage);return {round:r.round,position:r.position,phase:r.phase};});
+  assert.deepEqual(openingSave,{round:1,position:0,phase:'prep'});
   await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-renderer')==='three-webgl');
   assert.deepEqual(errors,[]);await page.close();
  }

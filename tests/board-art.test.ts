@@ -72,3 +72,12 @@ test('chapter finishes are bounded, distinct and keep molten basins less glossy 
  for(let round=1;round<=8;round++){const m=finishForRound(round);assert.equal(m,MATERIAL_FINISHES[round-1]);for(const k of ['stone','wood','brass','roof','waterGloss'] as const)assert.ok(m[k]>0&&m[k]<=1);assert.ok(m.waveScale>=.6&&m.waveScale<=1.2);assert.ok(m.shore>=.1&&m.shore<=.2);}
  assert.ok(finishForRound(6).waterGloss<finishForRound(3).waterGloss);assert.equal(finishForRound(NaN),MATERIAL_FINISHES[0]);
 });
+
+import {codexAwakening} from '../src/ui/board-art.ts';
+test('codex awakening holds the closed hinge then opens before growing the board',()=>{
+ const a=codexAwakening(0),b=codexAwakening(.59),c=codexAwakening(1);
+ assert.equal(a.hinge,-Math.PI);assert.equal(a.growth,0);assert.equal(a.opened,false);
+ assert.ok(Math.abs(b.hinge)<1e-8);assert.equal(b.opened,true);assert.equal(b.growth,0);
+ assert.ok(Math.abs(c.hinge)<1e-8);assert.equal(c.growth,1);
+ let prev=a;for(let i=1;i<=100;i++){const p=codexAwakening(i/100);assert.ok(p.hinge>=prev.hinge&&p.growth>=prev.growth);prev=p;}
+});
