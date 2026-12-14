@@ -447,3 +447,19 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 @media(min-width:700px){.immersive-shell .hud-top,.immersive-shell .hud-bottom{max-width:640px;margin:auto;padding-inline:16px;border-radius:0 0 12px 12px}}
 @media(max-height:700px){.immersive-shell .hud-top,.immersive-shell .hud-bottom{gap:2px}.immersive-shell .pawn-run-label{display:none}.immersive-shell .stat{padding:3px 6px;min-height:32px}.immersive-shell .rack-empty,.immersive-shell .relic-chip{height:29px;min-height:29px}.immersive-shell .inventory-rack{min-height:30px}.immersive-shell .die{min-height:49px}.immersive-shell .rollbar button{min-height:40px}}
 @media(orientation:landscape) and (max-height:500px){.immersive-shell .hud-top{width:34%;left:0;right:auto;max-height:100%;background:#172826d9}.immersive-shell .hud-bottom{width:34%;right:0;left:auto;max-height:100%;background:#172826d9}.immersive-shell .hud-top,.immersive-shell .hud-bottom{padding:6px}.immersive-shell .turn-summary{flex-wrap:wrap}.immersive-shell .turn-summary>.mini,.immersive-shell .last-turn-button{max-width:100%}.immersive-shell .camera-controls{order:2}.immersive-shell .tray{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+
+/* Refined atlas HUD: warm metal lines, restrained typography and a glass-dark dock. */
+.immersive-shell .hud-top{background:linear-gradient(180deg,#101d1ef7 0%,#1b2b29da 75%,transparent 100%)}
+.immersive-shell .hud-bottom{background:linear-gradient(0deg,#101b1bf9 0%,#1b2c29ee 86%,transparent 100%)}
+.immersive-shell .stat{border-color:#b9a06b88;border-radius:4px;background:linear-gradient(155deg,#334b41ea,#172925ed);box-shadow:inset 0 0 0 2px #172925, inset 0 0 0 3px #d5bb6e24,0 2px 6px #0003}
+.immersive-shell .stat strong{letter-spacing:.25px}
+.immersive-shell .hud-top header .row{gap:4px}
+.immersive-shell .hud-top .iconbtn{font:600 11px system-ui;min-height:31px;padding:4px 8px}
+.immersive-shell .camera-controls{padding:2px;border:1px solid #a48b594d;border-radius:5px;background:#0d1919b8}
+.immersive-shell .camera-controls .camera-option{border-color:transparent;box-shadow:none;background:transparent}
+.immersive-shell .camera-controls .chosen{background:linear-gradient(#e9c98b,#b8955b)!important;border-color:#eed6a4!important;box-shadow:inset 0 0 0 1px #ffebb566!important}
+.immersive-shell .tray .die{border-radius:5px;box-shadow:inset 0 0 0 2px #152723,0 2px 6px #0005}
+.immersive-shell .hud-bottom .primary{background:linear-gradient(110deg,#e1b976,#f2d89e 45%,#c7a165);box-shadow:inset 0 0 0 2px #b58b51,inset 0 0 0 3px #ffe5ad66,0 3px 8px #0005}
+.immersive-shell .hud-top .inventory-rack{border-bottom:1px solid #c4a36a4a}
+.immersive-shell .turn-summary .last-turn-button strong{color:#f5d399}
+.immersive-shell .panel{max-width:540px}
