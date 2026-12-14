@@ -8,7 +8,7 @@ import type {AudioPrefs,Sound} from '../audio/sound.ts';
 import {chapterTheme} from '../audio/music.ts';
 import type {Theme} from '../audio/music.ts';
 import {turnFeedback,countAt,traceOf,activatedRelics} from './feedback.ts';
-import {motionBeats,beatTimeline,CUE_COPY,CUE_DETAIL,journeyPose,journeyDelta,encounterLog} from './cinematic.ts';
+import {motionBeats,beatTimeline,CUE_COPY,CUE_DETAIL,journeyPose,journeyDelta,encounterLog,journeyWatchdogMs} from './cinematic.ts';
 import {artForRound} from './board-art.ts';
 import {LESSONS,newTutorial,selectDie,ready,perform,advanceLesson} from '../tutorial/lesson.ts';
 import type {Tutorial} from '../tutorial/lesson.ts';
@@ -39,7 +39,7 @@ function setBoardCamera(wrap:HTMLElement,svg:SVGSVGElement,x:number,y:number){
 }
 function refreshBoardCamera(){const wrap=app.querySelector<HTMLElement>('.board-wrap'),svg=wrap?.querySelector<SVGSVGElement>('svg.board');if(!wrap||!svg)return;const pos=svg.getAttribute('data-current-position')??'0',anchor=svg.querySelector('[data-anchor="'+pos+'"]');if(anchor)setBoardCamera(wrap,svg,Number(anchor.getAttribute('data-x')),Number(anchor.getAttribute('data-y')));}
 window.addEventListener('resize',()=>{if(!motionBusy)refreshBoardCamera();});
-function syncBoard(){refreshBoardCamera();const wrap=app.querySelector<HTMLElement>('.board-wrap'),svg=wrap?.querySelector<SVGSVGElement>('svg.board');if(!wrap||!svg){gpu?.detach();return;}if((!threeMode&&(tutorial?.run??run)?.phase==='adjust')||new URLSearchParams(location.search).get('renderer')==='svg'){gpu?.detach();wrap.dataset.renderer='svg';return;}if(gpu){if(threeMode&&'reattachForModal' in gpu&&(throwOpen||(tutorial?.run??run)?.phase==='adjust')&&gpu.reattachForModal(wrap,svg))return;void gpu.sync(wrap,svg);return;}gpuLoad??=threeMode?import('./three-board.js?v=0425'):import('./pixi-scene.js');void gpuLoad.then(m=>{gpu=m;if(wrap.isConnected&&svg.isConnected)void m.sync(wrap,svg);}).catch(()=>{wrap.dataset.renderer='svg';});}
+function syncBoard(){refreshBoardCamera();const wrap=app.querySelector<HTMLElement>('.board-wrap'),svg=wrap?.querySelector<SVGSVGElement>('svg.board');if(!wrap||!svg){gpu?.detach();return;}if((!threeMode&&(tutorial?.run??run)?.phase==='adjust')||new URLSearchParams(location.search).get('renderer')==='svg'){gpu?.detach();wrap.dataset.renderer='svg';return;}if(gpu){if(threeMode&&'reattachForModal' in gpu&&(throwOpen||(tutorial?.run??run)?.phase==='adjust')&&gpu.reattachForModal(wrap,svg))return;void gpu.sync(wrap,svg);return;}gpuLoad??=threeMode?import('./three-board.js?v=0426'):import('./pixi-scene.js');void gpuLoad.then(m=>{gpu=m;if(wrap.isConnected&&svg.isConnected)void m.sync(wrap,svg);}).catch(()=>{wrap.dataset.renderer='svg';});}
 let audioPrefs:AudioPrefs=DEFAULT_AUDIO,audioOpen=false;
 try{audioPrefs=readAudio(localStorage);}catch{}
 const soundscape=new Soundscape(audioPrefs);
@@ -81,7 +81,7 @@ function showDiceScene(){
  if(new URLSearchParams(location.search).get('dice')==='flat'){transfer?.scene.dispose();host.dataset.diceRenderer='fallback';finish();return;}
  diceTimeout=window.setTimeout(()=>{if(stamp!==diceEpoch)return;host.dataset.diceError='Animation timeout';if(diceScene){try{diceScene.skip();if(host.dataset.diceSettled==='true')return;}catch{}}host.dataset.diceRenderer='fallback';diceScene?.dispose();diceScene=null;finish();},9000);
  if(transfer){diceScene=transfer.scene;try{if(diceScene.launch(data,gesture,animate,finish,diceImpact)){host.dataset.continuousThrow='true';return;}}catch(e){console.warn('Continuous launch fallback',e);}diceScene.dispose();diceScene=null;delete host.dataset.diceRenderer;}
- void import('./dice-scene.js?v=0425').then(m=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback')return;diceScene=m.mountDice(host,data,animate,finish,diceImpact,gesture);}).catch(e=>{host.dataset.diceError=String(e);console.warn('Dice import fallback',e);host.dataset.diceRenderer='fallback';finish();});
+ void import('./dice-scene.js?v=0426').then(m=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback')return;diceScene=m.mountDice(host,data,animate,finish,diceImpact,gesture);}).catch(e=>{host.dataset.diceError=String(e);console.warn('Dice import fallback',e);host.dataset.diceRenderer='fallback';finish();});
 }
 let inspectCell:number|null=null,oddsOpen=false,nextRuleOpen=false,diceGuideOpen=false,contractOpen=false;
 // Optional art manifests must never leave the startup screen waiting indefinitely.
@@ -212,9 +212,24 @@ function animateTurn(before:Run,after:Run):boolean{
  wrap.append(overlay);const shell=wrap.closest('.immersive-shell');shell?.classList.add('journey-active');
  const label=overlay.querySelector<HTMLElement>('.motion-label')!,caption=overlay.querySelector<HTMLElement>('.motion-caption')!,detail=overlay.querySelector<HTMLElement>('.journey-detail')!,illustration=overlay.querySelector<HTMLElement>('.journey-illustration')!,image=illustration.querySelector('img')!,bar=overlay.querySelector<HTMLElement>('.journey-progress i')!;
  const finalBeat=steps.at(-1)!,hold=finalBeat.cue==='step'?420:220,duration=Math.max(300,finalBeat.end+hold);
- let raf=0,ended=false,previous=-1,previousCell=before.position,elapsed=0,lastFrame=performance.now();const useGpu=!!gpu?.active(svg);if(!useGpu)gpu?.detach();let cancelGpu:(()=>void)|null=null;
- const finish=(skip=false)=>{if(ended)return;ended=true;cancelAnimationFrame(raf);cancelGpu?.();shell?.classList.remove('journey-active');skipMotion=null;motionBusy=false;render();showTurnFeedback(before,after);};
- skipMotion=()=>finish(true);
+ let raf=0,watchdog=0,ended=false,previous=-1,previousCell=before.position,elapsed=0,lastFrame=performance.now(),visibleWall=0,lastWatch=lastFrame;
+ let useGpu=!!gpu?.active(svg),cancelGpu:(()=>void)|null=null;
+ app.dataset.journeyState='running';app.dataset.journeyRenderer=useGpu?(threeMode?'three':'pixi'):'svg';app.dataset.journeyRecovery='none';
+ const compatible=(reason:string)=>{
+  useGpu=false;try{cancelGpu?.();gpu?.detach();}catch{}cancelGpu=null;
+  wrap.classList.remove('three-ready','gpu-ready');wrap.dataset.renderer='svg';
+  app.dataset.journeyRenderer='svg';app.dataset.journeyRecovery=reason;
+  // Always keep the already rendered SVG and animated token available.
+ };
+ if(!useGpu)compatible('initial-svg');
+ else if(gpu&&'beginJourney' in gpu)cancelGpu=gpu.beginJourney();
+ const finish=(reason='complete')=>{
+  if(ended)return;ended=true;cancelAnimationFrame(raf);clearTimeout(watchdog);try{cancelGpu?.();}catch{}
+  shell?.classList.remove('journey-active');skipMotion=null;motionBusy=false;app.dataset.journeyState=reason;
+  // The actual turn was persisted before playback. Never resolve it again here.
+  render();showTurnFeedback(before,after);
+ };
+ skipMotion=()=>finish('skipped');
  const showBeat=(b:typeof steps[number],index:number)=>{
   overlay.dataset.beat=String(index);overlay.dataset.cue=b.cue;overlay.dataset.cell=String(b.cell);overlay.dataset.arrived='true';
   label.textContent=b.cue==='step'?'Casella '+b.cell:CUE_COPY[b.cue];
@@ -222,7 +237,7 @@ function animateTurn(before:Run,after:Run):boolean{
   detail.textContent=b.cue==='step'?'':CUE_DETAIL[b.cue];
   const glyph=svg.querySelector('[data-position="'+b.cell+'"]')?.getAttribute('data-glyph')??'',art=b.cue==='step'?'':miniatureArt.has(glyph)?'./assets/miniatures/'+glyph+'.webp':tileArt.has(glyph)?'./assets/tiles/'+glyph+'.webp':'';
   illustration.hidden=!art;if(art&&image.getAttribute('src')!==art)image.src=art;
-  if(b.cue!=='step'){soundscape.encounter(b.cue);if(useGpu&&gpu&&'celebrate' in gpu)gpu.celebrate(b.x,b.y+11,b.cue,b.cell);}
+  if(b.cue!=='step'){soundscape.encounter(b.cue);if(useGpu&&gpu&&'celebrate' in gpu){try{gpu.celebrate(b.x,b.y+11,b.cue,b.cell);}catch{compatible('effect-error');}}}
   else if(steps.length<=18||index%2===0)sound('step');
  };
  function frame(time:number){
@@ -231,8 +246,9 @@ function animateTurn(before:Run,after:Run):boolean{
   const next=steps.findIndex(b=>elapsed<b.end),index=next<0?steps.length-1:next,b=steps[index],a=index===0?from:steps[index-1],pose=journeyPose(b,elapsed,Math.hypot(a.x-b.x,a.y-b.y)<.01);
   const x=a.x+(b.x-a.x)*pose.travel,y=a.y+(b.y-a.y)*pose.travel;
   token.setAttribute('transform','translate('+x+' '+(y-pose.hop)+')');token.setAttribute('opacity',String(pose.alpha));
-  if(boardFocus&&!threeMode)setBoardCamera(wrap,svg,x,y);
-  if(useGpu&&gpu){if('celebrate' in gpu)gpu.move(x,y-pose.hop,pose.alpha,pose.hop,index!==previous,{x:b.x,y:b.y+11,special:b.cue!=='step',settled:pose.settled,cell:b.cell});else gpu.move(x,y-pose.hop,pose.alpha,pose.hop,index!==previous);}
+  if(useGpu&&!gpu?.active(svg))compatible('renderer-detached');
+  if(useGpu&&gpu){try{if('celebrate' in gpu)gpu.move(x,y-pose.hop,pose.alpha,pose.hop,index!==previous,{x:b.x,y:b.y+11,special:b.cue!=='step',settled:pose.settled,cell:b.cell});else gpu.move(x,y-pose.hop,pose.alpha,pose.hop,index!==previous);}catch{compatible('render-error');}}
+  if(!useGpu&&boardFocus)setBoardCamera(wrap,svg,x,y);
   if(index!==previous){if(previous>=0)svg.querySelector('[data-position="'+steps[previous].cell+'"]')?.classList.remove('motion-visit');overlay.dataset.arrived='false';previous=index;
    if(b.cue!=='step'){overlay.dataset.cue='step';label.textContent='Verso la casella '+b.cell;caption.textContent='In arrivo';detail.textContent='';illustration.hidden=true;}
    else{overlay.dataset.cue='step';label.textContent='In viaggio';caption.textContent='Verso la casella '+b.cell;detail.textContent='';illustration.hidden=true;}
@@ -241,9 +257,19 @@ function animateTurn(before:Run,after:Run):boolean{
   bar.style.width=(100*Math.min(1,Math.max(0,(elapsed-b.start)/(b.end-b.start))))+'%';
   if(fraction>=1){finish();return;}
  }
- // Both renderers use a monotonic, capped clock so slow frames cannot jump across the whole event.
- if(useGpu&&gpu&&'celebrate' in gpu)cancelGpu=gpu.animate(duration,p=>frame(p*duration));
- else{const tick=(now:number)=>{elapsed+=document.hidden?0:journeyDelta(now-lastFrame);lastFrame=now;frame(elapsed);if(!ended)raf=requestAnimationFrame(tick);};raf=requestAnimationFrame(tick);}
+ // One UI-owned clock survives context loss and renderer detach. It preserves
+ // encounter reading windows; the watchdog is only an emergency escape.
+ const tick=(now:number)=>{
+  if(ended)return;if(!wrap.isConnected){finish('interrupted');return;}
+  const delta=now-lastFrame;lastFrame=now;
+  if(!document.hidden){try{frame(elapsed+journeyDelta(delta));}catch(e){console.warn('Journey recovery',e);finish('recovered');}}
+  if(!ended)raf=requestAnimationFrame(tick);
+ };
+ const check=()=>{
+  if(ended)return;const now=performance.now();if(!document.hidden)visibleWall+=Math.min(1500,Math.max(0,now-lastWatch));lastWatch=now;
+  if(visibleWall>=journeyWatchdogMs(duration)){finish('watchdog');return;}watchdog=window.setTimeout(check,750);
+ };
+ raf=requestAnimationFrame(tick);watchdog=window.setTimeout(check,750);
  return true;
 }
 
@@ -387,7 +413,7 @@ function bindForgePreview(){
  const stamp=diceEpoch,index=forgeMode==='face'?forgeIndex:0,faces=[...die.faces];if(forgeMode==='face')faces[index]=run.shop.faceOffers[forgeOffer];
  const material=forgeMode==='material'?run.shop.materialOffers[forgeMat]:die.material;
  const data=[{id,faces,index,material}];
- void import('./dice-scene.js?v=0425').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
+ void import('./dice-scene.js?v=0426').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
 }
 function forgeView(r:Run){
  const s=r.shop!,available=Object.keys(r.bag.dice).filter(id=>!r.bag.destroyed.includes(id)&&!r.bag.dice[id].loan);
@@ -479,7 +505,7 @@ function bindThrowPad(){
  const stamp=diceEpoch,data=ids.map(id=>({id,faces:active.bag.dice[id].faces,index:0,material:active.bag.dice[id].material}));
  const label=pad.querySelector<HTMLElement>('.throw-label')!;
  let pointer=-1,samples:SwipeSample[]=[],travel=0,held:HoldInput|null=null;
- void import('./dice-scene.js?v=0425').then(m=>{if(stamp===diceEpoch&&host.isConnected){diceScene=m.mountDice(host,data,false,()=>{},()=>{},undefined,true);if(held)diceScene.hold(held);}}).catch(()=>{});
+ void import('./dice-scene.js?v=0426').then(m=>{if(stamp===diceEpoch&&host.isConnected){diceScene=m.mountDice(host,data,false,()=>{},()=>{},undefined,true);if(held)diceScene.hold(held);}}).catch(()=>{});
  const update=(e:PointerEvent)=>{
   const last=samples.at(-1),at=e.timeStamp;if(last)travel+=Math.hypot(e.clientX-last.x,e.clientY-last.y);
   samples.push({x:e.clientX,y:e.clientY,at});while(samples.length>3&&(at-samples[0].at>1000||samples.length>64))samples.shift();
@@ -588,10 +614,10 @@ function royalInterface(){
 function render(){
  if(chapterSkip)chapterSkip();clearDiceScene();const theme=audioTheme();soundscape.setTheme(theme);app.dataset.audioTheme=theme;
  if(tutorial||tutorialFinished){app.innerHTML=tutorialView();if(throwOpen)app.querySelector('.shell')?.insertAdjacentHTML('beforeend',throwDialog());syncBoard();showDiceScene();bindThrowPad();return;}
- let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.42.5</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
+ let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.42.6</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
  if(error)body+='<div class="error" role="alert">'+esc(error)+'</div>';
  if(showHome||!run){
-  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.42.5</span></footer></section>';
+  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.42.6</span></footer></section>';
  }else{
   const r=run;body+='<div class="mini pawn-run-label">'+(portraitIds.has(pawnOf(r))?portrait(pawnOf(r),'pawn-hud'):'')+esc(pawn(pawnOf(r)).name)+' · '+(r.mode==='daily'?'Giornaliera locale, non classificata':r.mode==='challenge'?'Sfida '+r.challengeId:r.mode==='endless'?'Endless':'Piumaggio '+levelOf(r))+'</div>'+stats(r)+feathers(r);
   if(r.phase==='roundWon')body+=shopView(r);

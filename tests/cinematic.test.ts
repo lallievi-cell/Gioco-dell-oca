@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {motionBeats,beatTimeline,journeyPose,journeyDelta,encounterLog} from '../src/ui/cinematic.ts';
+import {motionBeats,beatTimeline,journeyPose,journeyDelta,encounterLog,journeyWatchdogMs} from '../src/ui/cinematic.ts';
 test('event cues follow actual visits, including repeated positions',()=>{const beats=motionBeats(4,6,[{type:'step',position:5},{type:'land',position:5,detail:'goose'},{type:'goose',position:5},{type:'step',position:6},{type:'step',position:5},{type:'land',position:5,detail:'goose'},{type:'goose',position:5},{type:'step',position:6}]);assert.deepEqual(beats.map(x=>[x.position,x.cue,x.geese]),[[5,'goose',1],[6,'step',1],[5,'goose',2],[6,'step',2]]);});
 test('teleport and stationary events have distinct cues',()=>{assert.equal(motionBeats(58,1,[{type:'teleport',position:1,detail:'skeleton'}])[0].cue,'resurrection');assert.equal(motionBeats(5,5,[{type:'goose',position:5}])[0].cue,'goose');assert.equal(motionBeats(62,63,[{type:'step',position:63},{type:'land',position:63,detail:'garden'}])[0].cue,'garden');});
 test('ordinary path compression has a readable floor and contiguous beats',()=>{const beats=motionBeats(0,50,Array.from({length:50},(_,i)=>({type:'step',position:i+1})));const time=beatTimeline(beats);assert.ok(time.at(-1)!.end<=10500.000001);assert.ok(time.every((b,i)=>b.end-b.start>=210&&b.start===(i?time[i-1].end:0)));});
@@ -22,4 +22,11 @@ test('encounter holds never compress with long paths; teleport and landing are s
  assert.deepEqual(encounterLog(events).map(e=>[e.cell,e.cue]),[[40,'well']]);
  const jump=beatTimeline(motionBeats(6,12,[{type:'teleport',position:12,detail:'bridge'}]))[0];
  assert.equal(journeyPose(jump,jump.start).travel,0);assert.equal(journeyPose(jump,jump.arrive).travel,1);
+});
+
+test('journey safety timeout is independent of normal animation timing',()=>{
+ assert.equal(journeyWatchdogMs(1000),12000);
+ assert.equal(journeyWatchdogMs(10000),34000);
+ assert.equal(journeyWatchdogMs(NaN),12000);
+ assert.equal(journeyWatchdogMs(200000),120000);
 });

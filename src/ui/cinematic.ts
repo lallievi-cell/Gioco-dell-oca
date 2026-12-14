@@ -41,3 +41,9 @@ export function journeyDelta(ms:number){return Number.isFinite(ms)?Math.max(0,Ma
 export function encounterLog(events:readonly TurnEvent[]){
  return motionBeats(events[0]?.position??0,events.at(-1)?.position??0,events).filter(b=>b.cue!=='step').map(b=>({cell:b.position,cue:b.cue,label:CUE_COPY[b.cue]}));
 }
+
+/** Safety deadline, not the normal cinematic duration. It allows substantial
+ * rendering overhead without leaving a committed turn indefinitely locked. */
+export function journeyWatchdogMs(duration:number){
+ return Math.max(12000,Math.min(120000,Math.max(0,Number.isFinite(duration)?duration:0)*3+4000));
+}
