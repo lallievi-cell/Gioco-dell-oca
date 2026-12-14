@@ -174,3 +174,6 @@ Distinct shot profiles for all cues, including wider danger/maze/bridge/bounce a
 
 ## Alpha 0.44.0 — Camera Director IV
 A turn camera stage links grip, roll, result and journey. The same wider board framing stays behind the dice tray without an added animation loop; cancellation reuses the scene, and journey releases the framing offset smoothly. No changes to gesture, physics, RNG, rules or timeline. Added unit and browser assertions; full mobile and visual verification pending.
+
+## Alpha 0.44.1 — Camera Director V
+Book opening and chapter turning gradually blend back to the selected camera before the animation ends; normal completed journeys returning to prep carry the actual last camera across scene reconstruction and ease to the resting view. No new render loop for book sequences, no new scene duplication, no save or engine changes. Skip/recovery do not carry a snapshot. Tests cover easing and snapshot matching; native visual and full mobile validation remain open.

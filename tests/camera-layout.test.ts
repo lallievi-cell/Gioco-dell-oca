@@ -78,3 +78,14 @@ test('release from dice composition converges to travel without overshoot',()=>{
  for(let i=0;i<80;i++){const old=p;p=releaseTurnCamera(p,16);assert.ok(p.zoom>=old.zoom&&p.zoom<=1);assert.ok(p.pitch>=0&&p.pitch<=old.pitch);}
  assert.ok(p.zoom>first&&Math.abs(1-p.zoom)<.001);assert.ok(p.pitch<.001);
 });
+
+import {cameraEase,bookCameraProgress,canHandoff} from '../src/ui/camera-layout.ts';
+test('book camera remains wide during reveal and returns continuously to selected framing',()=>{
+ for(const kind of ['opening','chapter'] as const){assert.equal(bookCameraProgress(kind,0),0);assert.equal(bookCameraProgress(kind,.6),0);assert.equal(bookCameraProgress(kind,1),1);let last=0;for(let i=0;i<=100;i++){const p=bookCameraProgress(kind,i/100);assert.ok(p>=last&&p<=1+1e-12);last=p;}}
+ assert.equal(cameraEase(-1),0);assert.equal(cameraEase(2),1);assert.equal(cameraEase(.5),.5);
+});
+test('arrival camera snapshot is accepted only for the same completed board and cell',()=>{
+ const a={round:'1',mirror:'false',mode:'focus' as const,position:6};assert.ok(canHandoff(a,a,true));assert.equal(canHandoff(a,a,false),false);
+ for(const b of [{...a,round:'2'},{...a,mirror:'true'},{...a,mode:'cinema' as const},{...a,position:7}])assert.equal(canHandoff(a,b,true),false);
+ assert.equal(canHandoff({...a,position:-1},{...a,position:-1},true),false);
+});

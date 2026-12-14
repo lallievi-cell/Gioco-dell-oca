@@ -1,6 +1,6 @@
 import * as T from 'three';
-import {cameraFrame,orbitPreset,dragOrbit,orbitOffset,zoomedProjection,directJourney,cameraZoom,gestureScale,cameraLookHeight,encounterShot,encounterAngle,turnCameraPose,releaseTurnCamera,NEUTRAL_TURN_CAMERA} from './camera-layout.ts';
-import type {CameraMode,OrbitState,TurnCameraStage,TurnCameraPose} from './camera-layout.ts';
+import {cameraFrame,orbitPreset,dragOrbit,orbitOffset,zoomedProjection,directJourney,cameraZoom,gestureScale,cameraLookHeight,encounterShot,encounterAngle,turnCameraPose,releaseTurnCamera,NEUTRAL_TURN_CAMERA,cameraEase,bookCameraProgress,canHandoff} from './camera-layout.ts';
+import type {CameraMode,OrbitState,TurnCameraStage,TurnCameraPose,CameraIdentity} from './camera-layout.ts';
 import {journeyDelta} from './cinematic.ts';
 import type {Cue} from './cinematic.ts';
 import {ENCOUNTER_ART,encounterParticle} from './encounter-fx.ts';
@@ -23,6 +23,7 @@ let cameraMode:CameraMode='overview',cameraX=260,cameraY=210,cameraRaf=0,cameraM
 let journeyZoom=1,journeyLast=0,journeyShadow=0,journeyPitch=0,journeyHeight=0;
 let journeyFrame:ReturnType<typeof cameraFrame>|null=null;
 let turnStage:TurnCameraStage='prep',turnPose:TurnCameraPose=NEUTRAL_TURN_CAMERA;
+let arrivalHandoff:{camera:T.OrthographicCamera;identity:CameraIdentity}|null=null;
 let orbit:OrbitState=orbitPreset('overview'),orbitRaf=0,dragged=false,ignoreClickUntil=0;
 let leafCancel:(()=>void)|null=null,leafTurning=false;
 let bookStage:T.Group|null=null,worldStage:T.Group|null=null;
@@ -695,6 +696,7 @@ function leafArtwork(round:number){
 export function turnPage(round:number,onDone:()=>void):(()=>void)|null{
  if(!scene||!camera||!host||reducedMotion||leafTurning)return null;
  const owner=scene,wrap=host,mode=cameraMode,oldOrbit=orbit,px=cameraX,py=cameraY,stamp=revision;
+ const destination=targetCamera();let wide:T.OrthographicCamera|null=null;
  const geometry=new T.PlaneGeometry(W/2+.24,H+.44,28,12),positions=geometry.attributes.position;
  const tex=leafArtwork(round),material=new T.MeshStandardMaterial({map:tex,color:0xffffff,roughness:.89,side:T.DoubleSide,transparent:true,opacity:1,depthWrite:true});
  const page=mesh(geometry,material);page.castShadow=false;page.receiveShadow=false;page.frustumCulled=false;owner.add(page);leafTurning=true;wrap.dataset.pageTurn='active';
@@ -708,8 +710,8 @@ export function turnPage(round:number,onDone:()=>void):(()=>void)|null{
   for(let j=0;j<=12;j++)for(let i=0;i<=28;i++){const k=j*29+i,[xx,yy]=turningLeaf(i/28,t,W/2+.24);positions.setXYZ(k,xx,1.08+yy,(j/12-.5)*(H+.44));}
   positions.needsUpdate=true;geometry.computeVertexNormals();material.opacity=p>.83?Math.max(0,1-(p-.83)/.17):1;
  };
- try{cameraMode='overview';focus=false;orbit=orbitPreset('overview');update(0);updateCamera();}catch{finish(false);return null;}
- const tick=(now:number)=>{if(stamp!==revision||!wrap.isConnected){finish(false);return;}const p=Math.min(1,(now-start)/duration);try{update(p);draw();if(p<1)frame=requestAnimationFrame(tick);else finish();}catch{finish();}};
+ try{cameraMode='overview';focus=false;orbit=orbitPreset('overview');update(0);updateCamera();wide=camera.clone();}catch{finish(false);return null;}
+ const tick=(now:number)=>{if(stamp!==revision||!wrap.isConnected){finish(false);return;}const p=Math.min(1,(now-start)/duration);try{update(p);if(camera&&wide&&destination)blendCamera(camera,wide,destination,bookCameraProgress('chapter',p));draw();if(p<1)frame=requestAnimationFrame(tick);else finish();}catch{finish();}};
  frame=requestAnimationFrame(tick);return ()=>finish();
 }
 /** Reuse the live objects. Instance snapshots exist only for this short sequence;
@@ -760,6 +762,7 @@ function stagePopups(world:T.Group){
 export function awakenCodex(onDone:()=>void):(()=>void)|null{
  if(!scene||!camera||!host||!bookStage||!worldStage||reducedMotion||leafTurning)return null;
  const owner=scene,wrap=host,stage=bookStage,world=worldStage,stamp=revision,mode=cameraMode,oldOrbit=orbit,px=cameraX,py=cameraY;
+ const destination=targetCamera();let wide:T.OrthographicCamera|null=null;
  const temp=new T.Group(),hinge=new T.Group(),fixed=new T.Group();
  const leather=mat(0x243b31,.05,.80),paper=mat(0xe4cfa1,0,.91),gold=mat(0xc5a267,.78,.39);
  leather.bumpMap=bindingTexture('leather');leather.bumpScale=.035;paper.map=bindingTexture('edges');
@@ -801,8 +804,8 @@ export function awakenCodex(onDone:()=>void):(()=>void)|null{
   binding.forEach((o,i)=>o.visible=state.opened&&prior[i]);world.visible=state.opened&&priorWorld;
   if(state.opened){const reveal=Math.max(0,Math.min(1,(p-.59)/.39));popups.update(reveal);wrap.dataset.popupState='unfolding';const step=reveal>=.99?3:reveal>=.57?2:1;if(step!==shadowStep){shadowStep=step;if(renderer)renderer.shadowMap.needsUpdate=true;}}
  };
- try{cameraMode='overview';focus=false;orbit=orbitPreset('overview');update(0);if(renderer)renderer.shadowMap.needsUpdate=true;updateCamera();}catch{finish(false);return null;}
- const tick=(now:number)=>{if(stamp!==revision||!wrap.isConnected){finish(false);return;}const p=Math.min(1,(now-start)/duration);try{if(now-lastDraw>=33||p>=1){lastDraw=now;update(p);draw();}if(p<1)frame=requestAnimationFrame(tick);else finish();}catch{finish();}};
+ try{cameraMode='overview';focus=false;orbit=orbitPreset('overview');update(0);if(renderer)renderer.shadowMap.needsUpdate=true;updateCamera();wide=camera.clone();}catch{finish(false);return null;}
+ const tick=(now:number)=>{if(stamp!==revision||!wrap.isConnected){finish(false);return;}const p=Math.min(1,(now-start)/duration);try{if(now-lastDraw>=33||p>=1){lastDraw=now;update(p);if(camera&&wide&&destination)blendCamera(camera,wide,destination,bookCameraProgress('opening',p));draw();}if(p<1)frame=requestAnimationFrame(tick);else finish();}catch{finish();}};
  frame=requestAnimationFrame(tick);return ()=>finish();
 }
 function updateNumbers(){
@@ -875,16 +878,20 @@ function measureCameraFrame(host:HTMLElement){
  const top=shell?.querySelector('.hud-top')?.getBoundingClientRect(),bottom=shell?.querySelector('.hud-bottom')?.getBoundingClientRect(),side=!!top&&!!bottom&&top.right<bottom.left;
  return cameraFrame(w,h,top&&!side?Math.max(0,top.bottom-rect.top+9):0,bottom&&!side?Math.max(0,rect.bottom-bottom.top+9):0,cameraMode,side?top!.right-rect.left+6:0,side?rect.right-bottom!.left+6:0,orbit);
 }
+function blendCamera(out:T.OrthographicCamera,from:T.OrthographicCamera,to:T.OrthographicCamera,t:number){
+ out.position.lerpVectors(from.position,to.position,t);out.quaternion.slerpQuaternions(from.quaternion,to.quaternion,t);
+ for(const k of ['left','right','top','bottom','zoom'] as const)out[k]=T.MathUtils.lerp(from[k],to[k],t);out.updateProjectionMatrix();out.updateMatrixWorld();
+}
 function stopCamera(){cancelAnimationFrame(cameraRaf);cameraMoving=false;if(host)host.dataset.cameraMoving='false';}
-function updateCamera(smooth=false){
+function updateCamera(smooth=false,from?:T.OrthographicCamera){
  if(!camera)return;const target=targetCamera();if(!target)return;stopCamera();
  if(!smooth||reducedMotion){camera.copy(target);camera.updateProjectionMatrix();camera.updateMatrixWorld();draw();return;}
- const old=camera.clone();
- function apply(t:number){if(!camera)return;camera.position.lerpVectors(old.position,target!.position,t);camera.quaternion.slerpQuaternions(old.quaternion,target!.quaternion,t);
-  for(const k of ['left','right','top','bottom','zoom'] as const)camera[k]=T.MathUtils.lerp(old[k],target![k],t);camera.updateProjectionMatrix();camera.updateMatrixWorld();draw();}
- cameraMoving=true;if(host)host.dataset.cameraMoving='true';const started=performance.now(),tick=(now:number)=>{if(!cameraMoving)return;const p=Math.max(0,Math.min(1,(now-started)/620));apply(p*p*p*(p*(p*6-15)+10));if(p<1)cameraRaf=requestAnimationFrame(tick);else stopCamera();};cameraRaf=requestAnimationFrame(tick);
+ const old=from??camera.clone();
+ function apply(t:number){if(!camera)return;blendCamera(camera,old,target!,t);draw();}
+ if(from)apply(0);
+ cameraMoving=true;if(host)host.dataset.cameraMoving='true';const started=performance.now(),tick=(now:number)=>{if(!cameraMoving)return;const p=Math.max(0,Math.min(1,(now-started)/620));apply(cameraEase(p));if(p<1)cameraRaf=requestAnimationFrame(tick);else stopCamera();};cameraRaf=requestAnimationFrame(tick);
 }
-function size(){journeyFrame=null;if(!host||!renderer||!camera)return;renderer.setSize(Math.max(1,host.clientWidth),Math.max(1,host.clientHeight),false);updateCamera();}
+function size(){journeyFrame=null;if(!host||!renderer||!camera)return;const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);const changed=renderer.domElement.clientWidth!==w||renderer.domElement.clientHeight!==h;renderer.setSize(w,h,false);if(leafTurning)return;if(cameraMoving&&!changed)return;updateCamera();}
 export function setCamera(mode:CameraMode,x:number,y:number,smooth=false){if(mode!==cameraMode||smooth)orbit=orbitPreset(mode);cameraMode=mode;focus=mode!=='overview';cameraX=x;cameraY=y;publishOrbit();updateCamera(smooth);}
 export function setFocus(enabled:boolean,x:number,y:number){setCamera(enabled?'focus':'overview',x,y);}
 function publishOrbit(){if(!host)return;host.dataset.camera=cameraMode;host.dataset.orbitYaw=orbit.yaw.toFixed(4);host.dataset.orbitPitch=orbit.pitch.toFixed(4);host.dataset.orbitZoom=orbit.zoom.toFixed(4);}
@@ -919,9 +926,13 @@ export function reattachForModal(wrap:HTMLElement,svg:SVGSVGElement,stage:TurnCa
  else if(stage==='prep'){turnPose=NEUTRAL_TURN_CAMERA;observer?.observe(wrap);const shell=wrap.closest('.immersive-shell');for(const el of shell?.querySelectorAll('.hud-top,.hud-bottom')??[])observer?.observe(el);updateCamera(true);}
  return true;
 }
+export function captureArrival(position:number){
+ if(!camera||!source||!host||reducedMotion||turnStage!=='journey')return;
+ arrivalHandoff={camera:camera.clone(),identity:{round:source.getAttribute('data-round')??'',mirror:source.getAttribute('data-mirror')??'',mode:cameraMode,position}};
+}
 export function markDiceResult(){if(turnStage==='roll'){turnStage='result';if(host)host.dataset.turnCamera='result';}}
 export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
- detach();const stamp=revision;
+ const handoff=arrivalHandoff;arrivalHandoff=null;detach();const stamp=revision;
  try{
   if(!renderer){
    renderer=new T.WebGLRenderer({antialias:true,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(1.7,devicePixelRatio||1));renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.type=T.PCFShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.22;
@@ -991,8 +1002,10 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   const p=points[current]??points[0];pawn.position.copy(world(p.x,p.y));if(!current)groundAura(root,arrivalGlow,p.x,p.y,.45);stride=0;
   if(!glowMeshes.some(m=>m.material===destinationGlow))destinationGlow.dispose();if(!glowMeshes.some(m=>m.material===arrivalGlow))arrivalGlow.dispose();if(!glowMeshes.length)glowTex.dispose();
   fx=mesh(new T.TorusGeometry(.32,.021,8,28),new T.MeshBasicMaterial({color:0xffe6a1,transparent:true,opacity:.85}));fx.rotation.x=-Math.PI/2;fx.visible=false;root.add(fx);createCelebration(root);
-  wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';wrap.dataset.meshCells=String(svg.querySelectorAll('.atlas-cell').length);wrap.dataset.decorations=String(decorationCount.trees);wrap.dataset.understory=String(decorationCount.understory);wrap.dataset.vegetationBatches=String(decorationCount.batches);wrap.dataset.vegetationArt='sculpted-grove-v1';wrap.dataset.artTheme=art.name;wrap.dataset.lighting=lighting.name;wrap.dataset.shadowMaps='1';wrap.dataset.contactShading='baked-folio';wrap.dataset.materialArt='atelier-pbr-v1';wrap.dataset.waterArt='analytic-fresnel-v1';wrap.dataset.biome=biome.id;wrap.dataset.grove=biome.grove;wrap.dataset.scenicFeature=biome.feature;wrap.dataset.atmosphere=weather.motif;wrap.dataset.atmosphereParticles=String(weather.count);wrap.dataset.presentation='open-codex-v1';wrap.dataset.cameraDirector='director-v5';wrap.dataset.encounterCamera='authored-shots-v1';wrap.dataset.popupArt='staggered-v1';wrap.dataset.folioArt='illuminated-v1';wrap.dataset.numberLayout='edge-plaques';wrap.dataset.numberPlaques=String(cellNumbers.length);wrap.dataset.surfaceArt='atlas-materials-v2';wrap.dataset.illustrationArt='painted-inlays-v1';wrap.dataset.landmarkArt='collector-v2';wrap.dataset.landmarkPrototypes=String(landmarkPrototypes.size);wrap.dataset.landmarkFinish='polychrome';wrap.dataset.livingArt='articulated-v1';wrap.dataset.encounterArt='magical-v1';wrap.dataset.encounterSlots=String(encounterSlots.length);wrap.dataset.livingParts=String(livingRigs.length);wrap.dataset.livingKinds=String(new Set(livingRigs.map(r=>r.kind)).size);wrap.dataset.landmarkCount=String(landmarkCount);wrap.dataset.landmarkTypes=String(landmarkTypes.size);wrap.dataset.pavingStones=String(roadCount);wrap.dataset.articulatedParts=String(pawnLegs.length+pawnWings.length+pawnArms.length);wrap.dataset.pawnArt='travellers-v2';wrap.dataset.wandererArt='living-v1';wrap.dataset.wandererProfile=wandererProfile(id).name;wrap.dataset.miniatureFinish=miniatureDesign(id).name;wrap.dataset.miniatureMaterial=miniatureFinish(id).name;wrap.dataset.miniatureDetails=String(miniatureDesign(id).details.length);wrap.dataset.destinationLights=String(glowMeshes.length);wrap.dataset.scenicSites=String(sites.length);wrap.dataset.scenicKind=sites[0]?.kind??'none';wrap.dataset.pawnModel='P0'+id;wrap.dataset.sceneRevision=String(stamp);wrap.dataset.artSurfaces=String(artCount);wrap.dataset.artTextures=String(loaded.size);atmosphere(root,art,weather);renderer.shadowMap.needsUpdate=true;
+  wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';wrap.dataset.meshCells=String(svg.querySelectorAll('.atlas-cell').length);wrap.dataset.decorations=String(decorationCount.trees);wrap.dataset.understory=String(decorationCount.understory);wrap.dataset.vegetationBatches=String(decorationCount.batches);wrap.dataset.vegetationArt='sculpted-grove-v1';wrap.dataset.artTheme=art.name;wrap.dataset.lighting=lighting.name;wrap.dataset.shadowMaps='1';wrap.dataset.contactShading='baked-folio';wrap.dataset.materialArt='atelier-pbr-v1';wrap.dataset.waterArt='analytic-fresnel-v1';wrap.dataset.biome=biome.id;wrap.dataset.grove=biome.grove;wrap.dataset.scenicFeature=biome.feature;wrap.dataset.atmosphere=weather.motif;wrap.dataset.atmosphereParticles=String(weather.count);wrap.dataset.presentation='open-codex-v1';wrap.dataset.cameraDirector='director-v6';wrap.dataset.cameraContinuity='book-and-arrival-v1';wrap.dataset.encounterCamera='authored-shots-v1';wrap.dataset.popupArt='staggered-v1';wrap.dataset.folioArt='illuminated-v1';wrap.dataset.numberLayout='edge-plaques';wrap.dataset.numberPlaques=String(cellNumbers.length);wrap.dataset.surfaceArt='atlas-materials-v2';wrap.dataset.illustrationArt='painted-inlays-v1';wrap.dataset.landmarkArt='collector-v2';wrap.dataset.landmarkPrototypes=String(landmarkPrototypes.size);wrap.dataset.landmarkFinish='polychrome';wrap.dataset.livingArt='articulated-v1';wrap.dataset.encounterArt='magical-v1';wrap.dataset.encounterSlots=String(encounterSlots.length);wrap.dataset.livingParts=String(livingRigs.length);wrap.dataset.livingKinds=String(new Set(livingRigs.map(r=>r.kind)).size);wrap.dataset.landmarkCount=String(landmarkCount);wrap.dataset.landmarkTypes=String(landmarkTypes.size);wrap.dataset.pavingStones=String(roadCount);wrap.dataset.articulatedParts=String(pawnLegs.length+pawnWings.length+pawnArms.length);wrap.dataset.pawnArt='travellers-v2';wrap.dataset.wandererArt='living-v1';wrap.dataset.wandererProfile=wandererProfile(id).name;wrap.dataset.miniatureFinish=miniatureDesign(id).name;wrap.dataset.miniatureMaterial=miniatureFinish(id).name;wrap.dataset.miniatureDetails=String(miniatureDesign(id).details.length);wrap.dataset.destinationLights=String(glowMeshes.length);wrap.dataset.scenicSites=String(sites.length);wrap.dataset.scenicKind=sites[0]?.kind??'none';wrap.dataset.pawnModel='P0'+id;wrap.dataset.sceneRevision=String(stamp);wrap.dataset.artSurfaces=String(artCount);wrap.dataset.artTextures=String(loaded.size);atmosphere(root,art,weather);renderer.shadowMap.needsUpdate=true;
   const nextMode=wrap.dataset.camera==='cinema'?'cinema':wrap.dataset.camera==='focus'?'focus':'overview';if(nextMode!==cameraMode)orbit=orbitPreset(nextMode);cameraMode=nextMode;cameraX=p.x;cameraY=p.y;focus=cameraMode!=='overview';turnStage=document.querySelector('.throw-pad')?'grip':document.querySelector('.dice-stage')?'roll':'prep';turnPose=turnCameraPose(turnStage,cameraMode,orbit.zoom,reducedMotion);wrap.dataset.turnCamera=turnStage;publishOrbit();observer=new ResizeObserver(size);observer.observe(wrap);const shell=wrap.closest('.immersive-shell');for(const el of shell?.querySelectorAll('.hud-top,.hud-bottom')??[])observer.observe(el);size();
+  const identity={round:svg.getAttribute('data-round')??'',mirror:svg.getAttribute('data-mirror')??'',mode:cameraMode,position:current};
+  if(handoff&&canHandoff(handoff.identity,identity,true)&&!reducedMotion){wrap.dataset.cameraHandoff='arrival';updateCamera(true,handoff.camera);}else wrap.dataset.cameraHandoff='none';
  }catch(e){console.warn('Three board fallback',e);detach();wrap.dataset.renderer='svg';wrap.dataset.rendererFailure=e instanceof Error?e.message:'setup-error';}
 }
 export function active(svg:SVGSVGElement){return source===svg&&!!pawn&&host?.dataset.renderer==='three-webgl';}

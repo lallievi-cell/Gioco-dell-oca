@@ -120,3 +120,13 @@ export function releaseTurnCamera(p:TurnCameraPose,dt:number):TurnCameraPose{
  const t=1-Math.exp(-clamp(Number.isFinite(dt)?dt:0,0,100)/180);
  return {zoom:p.zoom+(1-p.zoom)*t,pitch:p.pitch*(1-t),height:p.height*(1-t)};
 }
+
+/** A camera handoff is a one-shot visual snapshot, never part of save data. */
+export type CameraIdentity=Readonly<{round:string;mirror:string;mode:CameraMode;position:number}>;
+export function canHandoff(from:CameraIdentity,to:CameraIdentity,completed:boolean){
+ return completed&&from.round===to.round&&from.mirror===to.mirror&&from.mode===to.mode&&from.position===to.position&&Number.isInteger(to.position)&&to.position>=0&&to.position<=63;
+}
+export function cameraEase(p:number){const u=clamp(Number.isFinite(p)?p:0,0,1);return u*u*u*(u*(u*6-15)+10);}
+export function bookCameraProgress(kind:'opening'|'chapter',p:number){
+ return cameraEase((p-(kind==='opening'?.80:.68))/(kind==='opening'?.20:.32));
+}
