@@ -361,7 +361,7 @@ try{
   await page.locator('[data-action="board-focus"]').click();await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-camera-moving')==='false');
   assert.equal(await page.locator('.playable-board').getAttribute('data-camera'),'focus');assert.equal(await page.locator('.playable-board').getAttribute('data-scene-revision'),sceneRevision);
   assert.ok(await page.locator('.immersive-shell').isVisible());
-  assert.equal(await page.locator('.immersive-shell').getAttribute('data-hud'),'royal-v1');assert.equal(await page.locator('.immersive-shell').getAttribute('data-hud-polish'),'gilded-v2');assert.equal(await page.locator('.hud-location').textContent(),'0');assert.equal(await page.locator('.royal-stat .hud-glyph').count(),3);assert.equal(await page.locator('.hud-camera-dock .hud-glyph').count(),3);assert.equal(await page.locator('.royal-stat-score [role="progressbar"]').count(),1);assert.ok(await page.locator('.royal-hud .tray[aria-label]').isVisible());assert.ok(await page.locator('.royal-hud .die').first().getAttribute('aria-label'));
+  assert.equal(await page.locator('.immersive-shell').getAttribute('data-hud'),'royal-v1');assert.equal(await page.locator('.immersive-shell').getAttribute('data-hud-polish'),'gilded-v2');assert.equal(await page.locator('.immersive-shell').getAttribute('data-interface-assets'),'atelier-raster-v1');assert.equal(await page.locator('.hud-location').textContent(),'0');assert.equal(await page.locator('.royal-stat .hud-glyph').count(),3);assert.equal(await page.locator('.hud-camera-dock .hud-glyph').count(),3);assert.equal(await page.locator('.royal-stat-score [role="progressbar"]').count(),1);assert.ok(await page.locator('.royal-hud .tray[aria-label]').isVisible());assert.ok(await page.locator('.royal-hud .die').first().getAttribute('aria-label'));
   await page.locator('.hud-inventory summary').click();assert.ok(await page.locator('.hud-inventory .inventory-rack').isVisible());await page.locator('.hud-inventory summary').click();
   await page.locator('[data-action="hud-explore"]').click();assert.ok(await page.locator('.immersive-shell.map-only').count());assert.equal(await page.locator('.hud-bottom .tray').isVisible(),false);assert.ok(await page.locator('.hud-camera-dock').isVisible());assert.equal(await page.locator('.playable-board').getAttribute('data-scene-revision'),sceneRevision);
   const orbitBox=await page.locator('.three-board-canvas').boundingBox();assert.ok(orbitBox);
@@ -408,12 +408,12 @@ try{
   await page.waitForFunction(()=>!document.querySelector('.motion-stage'),{},{timeout:20000});
   const recovered=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');const r=load(localStorage);return {position:r.position,score:String(r.score),turns:r.turns};});
   assert.deepEqual(recovered,recoveryExpected);assert.ok(await page.locator('.playable-board').isVisible());
-  assert.equal(await page.locator('#app').getAttribute('data-journey-state'),'complete');const reward=page.locator('.reward-theatre');assert.equal(await reward.getAttribute('data-reward-art'),'laureate-v1');assert.equal(await reward.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
+  assert.equal(await page.locator('#app').getAttribute('data-journey-state'),'complete');const reward=page.locator('.reward-theatre');assert.equal(await reward.getAttribute('data-reward-art'),'laureate-v1');assert.equal(await reward.locator('.atelier-medal img').count(),1);assert.equal(await reward.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
   // Terminal presentation uses saved, exact scores; no extra reward or currency.
   for(const won of [false,true]){
    await page.evaluate(async won=>{const {newRun}=await import('./src/engine/run.js');const {save}=await import('./src/persist/save.js');const r=newRun('epilogue-fixture');save(localStorage,{...r,phase:won?'won':'lost',round:won?8:2,completed:won?Array(8).fill(100n):[100n],score:won?100n:150n,position:won?63:40,turns:0});},won);
    await page.reload();await page.locator('[data-action="resume"]').click();
-   assert.equal(await page.locator('.run-ending').getAttribute('data-ending-art'),'triumph-v1');
+   assert.equal(await page.locator('.run-ending').getAttribute('data-ending-art'),'triumph-v1');await page.locator('.ending-medallion img').evaluate(img=>img.decode());assert.equal(await page.locator('.ending-medallion img').evaluate(img=>img.naturalWidth),96);
    assert.equal(await page.locator('[data-journey-total]').textContent(),won?'800':'250');
    assert.ok(await page.locator('.epilogue-actions [data-action="new"]').isVisible());
    assert.equal(await page.locator('.epilogue-actions [data-action="endless"]').count(),won?1:0);

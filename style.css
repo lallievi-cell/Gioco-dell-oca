@@ -1006,3 +1006,39 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
  .epilogue-inventory{grid-column:1/-1}
  .triumph-ending h1{font-size:20px}.epilogue-total strong{font-size:22px}
 }
+
+/* Masterwork Assets — original raster ornament kit, 175 KiB total.
+   Decorative art never changes a control's box, hit area or canvas layout. */
+.shell[data-interface-assets=atelier-raster-v1]{--atelier-leather:url('./assets/interface/leather.png');--atelier-brass:url('./assets/interface/brass-plate.png');--atelier-corner:url('./assets/interface/corner.png')}
+.atelier-medal{position:relative;display:grid;place-items:center;width:100%;height:100%;pointer-events:none}
+.atelier-medal>img{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 1px 2px #0007)}
+.atelier-medal>.hud-glyph{position:relative;z-index:0}
+.reward-theatre .reward-crest:has(.atelier-medal),.ending-medallion:has(.atelier-medal){background:none;border-color:transparent;box-shadow:none;padding:0}
+.reward-theatre .reward-crest:has(.atelier-medal){width:34px;height:34px;top:-18px}
+.ending-medallion:has(.atelier-medal){width:45px;height:45px}
+.shell[data-interface-assets].royal-home .home-actions .primary,
+.shell[data-interface-assets] .royal-pawn-panel .pawn-play:not(:disabled),
+.shell[data-interface-assets] .royal-hud .rollbar .primary:not(:disabled),
+.shell[data-interface-assets].royal-hud .rollbar .primary:not(:disabled),
+.shell[data-interface-assets].royal-market .market-footer>.primary,
+.shell[data-interface-assets].triumph-shell .epilogue-actions .primary{
+ background-image:var(--atelier-brass),linear-gradient(110deg,#b38a4e,#f4d8a0,#bd9458);
+ background-size:100% 100%,100% 100%;background-repeat:no-repeat;color:#322518;border-color:#e7c68b;text-shadow:0 1px 0 #f7e4ba80
+}
+.shell[data-interface-assets].royal-hud .royal-stat{
+ background-image:linear-gradient(155deg,#304b3e50,#152a22aa),var(--atelier-leather);
+ background-repeat:no-repeat,repeat;background-size:100% 100%,48px 48px
+}
+.shell[data-interface-assets] .reward-theatre,
+.shell[data-interface-assets] .epilogue-record{
+ background-image:radial-gradient(ellipse at 50% 0%,#b49a5d40,transparent 58%),linear-gradient(145deg,#30443540,#14271eaa),var(--atelier-leather);
+ background-size:100% 100%,100% 100%,64px 64px
+}
+.shell[data-interface-assets].royal-home .cover::after,
+.shell[data-interface-assets] .story-panel::after{
+ content:'';position:absolute;top:3px;left:3px;width:36px;height:36px;background:var(--atelier-corner) center/contain no-repeat;pointer-events:none;z-index:1
+}
+.shell[data-interface-assets] .story-panel{position:relative}
+.shell[data-interface-assets] .story-panel::after{width:24px;height:24px;opacity:.8}
+.shell[data-interface-assets] .throw-engraving i{width:27px;height:27px;background:var(--atelier-corner) center/contain no-repeat;border:0;box-shadow:none}
+@media(max-height:700px){.reward-theatre .reward-crest:has(.atelier-medal){width:28px;height:28px;top:-15px}}
