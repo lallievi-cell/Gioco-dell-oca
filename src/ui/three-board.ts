@@ -925,6 +925,9 @@ function targetCamera(){
 function measureCameraFrame(host:HTMLElement){
  const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight),shell=host.closest('.immersive-shell'),rect=host.getBoundingClientRect();
  const top=shell?.querySelector('.hud-top')?.getBoundingClientRect(),bottom=shell?.querySelector('.hud-bottom')?.getBoundingClientRect(),side=!!top&&!!bottom&&top.right<bottom.left;
+ // A dedicated portrait stage already excludes the HUD; don't reserve its space twice.
+ const staged=shell?.getAttribute('data-game-screen')==='chapter-stage-v1'&&!shell.classList.contains('map-only')&&top&&bottom&&rect.top>=top.bottom-2&&rect.bottom<=bottom.top+2;
+ if(staged)return cameraFrame(w,h,5,5,cameraMode,0,0,orbit);
  return cameraFrame(w,h,top&&!side?Math.max(0,top.bottom-rect.top+9):0,bottom&&!side?Math.max(0,rect.bottom-bottom.top+9):0,cameraMode,side?top!.right-rect.left+6:0,side?rect.right-bottom!.left+6:0,orbit);
 }
 function blendCamera(out:T.OrthographicCamera,from:T.OrthographicCamera,to:T.OrthographicCamera,t:number){
