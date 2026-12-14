@@ -16,3 +16,28 @@ export function terrainElevation(x:number,y:number,route:readonly {x:number;y:nu
  const t=Math.max(0,Math.min(1,(nearest-22)/42)),fade=t*t*(3-2*t);
  return relief*fade*(.35+.65*(.5+.5*Math.sin(x*.041+y*.027)*Math.cos(y*.039-x*.018)));
 }
+
+export type ScenicSite=Readonly<{x:number;y:number;radius:number;kind:'water'|'ember'|'moon';seed:number}>;
+/** Place scenic vignettes only in generous clearings. Independent of game RNG. */
+export function scenicSites(route:readonly {x:number;y:number}[],round:number):ScenicSite[]{
+ const sites:ScenicSite[]=[];
+ const kind=round===6?'ember':round===7||round===8?'moon':'water';
+ const candidates:{x:number;y:number;clearance:number}[]=[];
+ for(let y=42;y<=378;y+=7)for(let x=42;x<=478;x+=7){
+  const clearance=Math.min(x-9,520-x-9,y-9,420-y-9,...route.map(p=>Math.hypot(p.x-x,p.y-y)-25));
+  if(clearance>=21)candidates.push({x,y,clearance});
+ }
+ candidates.sort((a,b)=>b.clearance-a.clearance||a.x-b.x||a.y-b.y);
+ for(const p of candidates){
+  const radius=Math.min(34,p.clearance-2);
+  if(sites.some(s=>Math.hypot(s.x-p.x,s.y-p.y)<s.radius+radius+26))continue;
+  sites.push({x:p.x,y:p.y,radius,kind,seed:Math.round(p.x*31+p.y*17+round*101)});
+  if(sites.length===(round===3?4:3))break;
+ }
+ return sites;
+}
+export function scenicHeight(x:number,y:number,route:readonly {x:number;y:number}[],relief:number,sites:readonly ScenicSite[]){
+ const base=terrainElevation(x,y,route,relief);let multiplier=1;
+ for(const p of sites){const d=Math.hypot(p.x-x,p.y-y);const t=Math.max(0,Math.min(1,(d-p.radius-3)/12));multiplier=Math.min(multiplier,t*t*(3-2*t));}
+ return base*multiplier;
+}

@@ -463,3 +463,7 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 .immersive-shell .hud-top .inventory-rack{border-bottom:1px solid #c4a36a4a}
 .immersive-shell .turn-summary .last-turn-button strong{color:#f5d399}
 .immersive-shell .panel{max-width:540px}
+
+/* Very restrained cinematic edge falloff; the HUD and interaction map remain untouched. */
+.immersive-shell>.three-ready::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:3;background:radial-gradient(ellipse at 50% 49%,transparent 42%,#08131326 76%,#07111170 100%)}
+.immersive-shell .camera-option:focus-visible{outline:2px solid #e8c77d;outline-offset:1px}

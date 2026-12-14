@@ -2,8 +2,8 @@ import * as T from 'three';
 import {cameraFrame} from './camera-layout.ts';
 import type {CameraMode} from './camera-layout.ts';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {artForRound,terrainElevation} from './board-art.ts';
-import type {BoardArt} from './board-art.ts';
+import {artForRound,terrainElevation,scenicSites,scenicHeight} from './board-art.ts';
+import type {BoardArt,ScenicSite} from './board-art.ts';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {routePoints,routeSamples,BOARD_WIDTH,BOARD_HEIGHT} from './board-layout.ts';
@@ -13,6 +13,7 @@ let picks:T.Object3D[]=[],observer:ResizeObserver|null=null,focus=false,fx:T.Mes
 let environment:T.WebGLRenderTarget|null=null,ambientRaf=0,ambient:T.Points|null=null,lastAmbient=0,animating=false;
 const imageCache=new Map<string,HTMLImageElement>(),sceneTextures=new Map<string,T.Texture>();
 let cameraMode:CameraMode='overview',cameraX=260,cameraY=210,cameraRaf=0,cameraMoving=false;
+let waterShaders:T.ShaderMaterial[]=[],pawnBody:T.Group|null=null,pawnHeading=0;let reducedMotion=false;
 const world=(x:number,y:number,height=0)=>new T.Vector3((x-BOARD_WIDTH/2)/40,height,(y-BOARD_HEIGHT/2)/40);
 const mat=(color:number,metalness=0,roughness=.85)=>new T.MeshStandardMaterial({color,metalness,roughness});
 function mesh(g:T.BufferGeometry,m:T.Material,x=0,y=0,z=0){const v=new T.Mesh(g,m);v.position.set(x,y,z);v.castShadow=true;v.receiveShadow=true;return v;}
@@ -106,13 +107,13 @@ function surfaceTexture(kind:'stone'|'wood'|'terrain',ground='#62725a'){
  if(kind==='stone'){for(let i=0;i<100;i++){x.fillStyle='#594c3226';x.beginPath();x.ellipse(rnd()*256,rnd()*256,.5+rnd()*3,.4+rnd(),rnd()*6,0,Math.PI*2);x.fill();}}
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;if(kind==='terrain')tex.repeat.set(6,5);return tex;
 }
-function scenery(root:T.Group,points:readonly {x:number;y:number}[],wood:T.Material,leaf:T.Material,stone:T.Material,art:BoardArt){
+function scenery(root:T.Group,points:readonly {x:number;y:number}[],wood:T.Material,leaf:T.Material,stone:T.Material,art:BoardArt,sites:readonly ScenicSite[]){
  // Deterministic decorations in off-route spaces; never obscure a numbered cell.
  let state=1631;const rnd=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
  const coords:{x:number;z:number;scale:number}[]=[];
  for(let i=0;i<900&&coords.length<56;i++){
   const x=12+rnd()*496,y=13+rnd()*390;
-  if(points.some(p=>Math.hypot(p.x-x,p.y-y)<22)||coords.some(p=>Math.hypot(p.x-(x-260)/40,p.z-(y-210)/40)<.34))continue;
+  if(points.some(p=>Math.hypot(p.x-x,p.y-y)<22)||sites.some(p=>Math.hypot(p.x-x,p.y-y)<p.radius+12)||coords.some(p=>Math.hypot(p.x-(x-260)/40,p.z-(y-210)/40)<.34))continue;
   const p=world(x,y);coords.push({x:p.x,z:p.z,scale:.55+rnd()*.6});
  }
  const trunks=new T.InstancedMesh(new T.CylinderGeometry(.025,.045,.18,7),wood,coords.length);
@@ -138,10 +139,10 @@ function terrainTexture(){
  for(let i=0;i<12000;i++){x.fillStyle=['#7b80682b','#283f363b','#9e9a6f24'][i%3];x.fillRect(rnd()*256,rnd()*256,1+rnd()*4,1+rnd()*3);}
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(5,4);return tex;
 }
-function draw(){if(renderer&&scene&&camera)renderer.render(scene,camera);}
-function reliefMesh(points:readonly {x:number;y:number}[],art:BoardArt,material:T.Material){
+function draw(){if(renderer&&scene&&camera){const time=reducedMotion?0:performance.now()*.001;for(const m of waterShaders)m.uniforms.time.value=time;renderer.render(scene,camera);}}
+function reliefMesh(points:readonly {x:number;y:number}[],art:BoardArt,material:T.Material,sites:readonly ScenicSite[]){
  const geo=new T.PlaneGeometry(W-.22,H-.22,64,52);geo.rotateX(-Math.PI/2);
- const a=geo.attributes.position;for(let i=0;i<a.count;i++){a.setY(i,terrainElevation(a.getX(i)*40+260,a.getZ(i)*40+210,points,art.relief)+.034);}a.needsUpdate=true;geo.computeVertexNormals();
+ const a=geo.attributes.position;for(let i=0;i<a.count;i++){a.setY(i,scenicHeight(a.getX(i)*40+260,a.getZ(i)*40+210,points,art.relief,sites)+.034);}a.needsUpdate=true;geo.computeVertexNormals();
  return mesh(geo,material);
 }
 function artwork(url:string,stamp:number,onReady:()=>void){
@@ -162,6 +163,94 @@ function surfaceRelief(m:T.MeshStandardMaterial,kind:'wood'|'stone'|'terrain',gr
 }
 // A handcrafted presentation stage: engraved brass trim, corner rosettes,
 // a dark surrounding table and a soft pool of light beneath the physical atlas.
+// Small, bespoke scenic compositions in terrain clearings. No extra gameplay tiles.
+function poolRadius(a:number,r:number,seed:number){return r*(.88+.055*Math.sin(a*3+seed)+.035*Math.cos(a*5-seed));}
+function basinShape(radius:number,seed:number){const shape=new T.Shape();for(let i=0;i<=64;i++){const a=i/64*Math.PI*2,r=poolRadius(a,radius,seed),x=Math.cos(a)*r,y=Math.sin(a)*r;i===0?shape.moveTo(x,y):shape.lineTo(x,y);}shape.closePath();return shape;}
+function ripplingSurface(kind:ScenicSite['kind'],art:BoardArt){
+ const colors=kind==='ember'?[0x3e201b,0xca592e,0xffcf73]:kind==='moon'?[0x24344e,0x596c98,0xc3e6ee]:[0x173e43,0x397d78,0xbce7d4];
+ const m=new T.ShaderMaterial({
+  uniforms:{time:{value:0},deep:{value:new T.Color(colors[0])},shallow:{value:new T.Color(colors[1])},glint:{value:new T.Color(colors[2])},lightTint:{value:new T.Color(art.sun)}},
+  vertexShader:`varying vec2 vP;void main(){vP=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`
+   varying vec2 vP;uniform float time;uniform vec3 deep,shallow,glint,lightTint;
+   void main(){
+    vec2 p=vP;
+    float wave=sin(p.x*21.+p.y*11.+time*1.6)+sin(p.x*13.-p.y*24.-time*1.15);
+    float wave2=sin(length(p+vec2(.13,-.09))*40.-time*2.3);
+    float ripples=smoothstep(.72,1.6,wave*.75+wave2*.35);
+    float filigree=pow(max(0.,sin(p.x*42.+sin(p.y*18.-time)*2.+time*.8)),16.);
+    vec3 col=mix(deep,shallow,.50+.18*wave+.10*wave2);
+    col=mix(col,glint,.24*ripples+.13*filigree);
+    col+=lightTint*.045*pow(max(0.,wave*.5),5.);
+    gl_FragColor=vec4(col,1.);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+   }`,toneMapped:true
+ });waterShaders.push(m);return m;
+}
+function scenicVignettes(root:T.Group,sites:readonly ScenicSite[],art:BoardArt,stone:T.Material,leaf:T.Material,brass:T.Material){
+ if(!sites.length)return;const reeds=mat(art.leaf,0,.92),bloom=mat(art.accent,.1,.57);
+ const water=ripplingSurface(sites[0].kind,art);
+ for(const site of sites){
+  const g=new T.Group();g.position.copy(world(site.x,site.y));root.add(g);const r=site.radius/40,seed=site.seed*.001;
+  const bank=mesh(new T.ShapeGeometry(basinShape(r,seed),24),stone,0,.051,0);bank.rotation.x=-Math.PI/2;bank.castShadow=false;g.add(bank);
+  const surface=mesh(new T.ShapeGeometry(basinShape(r*.84,seed),24),water,0,.062,0);surface.rotation.x=-Math.PI/2;surface.castShadow=false;surface.receiveShadow=false;g.add(surface);
+  const edge=new T.Group();
+  for(let i=0;i<18;i++){
+   const a=i/18*Math.PI*2,rr=poolRadius(a,r*.93,seed),x=Math.cos(a)*rr,z=-Math.sin(a)*rr;
+   const rock=mesh(new T.IcosahedronGeometry(.075+(i%3)*.016,1),stone,x,.085,z);rock.scale.set(1.25,.62,.86);rock.rotation.y=a;edge.add(rock);
+   if(i%4===0){
+    for(let j=0;j<3;j++){const h=.13+.04*j;const reed=cylinder(edge,reeds,.011,h,x+(j-1)*.025,.095+h/2,z+.025*j,.003);reed.rotation.z=(j-1)*.18;}
+    sphere(edge,site.kind==='ember'?bloom:leaf,.045,x,.12,z,.95,.45,1.1);
+   }
+  }
+  if(site.kind!=='ember'){
+   for(let i=0;i<4;i++){const a=i*2.4+seed,px=Math.cos(a)*r*.46,pz=Math.sin(a)*r*.46;const lily=cylinder(edge,leaf,.055,.012,px,.075,pz);lily.scale.z=.8;if(i%2===0){for(let j=0;j<5;j++){const ang=j*Math.PI*2/5;sphere(edge,bloom,.021,px+Math.cos(ang)*.024,.091,pz+Math.sin(ang)*.024,1,.45,1);}sphere(edge,brass,.012,px,.105,pz);}}
+  }else{
+   for(let i=0;i<3;i++){const a=i*2.1;const crystal=mesh(new T.OctahedronGeometry(.07,0),bloom,Math.cos(a)*r*.42,.13,Math.sin(a)*r*.42);crystal.scale.y=1.5;edge.add(crystal);}
+  }
+  g.add(compact(edge));
+ }
+}
+function characterBody(id:number,stone:T.Material,brass:T.Material,dark:T.Material){
+ const g=new T.Group(),cloak=mat([0x294e55,0x773f3d,0x514e6e,0x6a7449,0x474747,0x9b6c3e][id-1]??0x294e55,.03,.7);
+ const leather=mat(0x513527,0,.84),skin=mat(0xc5a17e,0,.75),linen=mat(0xe4d3b3,0,.86),steel=mat(0x65706d,.6,.4);
+ if(id===1){
+  sphere(g,linen,.19,-.045,.43,0,1.12,.73,.85);
+  tube(g,linen,[[.045,.44,0],[.15,.53,0],[.12,.68,0],[.16,.73,0]],.064);
+  sphere(g,linen,.083,.19,.74,0,1.05,.82,.82);sphere(g,brass,.05,.285,.72,0,1.5,.4,.7);
+  for(const z of [-.125,.125]){const wing=sphere(g,linen,.13,-.085,.46,z,1.32,.42,.42);wing.rotation.z=.24;sphere(g,dark,.012,.20,.759,z*.48);}
+  for(const x of [-.07,.04]){cylinder(g,brass,.021,.12,x,.31,0);box(g,brass,.105,.024,.075,x+.03,.255,0);}
+  torus(g,cloak,.069,.015,.11,.61,0);return compact(g);
+ }
+ for(const x of [-.069,.069]){box(g,leather,.085,.12,.12,x,.325,.025);box(g,dark,.092,.045,.15,x,.27,.045);}
+ const coat=cylinder(g,cloak,.163,.30,0,.465,0,.104);coat.rotation.y=.18;
+ cylinder(g,leather,.108,.043,0,.52,0);box(g,brass,.057,.044,.024,0,.52,.109);
+ sphere(g,skin,.081,0,.684,0,.86,1.05,.86);sphere(g,skin,.02,0,.677,.072,1,.75,1.2);
+ for(const x of [-.11,.11]){const arm=sphere(g,cloak,.054,x,.54,0,.75,1.6,.85);arm.rotation.z=x>0?.25:-.25;sphere(g,skin,.032,x,.455,.027);}
+ for(const x of [-.028,.028])sphere(g,dark,.009,x,.695,.063);
+ if(id===2){ // Baro: broad hat, plume and a marked die.
+  cylinder(g,leather,.166,.024,0,.753,0);cylinder(g,cloak,.093,.09,0,.80,0,.072);torus(g,brass,.083,.012,0,.773,0);
+  const feather=sphere(g,linen,.048,-.10,.86,-.015,.4,2.1,.4);feather.rotation.z=.45;
+  box(g,linen,.075,.075,.075,.15,.46,.06);
+ }else if(id===3){ // Galeotto: prisoner's linen, cuffs and iron chain.
+  for(let i=0;i<3;i++)torus(g,linen,.13-i*.009,.019,0,.40+i*.063,0);
+  cylinder(g,steel,.086,.055,0,.75,0);for(const x of [-.135,.135])torus(g,steel,.041,.013,x,.45,.025);
+  for(let j=0;j<4;j++){const link=torus(g,steel,.032,.008,-.11+j*.045,.32,.11);link.rotation.x=j%2?Math.PI/2:0;}
+ }else if(id===4){ // Mastro Artigiano: apron, cap and hammer.
+  box(g,leather,.17,.22,.025,0,.42,.129);cylinder(g,linen,.11,.04,0,.754,0);sphere(g,cloak,.083,0,.77,0,1,.55,1);
+  const handle=box(g,leather,.032,.25,.034,.165,.49,.035);handle.rotation.z=-.17;box(g,steel,.13,.063,.071,.18,.61,.035);
+ }else if(id===5){ // Becchino: hood, lantern and spade.
+  sphere(g,dark,.118,0,.71,-.029,1,1.15,.94);sphere(g,skin,.059,0,.69,.062,.76,1,.55);
+  box(g,leather,.026,.55,.026,.19,.48,-.025);const spade=box(g,steel,.10,.135,.026,.19,.26,-.025);spade.rotation.z=.08;
+  box(g,brass,.085,.115,.08,-.16,.39,.04);box(g,mat(0xffc56c,.05,.4),.065,.07,.085,-.16,.39,.04);
+ }else{ // Alchimista: cowl, vial and travelling satchel.
+  const hat=mesh(new T.ConeGeometry(.135,.16,18),cloak,0,.81,-.015);hat.rotation.z=-.13;g.add(hat);cylinder(g,brass,.128,.021,0,.748,0);
+  box(g,leather,.115,.13,.065,-.145,.40,-.05);const glass=mat(0x62bda6,.12,.22);
+  sphere(g,glass,.064,.148,.44,.044,.78,1.08,.78);cylinder(g,glass,.026,.075,.148,.51,.044);cylinder(g,brass,.029,.024,.148,.56,.044);
+ }
+ return compact(g);
+}
 function presentation(root:T.Group,art:BoardArt,brass:T.Material,wood:T.Material){
  const table=new T.MeshStandardMaterial({color:new T.Color(art.sky).multiplyScalar(.43),roughness:.96});
  const floor=mesh(new T.PlaneGeometry(120,120),table,0,-.64,0);floor.rotation.x=-Math.PI/2;floor.castShadow=false;root.add(floor);
@@ -185,14 +274,15 @@ function atmosphere(root:T.Group,art:BoardArt){
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
  const c=document.createElement('canvas');c.width=c.height=64;const ctx=c.getContext('2d')!,grad=ctx.createRadialGradient(32,32,1,32,32,31);grad.addColorStop(0,'#ffffff');grad.addColorStop(.22,'#ffffffb0');grad.addColorStop(1,'#ffffff00');ctx.fillStyle=grad;ctx.fillRect(0,0,64,64);
  const tex=new T.CanvasTexture(c);ambient=new T.Points(g,new T.PointsMaterial({color:art.accent,map:tex,size:.12,transparent:true,opacity:.55,depthWrite:false,blending:T.AdditiveBlending}));root.add(ambient);
- if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
- const tick=(now:number)=>{if(!host?.isConnected||!ambient)return;ambientRaf=requestAnimationFrame(tick);if(document.hidden||animating||cameraMoving||document.querySelector('.modal')||now-lastAmbient<100)return;lastAmbient=now;ambient.rotation.y=now*.000075;ambient.position.y=.075*Math.sin(now*.001);(ambient.material as T.PointsMaterial).opacity=.36+.14*Math.sin(now*.0015);if(renderer)renderer.shadowMap.needsUpdate=false;draw();};ambientRaf=requestAnimationFrame(tick);
+ if(reducedMotion)return;
+ const tick=(now:number)=>{if(!host?.isConnected||!ambient)return;ambientRaf=requestAnimationFrame(tick);if(document.hidden||animating||cameraMoving||document.querySelector('.modal')||now-lastAmbient<80)return;lastAmbient=now;if(pawnBody){pawnBody.position.y=.008*Math.sin(now*.003);}
+ ambient.rotation.y=now*.000075;ambient.position.y=.075*Math.sin(now*.001);(ambient.material as T.PointsMaterial).opacity=.36+.14*Math.sin(now*.0015);if(renderer)renderer.shadowMap.needsUpdate=false;draw();};ambientRaf=requestAnimationFrame(tick);
 }
 
 function disposeScene(){
  const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(),textures=new Set<T.Texture>();
  scene?.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.Sprite||o instanceof T.Points){if(o instanceof T.Mesh||o instanceof T.Points)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);for(const key of ['map','bumpMap','roughnessMap'] as const){const tex=(m as T.MeshStandardMaterial)[key];if(tex instanceof T.Texture)textures.add(tex);}}}});
- sceneTextures.clear();textures.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());geometries.forEach(x=>x.dispose());scene=null;pawn=null;camera=null;fx=null;ambient=null;picks=[];
+ sceneTextures.clear();textures.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());geometries.forEach(x=>x.dispose());scene=null;pawn=null;pawnBody=null;camera=null;fx=null;ambient=null;waterShaders=[];picks=[];
 }
 export function detach(){revision++;cancelAnimationFrame(raf);cancelAnimationFrame(ambientRaf);cancelAnimationFrame(cameraRaf);cameraMoving=false;animating=false;observer?.disconnect();observer=null;host?.classList.remove('three-ready');if(host?.dataset.renderer==='three-webgl')host.dataset.renderer='svg';renderer?.domElement.remove();disposeScene();host=null;source=null;}
 function targetCamera(){
@@ -231,7 +321,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
    });
   }
   if(stamp!==revision||!wrap.isConnected)return;
-  host=wrap;source=svg;scene=new T.Scene();const art=artForRound(Number(svg.getAttribute('data-round')));scene.background=new T.Color(art.sky);scene.environment=environment?.texture??null;scene.environmentIntensity=.48;renderer.toneMappingExposure=art.exposure;
+  host=wrap;source=svg;scene=new T.Scene();reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;const round=Number(svg.getAttribute('data-round')),art=artForRound(round);scene.background=new T.Color(art.sky);scene.environment=environment?.texture??null;scene.environmentIntensity=.48;renderer.toneMappingExposure=art.exposure;
   camera=new T.OrthographicCamera(-7.3,7.3,5.5,-5.5,.1,80);camera.position.set(0,15,8);camera.lookAt(0,0,0);
   scene.add(new T.HemisphereLight(art.fill,art.sky,1.35));
   const key=new T.DirectionalLight(art.sun,2.65);key.position.set(-5,12,6);key.castShadow=true;key.shadow.mapSize.set(1024,1024);Object.assign(key.shadow.camera,{left:-9,right:9,top:8,bottom:-8,near:.1,far:35});key.shadow.normalBias=.018;scene.add(key);
@@ -242,8 +332,8 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   root.add(mesh(new RoundedBoxGeometry(W+.2,.42,H+.2,3,.18),wood,0,-.34,0));
   root.add(mesh(new RoundedBoxGeometry(W+.02,.11,H+.02,2,.045),brass,0,-.12,0));presentation(root,art,brass,wood);
   const mirror=svg.getAttribute('data-mirror')==='true',points=routePoints(mirror),smooth=routeSamples(points),current=Number(svg.getAttribute('data-current-position'));
-  const terrain=mat(0xffffff);surfaceRelief(terrain,'terrain',art.ground);root.add(mesh(new RoundedBoxGeometry(W-.22,.13,H-.22,2,.05),terrain,0,-.035,0),reliefMesh(smooth,art,terrain));
-  const decorationCount=scenery(root,smooth,wood,leaf,stone,art);
+  const sites=scenicSites(smooth,round),terrain=mat(0xffffff);surfaceRelief(terrain,'terrain',art.ground);root.add(mesh(new RoundedBoxGeometry(W-.22,.13,H-.22,2,.05),terrain,0,-.035,0),reliefMesh(smooth,art,terrain,sites));
+  const decorationCount=scenery(root,smooth,wood,leaf,stone,art,sites);scenicVignettes(root,sites,art,stone,leaf,brass);
   const pavers=new T.InstancedMesh(new RoundedBoxGeometry(.30,.105,.29,1,.022),stone,smooth.length-1);const under=new T.InstancedMesh(new T.BoxGeometry(.37,.13,.37),dark,smooth.length-1);
   const dummy=new T.Object3D();for(let i=1;i<smooth.length;i++){const a=smooth[i-1],b=smooth[i],p=world((a.x+b.x)/2,(a.y+b.y)/2,.095);dummy.position.copy(p);dummy.rotation.set(0,-Math.atan2(b.y-a.y,b.x-a.x),0);dummy.updateMatrix();pavers.setMatrixAt(i-1,dummy.matrix);dummy.position.y=.045;dummy.updateMatrix();under.setMatrixAt(i-1,dummy.matrix);pavers.setColorAt(i-1,new T.Color(i%3===0?0xc2b08b:0xe6d6b7));}
   pavers.castShadow=pavers.receiveShadow=under.receiveShadow=true;root.add(under,pavers);
@@ -267,17 +357,19 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
    const label=new T.Sprite(new T.SpriteMaterial({map:labelTexture(n,isActive||possible),depthTest:false,depthWrite:false,transparent:true}));label.position.set(0,.30,special?.30:.17);label.scale.set(.57,.34,1);label.renderOrder=10;g.add(label);label.userData.position=n;picks.push(label);
   }
   const start=points[0],entry=new T.Group();entry.position.copy(world(start.x,start.y));cylinder(entry,brass,.19,.12,0,.15,0);root.add(entry);
-  pawn=new T.Group();const portrait=svg.querySelector('.pawn-art')?.getAttribute('href')??'',id=Number(portrait.match(/P0([1-6])/)?.[1]??1),cloak=mat([0x294e55,0x773f3d,0x514e6e,0x6a7449,0x474747,0x9b6c3e][id-1]);
-  cylinder(pawn,dark,.23,.085,0,.23,0);torus(pawn,ringMat,.22,.027,0,.29,0);cylinder(pawn,cloak,.15,.32,0,.46,0,.075);sphere(pawn,stone,.084,0,.675,0);cylinder(pawn,brass,.11,.04,0,.725,0);const hat=mesh(new T.ConeGeometry(.115,.13,18),cloak,0,.79,0);pawn.add(hat);for(const x of [-.09,.09]){sphere(pawn,cloak,.045,x,.52,0,.85,1.5,.85);}torus(pawn,brass,.09,.012,0,.55,0);compact(pawn);if(portrait){const cameo=artDisc(pawn,portrait,.082,0,.52,.155,stamp,()=>onArt(portrait));cameo.rotation.x=0;artCount++;}root.add(pawn);
+  pawn=new T.Group();const portrait=svg.querySelector('.pawn-art')?.getAttribute('href')??'',id=Number(portrait.match(/P0([1-6])/)?.[1]??1);
+  cylinder(pawn,dark,.235,.085,0,.205,0);torus(pawn,ringMat,.22,.026,0,.255,0);compact(pawn);pawnBody=characterBody(id,stone,brass,dark);pawn.add(pawnBody);pawnHeading=0;
+  if(portrait){const cameo=artDisc(pawn,portrait,.074,0,.256,.14,stamp,()=>onArt(portrait));artCount++;}root.add(pawn);
   const p=points[current]??points[0];pawn.position.copy(world(p.x,p.y));
   fx=mesh(new T.TorusGeometry(.32,.021,8,28),new T.MeshBasicMaterial({color:0xffe6a1,transparent:true,opacity:.85}));fx.rotation.x=-Math.PI/2;fx.visible=false;root.add(fx);
-  wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';wrap.dataset.meshCells=String(svg.querySelectorAll('.atlas-cell').length);wrap.dataset.decorations=String(decorationCount);wrap.dataset.artTheme=art.name;wrap.dataset.presentation='engraved';wrap.dataset.sceneRevision=String(stamp);wrap.dataset.artSurfaces=String(artCount);wrap.dataset.artTextures=String(loaded.size);atmosphere(root,art);renderer.shadowMap.needsUpdate=true;
+  wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';wrap.dataset.meshCells=String(svg.querySelectorAll('.atlas-cell').length);wrap.dataset.decorations=String(decorationCount);wrap.dataset.artTheme=art.name;wrap.dataset.presentation='engraved';wrap.dataset.scenicSites=String(sites.length);wrap.dataset.scenicKind=sites[0]?.kind??'none';wrap.dataset.pawnModel='P0'+id;wrap.dataset.sceneRevision=String(stamp);wrap.dataset.artSurfaces=String(artCount);wrap.dataset.artTextures=String(loaded.size);atmosphere(root,art);renderer.shadowMap.needsUpdate=true;
   cameraMode=wrap.dataset.camera==='cinema'?'cinema':wrap.dataset.camera==='focus'?'focus':'overview';cameraX=p.x;cameraY=p.y;focus=cameraMode!=='overview';observer=new ResizeObserver(size);observer.observe(wrap);const shell=wrap.closest('.immersive-shell');for(const el of shell?.querySelectorAll('.hud-top,.hud-bottom')??[])observer.observe(el);size();
  }catch(e){console.warn('Three board fallback',e);detach();wrap.dataset.renderer='svg';}
 }
 export function active(svg:SVGSVGElement){return source===svg&&!!pawn&&host?.dataset.renderer==='three-webgl';}
+function idOffset(){return host?.dataset.pawnModel==='P01'?Math.PI/2:0;}
 export function move(x:number,y:number,alpha:number,hop:number,burst:boolean){
- if(!pawn)return;if(renderer)renderer.shadowMap.needsUpdate=true;const p=world(x,y+11+hop,hop*.075);pawn.position.copy(p);pawn.scale.setScalar(Math.max(.8,alpha));if(fx){fx.position.copy(p);fx.position.y=.28;fx.visible=burst;}if(focus){cameraX=x;cameraY=y+11+hop;updateCamera();}else draw();
+ if(!pawn)return;if(renderer)renderer.shadowMap.needsUpdate=true;const p=world(x,y+11+hop,hop*.075);if(pawnBody){const dx=p.x-pawn.position.x,dz=p.z-pawn.position.z;if(Math.hypot(dx,dz)>.003){const heading=Math.atan2(dx,dz),delta=Math.atan2(Math.sin(heading-pawnHeading),Math.cos(heading-pawnHeading));pawnHeading+=delta*.38;}pawnBody.rotation.y=pawnHeading-(idOffset());pawnBody.position.y=0;}pawn.position.copy(p);pawn.scale.setScalar(Math.max(.8,alpha));if(fx){fx.position.copy(p);fx.position.y=.28;fx.visible=burst;}if(focus){cameraX=x;cameraY=y+11+hop;updateCamera();}else draw();
 }
 export function animate(duration:number,update:(p:number)=>void){
  cancelAnimationFrame(raf);animating=true;const start=performance.now();let stopped=false;const tick=(now:number)=>{if(stopped)return;const p=Math.max(0,Math.min(1,(now-start)/duration));update(p);if(p<1&&!stopped)raf=requestAnimationFrame(tick);else animating=false;};raf=requestAnimationFrame(tick);return ()=>{stopped=true;animating=false;cancelAnimationFrame(raf);};

@@ -320,6 +320,9 @@ try{
   await page.screenshot({path:'reports/screenshots/three-board-'+width+'x'+height+'.png'});
   const sceneRevision=await page.locator('.playable-board').getAttribute('data-scene-revision');
   assert.equal(await page.locator('.playable-board').getAttribute('data-presentation'),'engraved');
+  assert.ok(Number(await page.locator('.playable-board').getAttribute('data-scenic-sites'))>=2);
+  assert.equal(await page.locator('.playable-board').getAttribute('data-scenic-kind'),'water');
+  assert.equal(await page.locator('.playable-board').getAttribute('data-pawn-model'),'P01');
   await page.locator('[data-action="board-focus"]').click();await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-camera-moving')==='false');
   assert.equal(await page.locator('.playable-board').getAttribute('data-camera'),'focus');assert.equal(await page.locator('.playable-board').getAttribute('data-scene-revision'),sceneRevision);
   assert.ok(await page.locator('.immersive-shell').isVisible());
