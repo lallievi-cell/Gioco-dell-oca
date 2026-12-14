@@ -312,6 +312,9 @@ try{
   await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-renderer')==='three-webgl',{},{timeout:20000});
   assert.equal(await page.locator('.playable-board').getAttribute('data-mesh-cells'),'63');
   assert.ok(Number(await page.locator('.playable-board').getAttribute('data-decorations'))>10);
+  assert.equal(await page.locator('.playable-board').getAttribute('data-art-theme'),'Alba dorata');
+  assert.ok(Number(await page.locator('.playable-board').getAttribute('data-art-surfaces'))>30);
+  await page.waitForFunction(()=>Number(document.querySelector('.playable-board')?.getAttribute('data-art-textures'))>=5);
   assert.equal(await page.locator('.three-board-canvas').count(),1);
   assert.ok(await page.locator('.three-board-canvas').evaluate(c=>!!c.getContext('webgl2')));
   await page.screenshot({path:'reports/screenshots/three-board-'+width+'x'+height+'.png'});
