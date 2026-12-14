@@ -184,12 +184,12 @@ try{
   await page.reload();
   await page.locator('[data-action="resume"]').click();
   assert.equal(await page.locator('.relic-card').count(),2);
-  assert.equal(await page.locator('.shop-tab').count(),4);
+  assert.equal(await page.locator('.shop-tab').count(),4);assert.equal(await page.locator('.market-shell').getAttribute('data-screen-transition'),'market-enter');
   assert.ok(await page.locator('.royal-market .market-purse').isVisible());assert.equal(await page.locator('.royal-market .market-purse strong').textContent(),'100');assert.ok(await page.locator('.market-shell').isVisible());assert.equal(await page.locator('.shop-tab.current').getAttribute('aria-pressed'),'true');
   const footer=await page.locator('.shopfooter').boundingBox();
   assert.ok(footer&&footer.y+footer.height<=height+1,'shop footer clipped');
   await page.locator('[data-action="shop-tab:seals"]').click();
-  assert.ok(await page.locator('[data-action="seal:S08"]').isVisible());
+  assert.equal(await page.locator('.market-shell').getAttribute('data-screen-transition'),'market-category');assert.ok(await page.locator('[data-action="seal:S08"]').isVisible());
   await page.locator('[data-action="shop-tab:talismans"]').click();
   assert.ok(await page.locator('[data-action="buy-tal:T03"]').isVisible());
   await page.locator('[data-action="shop-tab:forge"]').click();
@@ -211,11 +211,11 @@ try{
   await page.locator('[data-action="shop-tab:feathers"]').click();
   await page.screenshot({path:'reports/screenshots/shop-'+width+'x'+height+'.png'});
   for(const action of ['buy:F011','buy:F020']){const b=await page.locator('[data-action="'+action+'"]').boundingBox();assert.ok(b&&b.y+b.height<=height+1,'offer purchase clipped');}
-  await page.locator('[data-action="buy:F011"]').click();
+  await page.locator('[data-action="buy:F011"]').click();assert.equal(await page.locator('.market-shell').getAttribute('data-screen-transition'),'none');
   await page.locator('.relic-equipped [data-action="feather:F011"]').click();
-  assert.ok((await page.locator('.effect-main').textContent()).includes('35 punti base'));
+  assert.ok((await page.locator('.effect-main').textContent()).includes('35 punti base'));assert.equal(await page.locator('.market-shell').getAttribute('data-screen-transition'),'relic-open');
   await page.screenshot({path:'reports/screenshots/plain-feather-'+width+'x'+height+'.png'});
-  await page.locator('[data-action="close-feather"]').click();
+  await page.locator('[data-action="close-feather"]').click();assert.equal(await page.locator('.market-shell').getAttribute('data-screen-transition'),'market-return');
   assert.equal(await page.locator('[data-action="buy:F011"]').count(),0);
   await page.locator('.relic-equipped [data-action="feather:F001"]').click();
   assert.ok(await page.locator('.relic-detail').isVisible());
@@ -275,13 +275,13 @@ try{
   const after=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');const r=load(localStorage);return {rollNumber:r.rollNumber,turns:r.turns,position:r.position,round:r.round};});
   assert.equal(after.round,8);assert.deepEqual(before,after);
   await page.locator('[data-action="story"]').click();
-  assert.ok(await page.locator('.story-panel').isVisible());
+  assert.ok(await page.locator('.story-panel').isVisible());assert.equal(await page.locator('.shell').getAttribute('data-screen-transition'),'book-open');
   const storyClose=await page.locator('[data-action="story-close"]').boundingBox();
   assert.ok(storyClose&&storyClose.y+storyClose.height<=height+1,'story controls clipped');
   assert.ok(await page.locator('#story-entry option').count()>=8);
   await page.locator('#story-entry').selectOption('chapter-1');
   assert.equal(await page.locator('.story-page-heading h3').textContent(),'Il Sentiero');
-  await page.locator('[data-action="story-quiet"]').click();
+  await page.locator('[data-action="story-quiet"]').click();assert.equal(await page.locator('.shell').getAttribute('data-screen-transition'),'none');
   await page.screenshot({path:'reports/screenshots/story-'+width+'x'+height+'.png'});
   await page.locator('[data-action="story-close"]').click();
   const storySaved=await page.evaluate(async()=>{const {loadStory}=await import('./src/story/story.js');return loadStory(localStorage);});

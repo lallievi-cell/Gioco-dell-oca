@@ -1,0 +1,25 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {screenTransition} from '../src/ui/screen-transition.ts';
+import type {ScreenSnapshot} from '../src/ui/screen-transition.ts';
+const base:ScreenSnapshot={screen:'board',overlay:'none',page:'',tab:''};
+test('real screen transitions distinguish entry, book pages, and immediate returns',()=>{
+ const market={...base,screen:'market',tab:'feathers'} as const,book={...base,overlay:'book',page:'1'} as const;
+ assert.equal(screenTransition(base,market),'market-enter');
+ assert.equal(screenTransition(base,book),'book-open');
+ assert.equal(screenTransition(book,{...book,page:'2'}),'book-page');
+ assert.equal(screenTransition(book,base),'board-return');
+ assert.equal(screenTransition(market,{...market,overlay:'relic'}),'relic-open');
+ assert.equal(screenTransition({...market,overlay:'relic'},market),'market-return');
+ assert.equal(screenTransition(market,{...market,tab:'seals'}),'market-category');
+});
+test('purchases, selection redraws, dice and real chapter turns do not replay screen entries',()=>{
+ const market={...base,screen:'market',tab:'feathers'} as const;
+ assert.equal(screenTransition(market,market),'none');
+ assert.equal(screenTransition(base,base),'none');
+ assert.equal(screenTransition(market,base),'none');
+ assert.equal(screenTransition(market,{...market,tab:'forge'}),'none');
+ assert.equal(screenTransition(base,{...base,overlay:'dice'}),'none');
+ assert.equal(screenTransition({...base,overlay:'dice'},base),'none');
+ assert.equal(screenTransition({...base,overlay:'book',page:'1'},{...base,overlay:'book',page:'1'}),'none');
+});

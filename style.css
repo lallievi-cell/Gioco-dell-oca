@@ -921,3 +921,27 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
  .dice-director[data-roll-presentation=settled] .dice-stage-status{animation:director-title .26s ease-out both}
  @keyframes roll-table-reveal{from{opacity:.55;transform:translateY(3px) scale(.96)}to{opacity:1;transform:none}}
 }
+
+/* Seamless Codex: brief, event-driven presentation, never a transition lock.
+   No transforms on the shell, board, canvas or modal hit targets. */
+.story-page{position:relative}
+.codex-page-edge{position:absolute;inset:0 auto 0 0;width:14px;pointer-events:none;background:linear-gradient(90deg,#84633848,#d5bc8530,transparent);opacity:0}
+.market-entry-ribbon{position:absolute;inset:0;pointer-events:none;opacity:0;background:linear-gradient(110deg,transparent 30%,#e0c18530 48%,transparent 66%)}
+@media(prefers-reduced-motion:no-preference){
+ .shell[data-screen-transition=market-enter] .market-title{animation:seamless-ink .38s ease-out both}
+ .shell[data-screen-transition=market-enter] .market-entry-ribbon{animation:seamless-ribbon .55s ease-out both}
+ .shell[data-screen-transition=market-enter] .shop-tabs .shop-tab-emblem{animation:seamless-emblem .3s ease-out both}
+ .shell[data-screen-transition=market-category] .market-offers .offer :is(.relic-art,.seal-card-art,.talisman-card-art){animation:seamless-plate .24s ease-out both}
+ .shell[data-screen-transition=book-open] .story-head{animation:seamless-ink .32s ease-out both}
+ .shell:is([data-screen-transition=book-open],[data-screen-transition=book-page]) .story-page-heading{animation:seamless-ink .3s ease-out both}
+ .shell:is([data-screen-transition=book-open],[data-screen-transition=book-page]) .story-page .story-line{animation:seamless-ink .28s ease-out both}
+ .shell:is([data-screen-transition=book-open],[data-screen-transition=book-page]) .codex-page-edge{animation:seamless-page .36s ease-out both}
+ .shell[data-screen-transition=relic-open] .relic-hero{animation:seamless-plate .34s cubic-bezier(.2,.8,.2,1) both}
+ .shell[data-screen-transition=relic-open] .relic-detail h2{animation:seamless-ink .3s ease-out both}
+ .shell[data-screen-transition=board-return] .hud-identity,.shell[data-screen-transition=market-return] .market-title,.shell[data-screen-transition=home-return] .cover-caption,.shell[data-screen-transition=home-enter] .cover-caption{animation:seamless-ink .28s ease-out both}
+ @keyframes seamless-ink{from{opacity:.55;transform:translateY(3px)}to{opacity:1;transform:none}}
+ @keyframes seamless-plate{from{opacity:.6;filter:brightness(.85)}to{opacity:1;filter:none}}
+ @keyframes seamless-emblem{from{opacity:.5;transform:scale(.88)}to{opacity:1;transform:none}}
+ @keyframes seamless-page{0%{opacity:.65;transform:translateX(0)}100%{opacity:0;transform:translateX(9px)}}
+ @keyframes seamless-ribbon{0%{opacity:0;transform:translateX(-22%)}35%{opacity:1}100%{opacity:0;transform:translateX(22%)}}
+}
