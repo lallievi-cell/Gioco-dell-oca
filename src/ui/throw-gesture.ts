@@ -10,10 +10,23 @@ export function gestureFromSwipe(dx:number,dy:number,ms:number,width:number):Thr
  return {x:dx/dist,z:dy/dist,strength,spin:Math.max(.15,Math.min(1,.2+speed*.22+Math.abs(dx/dist)*.25))};
 }
 
+/** Last directional stroke, ignoring identical pointer-up coordinates.
+ * Rendering stalls can leave a long interval between actual movement events. */
 export function gestureFromSamples(samples:readonly SwipeSample[],width:number):ThrowGesture|null{
- if(samples.length<2)return null;const last=samples.at(-1)!;let first=last;
- for(let i=samples.length-2;i>=0;i--){const p=samples[i];if(last.at-p.at>220)break;first=p;}
- const recent=gestureFromSwipe(last.x-first.x,last.y-first.y,last.at-first.at,width);
+ if(samples.length<2||width<=0||!samples.every(s=>[s.x,s.y,s.at].every(Number.isFinite)))return null;
+ const released=samples.at(-1)!;let end=samples.length-1;
+ while(end>0&&Math.hypot(samples[end].x-samples[end-1].x,samples[end].y-samples[end-1].y)<.7)end--;
+ if(!end||released.at-samples[end].at>480)return null;
+ const last=samples[end],prev=samples[end-1],dx=last.x-prev.x,dy=last.y-prev.y;
+ let first=prev;
+ for(let i=end-2;i>=0;i--){
+  const p=samples[i],next=samples[i+1];
+  if(last.at-p.at>260)break;
+  // Stop at a reversal; the final flick controls direction.
+  if((next.x-p.x)*dx+(next.y-p.y)*dy<0)break;
+  first=p;
+ }
+ const recent=gestureFromSwipe(last.x-first.x,last.y-first.y,Math.max(1,last.at-first.at),width);
  if(!recent)return null;
  const path=samples.reduce((n,p,i)=>i?n+Math.hypot(p.x-samples[i-1].x,p.y-samples[i-1].y):n,0);
  return {...recent,spin:Math.min(1,recent.spin+Math.max(0,path-Math.hypot(last.x-first.x,last.y-first.y))/Math.max(width,1)*.12)};
