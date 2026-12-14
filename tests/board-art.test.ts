@@ -44,3 +44,12 @@ test('page curl keeps its hinge and preserves leaf arc length',()=>{
  assert.ok(Math.abs(turningLeaf(1,1,width)[0]+width)<1e-8);
  for(const p of [0,.25,.5,.75,1]){let length=0,a=turningLeaf(0,p,width);for(let i=1;i<=128;i++){const b=turningLeaf(i/128,p,width);length+=Math.hypot(b[0]-a[0],b[1]-a[1]);a=b;}assert.ok(Math.abs(length-width)<.001);}
 });
+
+import {vegetationLayout} from '../src/ui/board-art.ts';
+test('sculpted groves have deterministic bounded off-route planting in all chapters',()=>{
+ for(const mirror of [false,true])for(let round=1;round<=8;round++){
+  const route=routeSamples(routePoints(mirror)),sites=scenicSites(route,round),biome=biomeForRound(round),layout=vegetationLayout(route,sites,biome);
+  assert.deepEqual(layout,vegetationLayout(route,sites,biome));assert.ok(layout.trees.length>10&&layout.trees.length<=biome.density);assert.ok(layout.understory.length>0&&layout.understory.length<=96);
+  for(const p of [...layout.trees,...layout.understory]){assert.ok(route.every(q=>Math.hypot(p.x-q.x,p.y-q.y)>=20+p.radius));assert.ok(sites.every(q=>Math.hypot(p.x-q.x,p.y-q.y)>=q.radius+p.radius+7));assert.ok(p.x-p.radius>=18&&p.x+p.radius<=502&&p.y-p.radius>=18&&p.y+p.radius<=402);}
+ }
+});

@@ -3,7 +3,7 @@ import {cameraFrame,orbitPreset,dragOrbit,zoomOrbit,orbitOffset} from './camera-
 import type {CameraMode,OrbitState} from './camera-layout.ts';
 import type {Cue} from './cinematic.ts';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {artForRound,terrainElevation,scenicSites,scenicHeight,roadStones,terrainTone,biomeForRound,atmosphereForRound,pageContour,parchmentWeight,numberPlaques,turningLeaf} from './board-art.ts';
+import {artForRound,terrainElevation,scenicSites,scenicHeight,roadStones,terrainTone,biomeForRound,atmosphereForRound,pageContour,parchmentWeight,numberPlaques,turningLeaf,vegetationLayout} from './board-art.ts';
 import type {BoardArt,ScenicSite,Biome,AtmosphereArt} from './board-art.ts';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -163,42 +163,68 @@ function surfaceTexture(kind:'stone'|'wood'|'terrain',ground='#62725a',relief=fa
  for(let i=0;i<5000;i++){const tone=rnd();x.fillStyle=relief?(tone<.5?'#22222218':'#ffffff20'):(tone<.5?'#332b2019':'#fff4d520');const px=rnd()*256,py=rnd()*256;x.fillRect(px,py,kind==='wood'?1:1+rnd()*2,kind==='wood'?3+rnd()*14:1+rnd()*2);}
  const tex=new T.CanvasTexture(c);tex.colorSpace=relief?T.NoColorSpace:T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;if(kind==='terrain')tex.repeat.set(6,5);return tex;
 }
-function scenery(root:T.Group,points:readonly {x:number;y:number}[],wood:T.Material,leaf:T.Material,stone:T.Material,art:BoardArt,sites:readonly ScenicSite[],biome:Biome){
- // Three existing instance batches, no new draw calls. Keep every motif off the playable route.
- let state=biome.seed;const rnd=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
- const coords:{x:number;z:number;scale:number}[]=[];
- for(let i=0;i<900&&coords.length<biome.density;i++){
-  const x=12+rnd()*496,y=13+rnd()*390;
-  if(points.some(p=>Math.hypot(p.x-x,p.y-y)<22)||sites.some(p=>Math.hypot(p.x-x,p.y-y)<p.radius+12)||coords.some(p=>Math.hypot(p.x-(x-260)/40,p.z-(y-210)/40)<.34))continue;
-  const p=world(x,y);coords.push({x:p.x,z:p.z,scale:(.55+rnd()*.6)*biome.treeScale});
+/** Sculpt one reusable tree prototype per biome, then instance it.
+ * Non-indexed merge preserves UVs, normals and per-vertex foliage tints. */
+function groveGeometry(biome:Biome){
+ const bark:T.BufferGeometry[]=[],canopy:T.BufferGeometry[]=[],ground:T.BufferGeometry[]=[];
+ const q=new T.Quaternion(),up=new T.Vector3(0,1,0),m=new T.Matrix4(),v=new T.Vector3(),s=new T.Vector3();
+ const add=(batch:T.BufferGeometry[],geo:T.BufferGeometry,x:number,y:number,z:number,sx=1,sy=1,sz=1,rotation?:T.Quaternion,tint?:T.Color)=>{
+  m.compose(v.set(x,y,z),rotation??new T.Quaternion(),s.set(sx,sy,sz));geo.applyMatrix4(m);
+  const non=geo.index?geo.toNonIndexed():geo;if(non!==geo)geo.dispose();
+  if(tint){const count=non.attributes.position.count,colors=new Float32Array(count*3);for(let i=0;i<count;i++)tint.toArray(colors,i*3);non.setAttribute('color',new T.BufferAttribute(colors,3));}
+  batch.push(non);
+ };
+ const branch=(a:number[],b:number[],r1:number,r2:number)=>{
+  const from=new T.Vector3(...a as [number,number,number]),to=new T.Vector3(...b as [number,number,number]),dir=to.clone().sub(from),mid=from.clone().lerp(to,.5);
+  q.setFromUnitVectors(up,dir.clone().normalize());add(bark,new T.CylinderGeometry(r2,r1,dir.length(),7,1),mid.x,mid.y,mid.z,1,1,1,q);
+ };
+ const bare=biome.grove==='charred'||biome.grove==='silver',conifer=biome.grove==='cypress'||biome.grove==='pine',formal=biome.grove==='topiary';
+ const h=conifer?.64:bare?.60:formal?.52:.48;
+ branch([0,-.013,0],[.012,h*.52,0],.052,.029);branch([.012,h*.52,0],[-.015,h,0],.029,.012);
+ for(let i=0;i<4;i++){const a=i*Math.PI/2+.24;branch([Math.cos(a)*.11,.005,Math.sin(a)*.11],[0,.075,0],.016,.031);}
+ for(let i=0;i<5;i++){
+  const a=i*2.39996,spread=bare?.20:conifer?.085:.16,y=h*(.55+(i%3)*.10);
+  const end=[Math.cos(a)*spread,y+.11,Math.sin(a)*spread];branch([.006,y-.12,0],end,.024,.009);
+  if(bare)branch(end,[end[0]+Math.cos(a+.6)*.064,end[1]+.085,end[2]+Math.sin(a+.6)*.064],.010,.003);
  }
- const trunks=new T.InstancedMesh(new T.CylinderGeometry(.025,.045,.18,7),wood,coords.length);
- const conifer=biome.grove==='cypress'||biome.grove==='pine',bare=biome.grove==='charred'||biome.grove==='silver';
- const crowns=new T.InstancedMesh(conifer?new T.ConeGeometry(.12,.45,9):bare?new T.CylinderGeometry(.009,.025,.22,6):new T.IcosahedronGeometry(.15,1),leaf,coords.length*3);
- const rocks=new T.InstancedMesh(new T.IcosahedronGeometry(.07,0),stone,coords.length);
- const d=new T.Object3D(),color=new T.Color();
- coords.forEach((p,i)=>{
-  const s=p.scale,lift=terrainElevation(p.x*40+260,p.z*40+210,points,art.relief);
-  d.position.set(p.x,.105*s+lift,p.z);d.scale.setScalar(s);d.rotation.set(0,i*.7,0);d.updateMatrix();trunks.setMatrixAt(i,d.matrix);
-  for(let j=0;j<3;j++){
-   const k=j-1;d.rotation.set(0,i*.7,0);
-   let dx=k*.075,dy=.24+j*.027,dz=Math.sin(j*2.7)*.065,sx=1,sy=.82,sz=1;
-   switch(biome.grove){
-    case 'oak': dx=k*.092;dy=.245+j*.022;sx=1.12;sy=.74;break;
-    case 'cypress':dx=k*.035;dy=.28+j*.046;dz=0;sx=.68;sz=.68;sy=1.18;break;
-    case 'willow':dx=k*.104;dy=j===1?.32:.235;dz=k*.05;sx=.66;sz=.78;sy=1.12;break;
-    case 'autumn':dx=k*.092;dy=.25+j*.035;sx=1.06;sy=.89;break;
-    case 'pine':dx=0;dz=0;dy=.24+j*.087;sx=sz=1.15-j*.25;sy=.68;break;
-    case 'charred':dx=k*.05;dy=.22+j*.025;dz=k*.025;d.rotation.z=k*.68;sy=1.08;break;
-    case 'silver':dx=k*.048;dy=.25+j*.040;dz=k*.03;d.rotation.z=k*.43;sy=1.28;break;
-    case 'topiary':dx=0;dz=0;dy=.23+j*.103;sx=sz=1-j*.20;sy=.72;break;
-   }
-   d.position.set(p.x+dx*s,lift+dy*s,p.z+dz*s);d.scale.set(sx*s,sy*s,sz*s);d.updateMatrix();crowns.setMatrixAt(i*3+j,d.matrix);crowns.setColorAt(i*3+j,color.setHex(biome.crowns[j]));
-  }
-  d.rotation.set(0,i*.4,0);d.position.set(p.x+.14,.045+lift,p.z-.12);d.scale.set(.7+s*.3,biome.grove==='pine'?1.5:biome.grove==='charred'?.85:1,.7+s*.3);d.updateMatrix();rocks.setMatrixAt(i,d.matrix);
- });
- crowns.castShadow=trunks.castShadow=true;crowns.receiveShadow=rocks.receiveShadow=true;root.add(trunks,crowns,rocks);return coords.length;
+ const shade=new T.Color(),foliage=(x:number,y:number,z:number,sx:number,sy:number,sz:number,i:number)=>{
+  const geo=new T.IcosahedronGeometry(.15,1),pos=geo.attributes.position;
+  for(let k=0;k<pos.count;k++){const a=pos.getX(k),b=pos.getY(k),c=pos.getZ(k),f=1+.13*Math.sin(a*43+b*37+c*53+i*2);pos.setXYZ(k,a*f,b*f,c*f);}
+  geo.computeVertexNormals();add(canopy,geo,x,y,z,sx,sy,sz,undefined,shade.setHex(biome.crowns[i%3]));
+ };
+ if(!bare){
+  if(conifer){for(let j=0;j<4;j++){const r=.20-j*.037,geo=new T.ConeGeometry(r,.26,11,2);const pos=geo.attributes.position;for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i),f=1+.09*Math.sin(Math.atan2(z,x)*5+j);pos.setX(i,x*f);pos.setZ(i,z*f);}geo.computeVertexNormals();add(canopy,geo,0,.26+j*.107,0,biome.grove==='cypress'?.66:1,biome.grove==='cypress'?1.3:1,biome.grove==='cypress'?.66:1,undefined,shade.setHex(biome.crowns[j%3]));}}
+  else if(formal){for(let j=0;j<3;j++)foliage(0,.29+j*.133,0,1.20-j*.23,.72,1.20-j*.23,j);}
+  else{for(let j=0;j<7;j++){const a=j*2.39996,r=j===0?0:.10+(j%3)*.023;foliage(Math.cos(a)*r,.39+(j%3)*.052,Math.sin(a)*r,biome.grove==='willow'?.72:1.04,biome.grove==='willow'?1.25:.82,.90,j);}}
+ }
+ // Small sculpted rock group and tufts: three shared leaf-like blades in one mesh.
+ for(let i=0;i<3;i++){const a=i*2.4;const geo=new T.IcosahedronGeometry(.055+i*.009,0);add(ground,geo,Math.cos(a)*.051,.045,Math.sin(a)*.051,1.12,.73,.88);}
+ const merge=(parts:T.BufferGeometry[])=>{const out=parts.length?mergeGeometries(parts,false):null;parts.forEach(p=>p.dispose());return out;};
+ return {bark:merge(bark)!,canopy:merge(canopy),ground:merge(ground)!};
 }
+function scenery(root:T.Group,points:readonly {x:number;y:number}[],wood:T.Material,leaf:T.Material,stone:T.Material,art:BoardArt,sites:readonly ScenicSite[],biome:Biome){
+ const layout=vegetationLayout(points,sites,biome),proto=groveGeometry(biome);
+ const trunks=new T.InstancedMesh(proto.bark,wood,layout.trees.length);
+ const foliageMaterial=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.93});
+ const crowns=proto.canopy?new T.InstancedMesh(proto.canopy,foliageMaterial,layout.trees.length):null;if(!crowns)foliageMaterial.dispose();
+ const rocks=new T.InstancedMesh(proto.ground,stone,layout.understory.length);
+ const tuftGeo=new T.BufferGeometry(),verts:number[]=[];
+ for(let i=0;i<5;i++){const a=i*2.39996,r=.018+(i%3)*.014,h=.08+(i%3)*.025,x=Math.cos(a)*r,z=Math.sin(a)*r;verts.push(x-.018*Math.sin(a),0,z+.018*Math.cos(a),x+.018*Math.sin(a),0,z-.018*Math.cos(a),x+Math.cos(a)*.045,h,z+Math.sin(a)*.045);}
+ tuftGeo.setAttribute('position',new T.Float32BufferAttribute(verts,3));tuftGeo.computeVertexNormals();
+ const tuftMaterial=new T.MeshStandardMaterial({color:art.leaf,roughness:1,side:T.DoubleSide});
+ const tufts=new T.InstancedMesh(tuftGeo,tuftMaterial,layout.understory.length);
+ const d=new T.Object3D(),color=new T.Color();
+ const pose=(p:typeof layout.trees[number],scale:number,offset=0)=>{
+  const pos=world(p.x,p.y),lift=scenicHeight(p.x,p.y,points,art.relief,sites)+.034+pageContour(p.x,p.y,points,sites);
+  d.position.set(pos.x,lift+offset,pos.z);d.scale.setScalar(scale);d.rotation.set(0,p.angle,0);d.updateMatrix();
+ };
+ layout.trees.forEach((p,i)=>{pose(p,p.scale);trunks.setMatrixAt(i,d.matrix);if(crowns){crowns.setMatrixAt(i,d.matrix);crowns.setColorAt(i,color.setScalar(.78+p.variant*.11));}});
+ layout.understory.forEach((p,i)=>{pose(p,p.scale*(p.variant===0?1.05:.65));rocks.setMatrixAt(i,d.matrix);rocks.setColorAt(i,color.setScalar(.72+p.variant*.14));pose(p,p.scale*(p.variant===1?1.25:.8),.025);tufts.setMatrixAt(i,d.matrix);tufts.setColorAt(i,color.setHex(biome.crowns[p.variant]));});
+ trunks.castShadow=trunks.receiveShadow=true;if(crowns){crowns.castShadow=crowns.receiveShadow=true;root.add(crowns);}
+ rocks.receiveShadow=tufts.receiveShadow=true;root.add(trunks,rocks,tufts);
+ return {trees:layout.trees.length,understory:layout.understory.length,batches:crowns?4:3};
+}
+
 function labelTexture(n:number,highlight:boolean){
  const c=document.createElement('canvas');c.width=128;c.height=76;const x=c.getContext('2d')!;
  const g=x.createLinearGradient(0,4,0,72);g.addColorStop(0,highlight?'#fff1c8':'#36554b');g.addColorStop(.52,highlight?'#e6bb65':'#203a33');g.addColorStop(1,highlight?'#ba823e':'#101f1b');
@@ -667,7 +693,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   const p=points[current]??points[0];pawn.position.copy(world(p.x,p.y));if(!current)groundAura(root,arrivalGlow,p.x,p.y,.45);stride=0;
   if(!glowMeshes.some(m=>m.material===destinationGlow))destinationGlow.dispose();if(!glowMeshes.some(m=>m.material===arrivalGlow))arrivalGlow.dispose();if(!glowMeshes.length)glowTex.dispose();
   fx=mesh(new T.TorusGeometry(.32,.021,8,28),new T.MeshBasicMaterial({color:0xffe6a1,transparent:true,opacity:.85}));fx.rotation.x=-Math.PI/2;fx.visible=false;root.add(fx);createCelebration(root);
-  wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';wrap.dataset.meshCells=String(svg.querySelectorAll('.atlas-cell').length);wrap.dataset.decorations=String(decorationCount);wrap.dataset.artTheme=art.name;wrap.dataset.biome=biome.id;wrap.dataset.grove=biome.grove;wrap.dataset.scenicFeature=biome.feature;wrap.dataset.atmosphere=weather.motif;wrap.dataset.atmosphereParticles=String(weather.count);wrap.dataset.presentation='open-codex-v1';wrap.dataset.folioArt='illuminated-v1';wrap.dataset.numberLayout='edge-plaques';wrap.dataset.numberPlaques=String(cellNumbers.length);wrap.dataset.surfaceArt='atlas-materials-v2';wrap.dataset.landmarkArt='collector-v1';wrap.dataset.landmarkCount=String(landmarkCount);wrap.dataset.landmarkTypes=String(landmarkTypes.size);wrap.dataset.pavingStones=String(roadCount);wrap.dataset.articulatedParts=String(pawnLegs.length+pawnWings.length+pawnArms.length);wrap.dataset.pawnArt='travellers-v2';wrap.dataset.destinationLights=String(glowMeshes.length);wrap.dataset.scenicSites=String(sites.length);wrap.dataset.scenicKind=sites[0]?.kind??'none';wrap.dataset.pawnModel='P0'+id;wrap.dataset.sceneRevision=String(stamp);wrap.dataset.artSurfaces=String(artCount);wrap.dataset.artTextures=String(loaded.size);atmosphere(root,art,weather);renderer.shadowMap.needsUpdate=true;
+  wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';wrap.dataset.meshCells=String(svg.querySelectorAll('.atlas-cell').length);wrap.dataset.decorations=String(decorationCount.trees);wrap.dataset.understory=String(decorationCount.understory);wrap.dataset.vegetationBatches=String(decorationCount.batches);wrap.dataset.vegetationArt='sculpted-grove-v1';wrap.dataset.artTheme=art.name;wrap.dataset.biome=biome.id;wrap.dataset.grove=biome.grove;wrap.dataset.scenicFeature=biome.feature;wrap.dataset.atmosphere=weather.motif;wrap.dataset.atmosphereParticles=String(weather.count);wrap.dataset.presentation='open-codex-v1';wrap.dataset.folioArt='illuminated-v1';wrap.dataset.numberLayout='edge-plaques';wrap.dataset.numberPlaques=String(cellNumbers.length);wrap.dataset.surfaceArt='atlas-materials-v2';wrap.dataset.landmarkArt='collector-v1';wrap.dataset.landmarkCount=String(landmarkCount);wrap.dataset.landmarkTypes=String(landmarkTypes.size);wrap.dataset.pavingStones=String(roadCount);wrap.dataset.articulatedParts=String(pawnLegs.length+pawnWings.length+pawnArms.length);wrap.dataset.pawnArt='travellers-v2';wrap.dataset.destinationLights=String(glowMeshes.length);wrap.dataset.scenicSites=String(sites.length);wrap.dataset.scenicKind=sites[0]?.kind??'none';wrap.dataset.pawnModel='P0'+id;wrap.dataset.sceneRevision=String(stamp);wrap.dataset.artSurfaces=String(artCount);wrap.dataset.artTextures=String(loaded.size);atmosphere(root,art,weather);renderer.shadowMap.needsUpdate=true;
   const nextMode=wrap.dataset.camera==='cinema'?'cinema':wrap.dataset.camera==='focus'?'focus':'overview';if(nextMode!==cameraMode)orbit=orbitPreset(nextMode);cameraMode=nextMode;cameraX=p.x;cameraY=p.y;focus=cameraMode!=='overview';publishOrbit();observer=new ResizeObserver(size);observer.observe(wrap);const shell=wrap.closest('.immersive-shell');for(const el of shell?.querySelectorAll('.hud-top,.hud-bottom')??[])observer.observe(el);size();
  }catch(e){console.warn('Three board fallback',e);detach();wrap.dataset.renderer='svg';}
 }

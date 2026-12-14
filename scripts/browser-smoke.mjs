@@ -342,7 +342,7 @@ try{
   await page.goto('http://127.0.0.1:4173/?renderer=three');await page.locator('[data-action="resume"]').click();
   await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-renderer')==='three-webgl',{},{timeout:20000});
   assert.equal(await page.locator('.playable-board').getAttribute('data-mesh-cells'),'63');
-  assert.ok(Number(await page.locator('.playable-board').getAttribute('data-decorations'))>10);
+  assert.ok(Number(await page.locator('.playable-board').getAttribute('data-decorations'))>10);assert.equal(await page.locator('.playable-board').getAttribute('data-vegetation-art'),'sculpted-grove-v1');assert.ok(Number(await page.locator('.playable-board').getAttribute('data-understory'))>0);assert.ok(Number(await page.locator('.playable-board').getAttribute('data-vegetation-batches'))<=4);
   assert.equal(await page.locator('.playable-board').getAttribute('data-art-theme'),'Alba dorata');
   assert.ok(Number(await page.locator('.playable-board').getAttribute('data-art-surfaces'))>30);
   await page.waitForFunction(()=>Number(document.querySelector('.playable-board')?.getAttribute('data-art-textures'))>=5);

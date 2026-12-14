@@ -135,3 +135,24 @@ export function turningLeaf(u:number,progress:number,width:number):readonly [num
  if(Math.abs(bend)<1e-7)return [w*s*Math.cos(angle),w*s*Math.sin(angle)];
  return [w*(Math.sin(angle)-Math.sin(angle-bend*s))/bend,w*(Math.cos(angle-bend*s)-Math.cos(angle))/bend];
 }
+
+/** Deterministic decorative planting, independent of the run RNG.
+ * The radius is a conservative planar footprint in route coordinates. */
+export type Planting=Readonly<{x:number;y:number;scale:number;angle:number;radius:number;variant:number}>;
+export function vegetationLayout(route:readonly {x:number;y:number}[],sites:readonly ScenicSite[],biome:Biome){
+ let state=biome.seed;const rnd=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
+ const trees:Planting[]=[],understory:Planting[]=[];
+ function place(out:Planting[],limit:number,small:boolean){
+  for(let i=0;i<1400&&out.length<limit;i++){
+   const scale=(small?.6+rnd()*.65:.62+rnd()*.53)*(small?1:biome.treeScale),radius=(small?5:12)*scale;
+   const x=27+rnd()*466,y=27+rnd()*366;
+   if(x-radius<18||x+radius>502||y-radius<18||y+radius>402)continue;
+   if(route.some(p=>Math.hypot(p.x-x,p.y-y)<20+radius)||sites.some(p=>Math.hypot(p.x-x,p.y-y)<p.radius+radius+7))continue;
+   if(out.some(p=>Math.hypot(p.x-x,p.y-y)<p.radius+radius+2))continue;
+   if(small&&trees.some(p=>Math.hypot(p.x-x,p.y-y)<p.radius*.62+radius))continue;
+   out.push({x,y,scale,angle:rnd()*Math.PI*2,radius,variant:Math.floor(rnd()*3)});
+  }
+ }
+ place(trees,biome.density,false);place(understory,Math.min(96,biome.density*2),true);
+ return {trees,understory};
+}
