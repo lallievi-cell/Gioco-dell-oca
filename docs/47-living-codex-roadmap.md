@@ -21,3 +21,5 @@ Atomic versioned changes, preserve existing game and saves, no unrelated rendere
 
 ## Interlude — Camera Director (before lighting)
 0.43.7: HUD-safe orthographic projection under zoom, bounded ground lookahead, dead zone, portal-specific cut/widening, eased mode transitions and cached HUD measurement during journeys. Atlante remains fixed; Viandante and Cinema retain the chosen orbit. References: Armello free/follow view, Mario Party strategic overview, Dorfromantik orbit/zoom, Cinemachine dead zone and damping. No engine/time/save/geometry changes. Verify mobile footage and all encounter types before declaring the camera finished.
+
+0.43.8 Camera Director II: preserve the selected mode during manual orbit, fit projected book corners as yaw/pitch change, constrain atlas zoom to full-book framing, use closer portrait-friendly pawn shots and raised look-at heights, normalize drag sensitivity by screen size, and use actual ground anchors when the HUD or viewport resizes. Unit and browser checks extended; actual visual review open.

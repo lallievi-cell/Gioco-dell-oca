@@ -1,12 +1,13 @@
 export type CameraMode='overview'|'focus'|'cinema';
 export const CAMERA_MODES:readonly CameraMode[]=['overview','focus','cinema'];
 export const CAMERA_NAMES={overview:'Atlante',focus:'Viandante',cinema:'Cinema'} as const;
-export function cameraFrame(width:number,height:number,top:number,bottom:number,mode:CameraMode,left=0,right=0){
+export function cameraFrame(width:number,height:number,top:number,bottom:number,mode:CameraMode,left=0,right=0,orbit=orbitPreset(mode)){
  const w=Math.max(1,width),h=Math.max(1,height),aspect=w/h;
  const t=Math.max(0,Math.min(h*.45,top)),b=Math.max(0,Math.min(h*.45,bottom));
  const safe=Math.max(h*.22,h-t-b),fraction=safe/h;
  const le=Math.max(0,Math.min(w*.45,left)),ri=Math.max(0,Math.min(w*.45,right)),safeW=Math.max(w*.22,w-le-ri);
- const settings={overview:{halfWidth:7.45,halfHeight:5.65,angle:15,depth:8},focus:{halfWidth:3.1,halfHeight:2.55,angle:12,depth:8},cinema:{halfWidth:2.5,halfHeight:1.75,angle:6.5,depth:9}};
+ const atlas=atlasExtent(orbit);
+ const settings={overview:{halfWidth:atlas.width,halfHeight:atlas.height,angle:15,depth:8},focus:{halfWidth:2.85,halfHeight:2.55,angle:12,depth:8},cinema:{halfWidth:2.10,halfHeight:1.75,angle:6.5,depth:9}};
  const v=settings[mode],halfH=Math.max(v.halfHeight/fraction,v.halfWidth/(safeW/w)/aspect),halfW=halfH*aspect;
  // Shift the projection rather than the world; the visible target sits between HUD bands.
  const shift=(t-b)/h*halfH;
@@ -60,3 +61,17 @@ export function directJourney(state:DirectorState,x:number,y:number,beat:Directo
  const z=state.zoom+(desired-state.zoom)*(1-Math.exp(-ms/210));
  return {x:cut?x:state.x+ex*gain*blend,y:cut?y:state.y+ey*gain*blend,zoom:clamp(z,.72,1.06)};
 }
+
+/** Conservative projected book bounds, including binding and upright landmarks.
+ * Re-evaluate the diagonal as the atlas rotates, rather than crop the corners. */
+export function atlasExtent(orbit:OrbitState){
+ const c=Math.abs(Math.cos(orbit.yaw)),s=Math.abs(Math.sin(orbit.yaw));
+ const x=7.02,z=6.05;
+ return {width:Math.max(7.45,c*x+s*z+.35),height:Math.max(5.65,Math.sin(orbit.pitch)*(s*x+c*z)+1.55*Math.cos(orbit.pitch)+.35)};
+}
+/** Atlas is a full-book view; zoom closer with the explicitly selected pawn views. */
+export function cameraZoom(o:OrbitState,ratio:number,mode:CameraMode):OrbitState{
+ const next=zoomOrbit(o,ratio);return mode==='overview'?{...next,zoom:Math.min(1,next.zoom)}:next;
+}
+export function gestureScale(width:number,height:number){return clamp(390/Math.max(1,Math.min(width,height)),.72,1.35);}
+export function cameraLookHeight(mode:CameraMode){return mode==='cinema'?.55:mode==='focus'?.42:0;}

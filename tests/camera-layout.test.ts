@@ -35,3 +35,15 @@ test('portal prepares with a wider shot then relocates without sweeping the map'
  s=directJourney(s,400,300,{x:400,y:300,jump:true,special:true,settled:false},16,'cinema');assert.equal(s.x,400);assert.equal(s.y,300);
  assert.deepEqual(directJourney(s,42,45,undefined,16,'focus',1,true),{x:42,y:45,zoom:1});
 });
+
+import {atlasExtent,cameraZoom,gestureScale,cameraLookHeight} from '../src/ui/camera-layout.ts';
+test('rotating the atlas fits its projected diagonal within the unobstructed viewport',()=>{
+ for(const [w,h,t,b,l,r] of [[390,844,150,180,0,0],[844,390,0,0,190,210]])for(const yaw of [0,.5,Math.PI/4,Math.PI/2,Math.PI])for(const pitch of [Math.PI/9,1,1.3]){
+  const o={yaw,pitch,zoom:1},e=atlasExtent(o),f=cameraFrame(w,h,t,b,'overview',l,r,o);
+  assert.ok((f.right-f.left)*f.safeW/w>=2*e.width-1e-8);assert.ok((f.top-f.bottom)*f.safe/h>=2*e.height-1e-8);
+ }
+});
+test('manual atlas zoom cannot crop the full-book view; character modes retain close inspection',()=>{
+ const o=orbitPreset('overview');assert.equal(cameraZoom(o,2,'overview').zoom,1);assert.equal(cameraZoom(o,.5,'overview').zoom,.65);assert.equal(cameraZoom(orbitPreset('focus'),2,'focus').zoom,2);
+ assert.equal(gestureScale(390,844),gestureScale(844,390));assert.ok(gestureScale(320,640)>gestureScale(768,1024));assert.ok(cameraLookHeight('cinema')>cameraLookHeight('focus'));
+});

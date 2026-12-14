@@ -165,3 +165,6 @@ Six individual material recipes replace the shared character cloth/leather/steel
 
 ## Alpha 0.43.7 — Camera Director I
 Correct orthographic HUD alignment at arbitrary zoom, add ground-based dead zone and bounded lookahead, widen on long portal travel and cut only at the relocation, and use 620ms quintic preset transitions. Reduced motion retains immediate ground tracking. Cache HUD frame during travel, invalidated on resize and journey lifecycle. No rule, clock, renderer fallback or save changes. Added projection, tracking and portal tests; browser marker verifies integration. Native motion quality and full smoke remain open.
+
+## Alpha 0.43.8 — Camera Director II
+Manual atlas rotation no longer jumps to Viandante. Conservative projected book dimensions account for yaw, pitch and HUD safe areas. Atlas zoom stays within full-book framing; choose Viandante or Cinema to zoom closer. Pawn views use tighter widths and higher look targets, drag sensitivity adapts to viewport, and resize uses the ground anchor rather than SVG sprite offset. No new render passes or engine changes. Browser and unit coverage extended; device visual validation pending.
