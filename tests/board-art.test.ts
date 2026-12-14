@@ -189,3 +189,20 @@ test('eight gentle rooted wind profiles have bounded continuous motion and reduc
  assert.equal(dioramaWindForRound(NaN),DIORAMA_WINDS[0]);assert.equal(dioramaWindForRound(999),DIORAMA_WINDS[7]);
  assert.deepEqual(dioramaWindPose(dioramaWindForRound(6),0,0,true),{x:0,z:0});
 });
+
+import {ATMOSPHERE_LAYERS,atmosphereLayerForRound,atmosphereAnchors,atmosphereParticle} from '../src/ui/board-art.ts';
+test('eight atmospheric layers keep particle drift clear of route and number plaques',()=>{
+ assert.equal(ATMOSPHERE_LAYERS.length,8);assert.equal(new Set(ATMOSPHERE_LAYERS.map(a=>a.name)).size,8);
+ for(const mirror of [false,true])for(let round=1;round<=8;round++){
+  const points=routePoints(mirror),route=routeSamples(points),labels=numberPlaques(points),layer=atmosphereLayerForRound(round),weather=atmosphereForRound(round);
+  const a=atmosphereAnchors(route,labels,weather.count,layer,round*137+991);assert.equal(a.length,weather.count);assert.deepEqual(a,atmosphereAnchors(route,labels,weather.count,layer,round*137+991));
+  for(const anchor of a)for(let i=0;i<=16;i++){const p=atmosphereParticle(layer,anchor,i*layer.period/16),x=p.x*40+260,y=p.z*40+210;
+   assert.ok(p.y>=layer.low-1e-10&&p.y<=layer.high+1e-10&&p.alpha>=0&&p.alpha<=1);
+   assert.ok(route.every(q=>Math.hypot(x-q.x,y-q.y)>=22-1e-8));assert.ok(labels.every(q=>Math.hypot(x-q.x,y-q.y)>=10-1e-8));assert.ok(x>=12&&x<=508&&y>=12&&y<=408);
+  }
+  assert.deepEqual(atmosphereParticle(layer,a[0],100,true),atmosphereParticle(layer,a[0],0,true));
+ }
+});
+test('falling and rising particles fade out before recycling height',()=>{
+ for(const layer of ATMOSPHERE_LAYERS.filter(p=>p.flow!=='float')){const a={x:260,y:210,phase:0},first=atmosphereParticle(layer,a,0),last=atmosphereParticle(layer,a,layer.period-1e-6);assert.equal(first.alpha,0);assert.ok(last.alpha<1e-10);assert.ok(atmosphereParticle(layer,a,layer.period/2).alpha>.7);}
+});

@@ -207,3 +207,6 @@ Authored botanical silhouettes and face pigments for each chapter, using the exi
 
 ## Alpha 0.45.1 — Living Worlds III
 Subtle rooted tree and understory wind, eight authored profiles, one animated scenic ornament at most. Existing idle atmosphere clock, no extra scheduler; reduced motion static, modal/turn/book/camera pause. One extra draw for the ornament, no extra lights or textures. Static idle shadows retained for budget. Unit and integration markers, native visual acceptance open.
+
+## Alpha 0.45.2 — Living Worlds IV
+Eight layered atmosphere profiles with deterministic off-route anchors, individualized alpha fades and coherent vertical motion. Snow and ember motifs use the existing single point texture. No additional particles, render pass or loop; reduced motion static. Tests check clearance, bounds and recycling fade. Native visual and mobile acceptance pending.

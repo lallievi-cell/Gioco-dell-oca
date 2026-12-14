@@ -399,3 +399,39 @@ export function dioramaWindPose(profile:DioramaWind,time:number,phase:number,pla
 export function dioramaOrnament(profile:DioramaWind,time:number,reduced=false){
  return reduced?0:profile.ornament*Math.sin((Number.isFinite(time)?time:0)*profile.rate*.72);
 }
+
+/** Atmospheric particles use the same point batch in all chapters. The layout
+ * reserves the route and plaques in map coordinates, with clearance for drift. */
+export type AtmosphereLayer=Readonly<{name:string;drift:number;low:number;high:number;period:number;opacity:number;flow:'float'|'fall'|'rise'}>;
+export const ATMOSPHERE_LAYERS:readonly AtmosphereLayer[]=[
+ {name:'meadow-pollen',drift:.14,low:.24,high:.73,period:9,opacity:.83,flow:'float'},
+ {name:'garden-fireflies',drift:.22,low:.26,high:.85,period:8,opacity:.90,flow:'float'},
+ {name:'silver-bank-mist',drift:.25,low:.14,high:.28,period:14,opacity:.74,flow:'float'},
+ {name:'amber-leaf-fall',drift:.23,low:.15,high:1.04,period:8,opacity:.86,flow:'fall'},
+ {name:'highland-snow',drift:.18,low:.18,high:1.12,period:11,opacity:.87,flow:'fall'},
+ {name:'cinder-embers',drift:.12,low:.15,high:.91,period:6,opacity:.89,flow:'rise'},
+ {name:'lunar-dust',drift:.12,low:.27,high:.74,period:13,opacity:.81,flow:'float'},
+ {name:'stellar-motes',drift:.16,low:.32,high:1.01,period:12,opacity:.85,flow:'float'}
+];
+export function atmosphereLayerForRound(round:number){return ATMOSPHERE_LAYERS[Math.max(0,Math.min(7,Math.floor(Number.isFinite(round)?round:1)-1))];}
+export type AtmosphereAnchor=Readonly<{x:number;y:number;phase:number}>;
+export function atmosphereAnchors(route:readonly {x:number;y:number}[],labels:readonly {x:number;y:number}[],count:number,layer:AtmosphereLayer,seed:number){
+ const out:AtmosphereAnchor[]=[];let state=(seed|0)>>>0;
+ const rnd=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
+ const wanted=Math.max(0,Math.min(36,Math.floor(count)||0)),margin=layer.drift*40;
+ for(let i=0;i<2200&&out.length<wanted;i++){
+  const x=22+rnd()*476,y=22+rnd()*376;
+  if(route.some(q=>Math.hypot(q.x-x,q.y-y)<22+margin)||labels.some(q=>Math.hypot(q.x-x,q.y-y)<10+margin))continue;
+  if(out.some(q=>Math.hypot(q.x-x,q.y-y)<9))continue;
+  out.push({x,y,phase:rnd()});
+ }
+ return out;
+}
+export function atmosphereParticle(layer:AtmosphereLayer,anchor:AtmosphereAnchor,seconds:number,reduced=false){
+ const t=reduced?0:Math.max(0,Number.isFinite(seconds)?seconds:0);
+ const phase=anchor.phase,p=((t/layer.period+phase)%1+1)%1,angle=2*Math.PI*p,offset=phase*2*Math.PI;
+ const r=layer.drift,dx=r*.72*Math.sin(angle+offset),dz=r*.69*Math.cos(angle-offset*.7);
+ const fade=Math.sin(Math.PI*p)**2;
+ const height=layer.flow==='fall'?1-p:layer.flow==='rise'?p:.5+.5*Math.sin(angle+offset);
+ return {x:(anchor.x-260)/40+dx,y:layer.low+(layer.high-layer.low)*height,z:(anchor.y-210)/40+dz,alpha:layer.opacity*(layer.flow==='float'?.55+.45*fade:fade)};
+}
