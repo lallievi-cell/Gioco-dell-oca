@@ -3,8 +3,8 @@ import {cameraFrame} from './camera-layout.ts';
 import type {CameraMode} from './camera-layout.ts';
 import type {Cue} from './cinematic.ts';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {artForRound,terrainElevation,scenicSites,scenicHeight,roadStones,terrainTone,biomeForRound} from './board-art.ts';
-import type {BoardArt,ScenicSite,Biome} from './board-art.ts';
+import {artForRound,terrainElevation,scenicSites,scenicHeight,roadStones,terrainTone,biomeForRound,atmosphereForRound} from './board-art.ts';
+import type {BoardArt,ScenicSite,Biome,AtmosphereArt} from './board-art.ts';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {routePoints,routeSamples,BOARD_WIDTH,BOARD_HEIGHT} from './board-layout.ts';
@@ -251,21 +251,21 @@ function surfaceRelief(m:T.MeshStandardMaterial,kind:'wood'|'stone'|'terrain',gr
 // Small, bespoke scenic compositions in terrain clearings. No extra gameplay tiles.
 function poolRadius(a:number,r:number,seed:number){return r*(.88+.055*Math.sin(a*3+seed)+.035*Math.cos(a*5-seed));}
 function basinShape(radius:number,seed:number){const shape=new T.Shape();for(let i=0;i<=64;i++){const a=i/64*Math.PI*2,r=poolRadius(a,radius,seed),x=Math.cos(a)*r,y=Math.sin(a)*r;i===0?shape.moveTo(x,y):shape.lineTo(x,y);}shape.closePath();return shape;}
-function ripplingSurface(kind:ScenicSite['kind'],art:BoardArt){
+function ripplingSurface(kind:ScenicSite['kind'],art:BoardArt,weather:AtmosphereArt){
  const colors=kind==='ember'?[0x3e201b,0xca592e,0xffcf73]:kind==='moon'?[0x24344e,0x596c98,0xc3e6ee]:[0x173e43,0x397d78,0xbce7d4];
  const m=new T.ShaderMaterial({
-  uniforms:{time:{value:0},deep:{value:new T.Color(colors[0])},shallow:{value:new T.Color(colors[1])},glint:{value:new T.Color(colors[2])},lightTint:{value:new T.Color(art.sun)}},
+  uniforms:{time:{value:0},flow:{value:weather.waterFlow},shine:{value:weather.waterGlint},deep:{value:new T.Color(colors[0])},shallow:{value:new T.Color(colors[1])},glint:{value:new T.Color(colors[2])},lightTint:{value:new T.Color(art.sun)}},
   vertexShader:`varying vec2 vP;void main(){vP=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`
-   varying vec2 vP;uniform float time;uniform vec3 deep,shallow,glint,lightTint;
+   varying vec2 vP;uniform float time,flow,shine;uniform vec3 deep,shallow,glint,lightTint;
    void main(){
-    vec2 p=vP;
-    float wave=sin(p.x*21.+p.y*11.+time*1.6)+sin(p.x*13.-p.y*24.-time*1.15);
-    float wave2=sin(length(p+vec2(.13,-.09))*40.-time*2.3);
+    vec2 p=vP;float t=time*flow;
+    float wave=sin(p.x*21.+p.y*11.+t*1.6)+sin(p.x*13.-p.y*24.-t*1.15);
+    float wave2=sin(length(p+vec2(.13,-.09))*40.-t*2.3);
     float ripples=smoothstep(.72,1.6,wave*.75+wave2*.35);
-    float filigree=pow(max(0.,sin(p.x*42.+sin(p.y*18.-time)*2.+time*.8)),16.);
+    float filigree=pow(max(0.,sin(p.x*42.+sin(p.y*18.-t)*2.+t*.8)),16.);
     vec3 col=mix(deep,shallow,.50+.18*wave+.10*wave2);
-    col=mix(col,glint,.24*ripples+.13*filigree);
+    col=mix(col,glint,clamp((.24*ripples+.13*filigree)*shine,0.,.48));
     col+=lightTint*.045*pow(max(0.,wave*.5),5.);
     gl_FragColor=vec4(col,1.);
     #include <tonemapping_fragment>
@@ -273,9 +273,9 @@ function ripplingSurface(kind:ScenicSite['kind'],art:BoardArt){
    }`,toneMapped:true
  });waterShaders.push(m);return m;
 }
-function scenicVignettes(root:T.Group,sites:readonly ScenicSite[],art:BoardArt,stone:T.Material,leaf:T.Material,brass:T.Material,biome:Biome){
+function scenicVignettes(root:T.Group,sites:readonly ScenicSite[],art:BoardArt,stone:T.Material,leaf:T.Material,brass:T.Material,biome:Biome,weather:AtmosphereArt){
  if(!sites.length)return;const reeds=mat(art.leaf,0,.92),bloom=mat(art.accent,.1,.57);
- const water=ripplingSurface(sites[0].kind,art);
+ const water=ripplingSurface(sites[0].kind,art,weather);
  for(const site of sites){
   const g=new T.Group();g.position.copy(world(site.x,site.y));root.add(g);const r=site.radius/40,seed=site.seed*.001;
   const bank=mesh(new T.ShapeGeometry(basinShape(r,seed),24),stone,0,.051,0);bank.rotation.x=-Math.PI/2;bank.castShadow=false;g.add(bank);
@@ -407,15 +407,44 @@ function presentation(root:T.Group,art:BoardArt,brass:T.Material,wood:T.Material
  }
  root.add(compact(ornament));
 }
-function atmosphere(root:T.Group,art:BoardArt){
- const vertices:number[]=[];for(let i=0;i<32;i++){const a=i*2.39996323,r=1.0+(i%7)*.68;vertices.push(Math.cos(a)*r,.45+(i%5)*.11,Math.sin(a)*r);}
- const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
- const c=document.createElement('canvas');c.width=c.height=64;const ctx=c.getContext('2d')!,grad=ctx.createRadialGradient(32,32,1,32,32,31);grad.addColorStop(0,'#ffffff');grad.addColorStop(.22,'#ffffffb0');grad.addColorStop(1,'#ffffff00');ctx.fillStyle=grad;ctx.fillRect(0,0,64,64);
- const tex=new T.CanvasTexture(c);ambient=new T.Points(g,new T.PointsMaterial({color:art.accent,map:tex,size:.12,transparent:true,opacity:.55,depthWrite:false,blending:T.AdditiveBlending}));root.add(ambient);
+/** All chapter atmospheres share one point cloud, one 64px texture, and the existing 12.5 Hz idle budget. */
+function atmosphere(root:T.Group,art:BoardArt,weather:AtmosphereArt){
+ const vertices:number[]=[],origins:number[]=[],phases:number[]=[];
+ for(let i=0;i<weather.count;i++){const a=i*2.39996323,r=1.0+(i%7)*.68,x=Math.cos(a)*r,z=Math.sin(a)*r,y=weather.motif==='mist'?.17+(i%4)*.06:.45+(i%7)*.12;origins.push(x,y,z);vertices.push(x,y,z);phases.push(i*1.618);}
+ const g=new T.BufferGeometry(),positions=new T.Float32BufferAttribute(vertices,3);positions.setUsage(T.DynamicDrawUsage);g.setAttribute('position',positions);
+ const c=document.createElement('canvas');c.width=c.height=64;const ctx=c.getContext('2d')!;
+ if(weather.motif==='leaves'){
+  ctx.translate(32,32);ctx.rotate(-.43);ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(-21,0);ctx.quadraticCurveTo(-3,-21,23,0);ctx.quadraticCurveTo(3,20,-21,0);ctx.fill();ctx.strokeStyle='#777';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-17,0);ctx.lineTo(18,0);ctx.stroke();
+ }else if(weather.motif==='stars'){
+  const grad=ctx.createRadialGradient(32,32,1,32,32,31);grad.addColorStop(0,'#ffffffaa');grad.addColorStop(1,'#ffffff00');ctx.fillStyle=grad;ctx.fillRect(0,0,64,64);ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(32,5);ctx.lineTo(37,27);ctx.lineTo(58,32);ctx.lineTo(37,37);ctx.lineTo(32,59);ctx.lineTo(27,37);ctx.lineTo(6,32);ctx.lineTo(27,27);ctx.closePath();ctx.fill();
+ }else{
+  const grad=ctx.createRadialGradient(32,32,1,32,32,31);grad.addColorStop(0,'#fff');grad.addColorStop(.22,weather.motif==='mist'?'#ffffff65':'#ffffffb0');grad.addColorStop(1,'#ffffff00');ctx.fillStyle=grad;ctx.fillRect(0,0,64,64);
+ }
+ const tex=new T.CanvasTexture(c),material=new T.PointsMaterial({color:weather.color,map:tex,size:weather.size,transparent:true,opacity:weather.opacity,depthWrite:false,blending:weather.motif==='leaves'||weather.motif==='mist'?T.NormalBlending:T.AdditiveBlending});
+ ambient=new T.Points(g,material);ambient.frustumCulled=false;root.add(ambient);
  if(reducedMotion)return;
- const tick=(now:number)=>{if(!host?.isConnected||!ambient)return;ambientRaf=requestAnimationFrame(tick);if(document.hidden||animating||cameraMoving||document.querySelector('.modal')||now-lastAmbient<80)return;lastAmbient=now;if(pawnBody){pawnBody.position.y=.008*Math.sin(now*.003);}
- if(destinationGlow)destinationGlow.opacity=.52+.17*Math.sin(now*.003);if(arrivalGlow)arrivalGlow.opacity=.64+.14*Math.sin(now*.002);
- ambient.rotation.y=now*.000075;ambient.position.y=.075*Math.sin(now*.001);(ambient.material as T.PointsMaterial).opacity=.36+.14*Math.sin(now*.0015);if(renderer)renderer.shadowMap.needsUpdate=false;draw();};ambientRaf=requestAnimationFrame(tick);
+ let last=0,elapsed=0;
+ const tick=(now:number)=>{
+  if(!host?.isConnected||!ambient)return;ambientRaf=requestAnimationFrame(tick);
+  if(document.hidden||animating||cameraMoving||document.querySelector('.modal')){last=now;return;}
+  if(now-lastAmbient<80)return;lastAmbient=now;const dt=last?Math.min(.16,(now-last)/1000):0;last=now;elapsed+=dt;
+  const t=elapsed*weather.speed;
+  for(let i=0;i<weather.count;i++){
+   const k=i*3,phase=phases[i],x=origins[k],y=origins[k+1],z=origins[k+2];
+   let dx=.12*Math.sin(t+phase),dy=.10*Math.sin(t*1.6+phase),dz=.13*Math.cos(t+phase);
+   if(weather.motif==='sparks'){dy=((t*.9+i*.137)%1)*.92-.22;dx*=.55;}
+   else if(weather.motif==='snow'||weather.motif==='leaves'){dy=.42-((t*.58+i*.117)%1)*.84;dx*=weather.motif==='leaves'?2:1.2;}
+   else if(weather.motif==='mist'){dx=.42*Math.sin(t+phase);dy=.025*Math.sin(t+phase);dz=.22*Math.cos(t+phase);}
+   else if(weather.motif==='fireflies'){dx*=1.8;dy*=1.8;dz*=1.6;}
+   positions.setXYZ(i,x+dx,Math.max(.09,y+dy),z+dz);
+  }
+  positions.needsUpdate=true;
+  if(pawnBody)pawnBody.position.y=.008*Math.sin(now*.003);
+  if(destinationGlow)destinationGlow.opacity=.52+.17*Math.sin(now*.003);
+  if(arrivalGlow)arrivalGlow.opacity=.64+.14*Math.sin(now*.002);
+  material.opacity=weather.opacity*(.86+.14*Math.sin(t*2.2));
+  if(renderer)renderer.shadowMap.needsUpdate=false;draw();
+ };ambientRaf=requestAnimationFrame(tick);
 }
 
 function disposeScene(){
@@ -469,7 +498,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
    });
   }
   if(stamp!==revision||!wrap.isConnected)return;
-  host=wrap;source=svg;scene=new T.Scene();reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;const round=Number(svg.getAttribute('data-round')),art=artForRound(round);scene.background=new T.Color(art.sky);scene.environment=environment?.texture??null;scene.environmentIntensity=.54;renderer.toneMappingExposure=art.exposure;
+  host=wrap;source=svg;scene=new T.Scene();reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;const round=Number(svg.getAttribute('data-round')),art=artForRound(round),weather=atmosphereForRound(round);scene.background=new T.Color(art.sky);scene.environment=environment?.texture??null;scene.environmentIntensity=.54;renderer.toneMappingExposure=art.exposure;
   camera=new T.OrthographicCamera(-7.3,7.3,5.5,-5.5,.1,80);camera.position.set(0,15,8);camera.lookAt(0,0,0);
   scene.add(new T.HemisphereLight(art.fill,art.sky,1.20));
   const key=new T.DirectionalLight(art.sun,2.65);key.position.set(-5,12,6);key.castShadow=true;key.shadow.mapSize.set(1024,1024);Object.assign(key.shadow.camera,{left:-9,right:9,top:8,bottom:-8,near:.1,far:35});key.shadow.normalBias=.018;scene.add(key);
@@ -481,7 +510,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   root.add(mesh(new RoundedBoxGeometry(W+.02,.11,H+.02,2,.045),brass,0,-.12,0));presentation(root,art,brass,wood);
   const mirror=svg.getAttribute('data-mirror')==='true',points=routePoints(mirror),smooth=routeSamples(points),current=Number(svg.getAttribute('data-current-position'));
   const sites=scenicSites(smooth,round),biome=biomeForRound(round),terrain=mat(0xffffff);surfaceRelief(terrain,'terrain',art.ground);root.add(mesh(new RoundedBoxGeometry(W-.22,.13,H-.22,2,.05),terrain,0,-.035,0),reliefMesh(smooth,art,terrain,sites));
-  const decorationCount=scenery(root,smooth,wood,leaf,stone,art,sites,biome);scenicVignettes(root,sites,art,stone,leaf,brass,biome);
+  const decorationCount=scenery(root,smooth,wood,leaf,stone,art,sites,biome);scenicVignettes(root,sites,art,stone,leaf,brass,biome,weather);
   const roadCount=roadMesh(root,smooth,stone,dark,art);
   const visited=routeSamples(points.slice(0,current+1));if(visited.length>1){const curve=new T.CatmullRomCurve3(visited.map(p=>world(p.x,p.y,.16)));root.add(mesh(new T.TubeGeometry(curve,Math.min(180,visited.length),.025,5,false),mat(0xf6d289,.4,.35)));}
   const signMats:Record<string,T.Material>={grain:mat(0xc3a05b),water:mat(0x447e85),fire:mat(0xa55c42),stone:mat(0x87908a)};
@@ -511,7 +540,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   const p=points[current]??points[0];pawn.position.copy(world(p.x,p.y));if(!current)groundAura(root,arrivalGlow,p.x,p.y,.45);stride=0;
   if(!glowMeshes.some(m=>m.material===destinationGlow))destinationGlow.dispose();if(!glowMeshes.some(m=>m.material===arrivalGlow))arrivalGlow.dispose();if(!glowMeshes.length)glowTex.dispose();
   fx=mesh(new T.TorusGeometry(.32,.021,8,28),new T.MeshBasicMaterial({color:0xffe6a1,transparent:true,opacity:.85}));fx.rotation.x=-Math.PI/2;fx.visible=false;root.add(fx);createCelebration(root);
-  wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';wrap.dataset.meshCells=String(svg.querySelectorAll('.atlas-cell').length);wrap.dataset.decorations=String(decorationCount);wrap.dataset.artTheme=art.name;wrap.dataset.biome=biome.id;wrap.dataset.grove=biome.grove;wrap.dataset.scenicFeature=biome.feature;wrap.dataset.presentation='engraved';wrap.dataset.surfaceArt='atlas-materials-v2';wrap.dataset.landmarkArt='collector-v1';wrap.dataset.landmarkCount=String(landmarkCount);wrap.dataset.landmarkTypes=String(landmarkTypes.size);wrap.dataset.pavingStones=String(roadCount);wrap.dataset.articulatedParts=String(pawnLegs.length+pawnWings.length+pawnArms.length);wrap.dataset.pawnArt='travellers-v2';wrap.dataset.destinationLights=String(glowMeshes.length);wrap.dataset.scenicSites=String(sites.length);wrap.dataset.scenicKind=sites[0]?.kind??'none';wrap.dataset.pawnModel='P0'+id;wrap.dataset.sceneRevision=String(stamp);wrap.dataset.artSurfaces=String(artCount);wrap.dataset.artTextures=String(loaded.size);atmosphere(root,art);renderer.shadowMap.needsUpdate=true;
+  wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';wrap.dataset.meshCells=String(svg.querySelectorAll('.atlas-cell').length);wrap.dataset.decorations=String(decorationCount);wrap.dataset.artTheme=art.name;wrap.dataset.biome=biome.id;wrap.dataset.grove=biome.grove;wrap.dataset.scenicFeature=biome.feature;wrap.dataset.atmosphere=weather.motif;wrap.dataset.atmosphereParticles=String(weather.count);wrap.dataset.presentation='engraved';wrap.dataset.surfaceArt='atlas-materials-v2';wrap.dataset.landmarkArt='collector-v1';wrap.dataset.landmarkCount=String(landmarkCount);wrap.dataset.landmarkTypes=String(landmarkTypes.size);wrap.dataset.pavingStones=String(roadCount);wrap.dataset.articulatedParts=String(pawnLegs.length+pawnWings.length+pawnArms.length);wrap.dataset.pawnArt='travellers-v2';wrap.dataset.destinationLights=String(glowMeshes.length);wrap.dataset.scenicSites=String(sites.length);wrap.dataset.scenicKind=sites[0]?.kind??'none';wrap.dataset.pawnModel='P0'+id;wrap.dataset.sceneRevision=String(stamp);wrap.dataset.artSurfaces=String(artCount);wrap.dataset.artTextures=String(loaded.size);atmosphere(root,art,weather);renderer.shadowMap.needsUpdate=true;
   cameraMode=wrap.dataset.camera==='cinema'?'cinema':wrap.dataset.camera==='focus'?'focus':'overview';cameraX=p.x;cameraY=p.y;focus=cameraMode!=='overview';observer=new ResizeObserver(size);observer.observe(wrap);const shell=wrap.closest('.immersive-shell');for(const el of shell?.querySelectorAll('.hud-top,.hud-bottom')??[])observer.observe(el);size();
  }catch(e){console.warn('Three board fallback',e);detach();wrap.dataset.renderer='svg';}
 }

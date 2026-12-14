@@ -17,3 +17,10 @@ test('eight unique chapter silhouettes and scenic motifs stay within the decorat
  for(let round=1;round<=8;round++){const b=biomeForRound(round);assert.equal(b,BIOMES[round-1]);assert.ok(b.density>=32&&b.density<=56);assert.ok(b.treeScale>=.85&&b.treeScale<=1.1);assert.equal(b.crowns.length,3);}
  assert.equal(biomeForRound(NaN),BIOMES[0]);assert.equal(biomeForRound(99),BIOMES[7]);
 });
+
+import {ATMOSPHERES,atmosphereForRound} from '../src/ui/board-art.ts';
+test('each chapter has a distinct bounded atmosphere and stable surface parameters',()=>{
+ assert.equal(ATMOSPHERES.length,8);assert.equal(new Set(ATMOSPHERES.map(a=>a.motif)).size,8);
+ for(let i=0;i<8;i++){const a=atmosphereForRound(i+1);assert.equal(a,ATMOSPHERES[i]);assert.ok(a.count>=24&&a.count<=36);assert.ok(a.opacity>0&&a.opacity<=.7);assert.ok(a.waterFlow>0&&a.waterFlow<=1.1);assert.ok(a.waterGlint<=1.2);}
+ assert.equal(atmosphereForRound(NaN),ATMOSPHERES[0]);assert.equal(atmosphereForRound(99),ATMOSPHERES[7]);
+});

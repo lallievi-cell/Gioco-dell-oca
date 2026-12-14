@@ -78,3 +78,17 @@ export const BIOMES:readonly Biome[]=[
  {id:'stellar-garden',grove:'topiary',feature:'star-sanctuary',crowns:[0xd0e3c3,0xf5edc7,0xa0c7ba],density:48,treeScale:1.02,seed:8941}
 ];
 export function biomeForRound(round:number){return BIOMES[Math.max(0,Math.min(7,Math.floor(Number.isFinite(round)?round:1)-1))];}
+
+/** A single bounded particle batch and one surface shader per chapter. */
+export type AtmosphereArt=Readonly<{motif:'pollen'|'fireflies'|'mist'|'leaves'|'snow'|'sparks'|'moon-dust'|'stars';count:number;size:number;opacity:number;speed:number;color:number;waterFlow:number;waterGlint:number;fog:number}>;
+export const ATMOSPHERES:readonly AtmosphereArt[]=[
+ {motif:'pollen',count:34,size:.10,opacity:.48,speed:.24,color:0xffe6a9,waterFlow:.70,waterGlint:.82,fog:.025},
+ {motif:'fireflies',count:30,size:.13,opacity:.55,speed:.34,color:0xd9f3a5,waterFlow:.85,waterGlint:.94,fog:.026},
+ {motif:'mist',count:24,size:.38,opacity:.15,speed:.18,color:0xc2e0e6,waterFlow:1.04,waterGlint:1.12,fog:.035},
+ {motif:'leaves',count:28,size:.14,opacity:.58,speed:.40,color:0xe9aa58,waterFlow:.65,waterGlint:.65,fog:.025},
+ {motif:'snow',count:36,size:.11,opacity:.48,speed:.30,color:0xe1ecf6,waterFlow:.55,waterGlint:.74,fog:.041},
+ {motif:'sparks',count:32,size:.105,opacity:.68,speed:.60,color:0xffa45b,waterFlow:.46,waterGlint:1.04,fog:.034},
+ {motif:'moon-dust',count:28,size:.12,opacity:.44,speed:.18,color:0xc2d5ff,waterFlow:.48,waterGlint:1.05,fog:.030},
+ {motif:'stars',count:36,size:.15,opacity:.62,speed:.26,color:0xffe8b3,waterFlow:.82,waterGlint:1.20,fog:.024}
+];
+export function atmosphereForRound(round:number){return ATMOSPHERES[Math.max(0,Math.min(7,Math.floor(Number.isFinite(round)?round:1)-1))];}
