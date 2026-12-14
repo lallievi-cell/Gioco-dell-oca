@@ -89,3 +89,15 @@ test('pop-up orchestration reveals route in order and restores exact endpoints',
  assert.ok(popupRise(.37,0,63,.12,.48,.19)>popupRise(.37,62,63,.12,.48,.19));
  assert.equal(popupTimeline(.7).pawn,0);
 });
+
+import {livingPose} from '../src/ui/board-art.ts';
+test('living miniatures keep bounded poses and gates open around opposite pivots',()=>{
+ for(const kind of ['goose-head','goose-wing','torch','well-ripple','inn-sign','skull','gate'] as const){
+  const rest=livingPose(kind,12,2,1,-1,false,true);assert.deepEqual(rest,{rx:0,ry:0,rz:0,y:0,scaleY:1,scaleXZ:1});
+  for(let i=0;i<100;i++){const p=livingPose(kind,i*.11,1,-1,i*.01,false);assert.ok(Object.values(p).every(Number.isFinite));assert.ok(Math.abs(p.rx)<.4&&Math.abs(p.ry)<=1.04&&Math.abs(p.rz)<.3&&p.scaleY>.6&&p.scaleY<1.3&&p.scaleXZ>.35&&p.scaleXZ<1.2);}
+ }
+ assert.equal(livingPose('gate',0,0,1,0,false).ry,0);
+ assert.equal(livingPose('gate',0,0,1,.52,false).ry,1.03);
+ assert.equal(livingPose('gate',0,0,-1,-1,true,true).ry,-1.03);
+ assert.ok(livingPose('goose-head',0,0,1,.4,false).ry>.2);
+});

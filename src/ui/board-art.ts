@@ -213,3 +213,23 @@ export function popupTimeline(progress:number){
  const p=Math.max(0,Math.min(1,Number.isFinite(progress)?progress:0));
  return {road:Math.max(0,Math.min(1,(p-.015)/.42)),plants:Math.max(0,Math.min(1,(p-.22)/.63)),pawn:popupRise(p,0,1,.76,0,.24)};
 }
+
+/** Visual-only articulated parts, expressed relative to their rest pivots. */
+export type LivingPart='goose-head'|'goose-wing'|'torch'|'well-ripple'|'inn-sign'|'skull'|'gate';
+export function livingPose(kind:LivingPart,time:number,phase:number,sign:number,reaction:number,opened:boolean,reduced=false){
+ const t=Number.isFinite(time)?time:0,s=sign<0?-1:1,elapsed=Number.isFinite(reaction)?reaction:-1;
+ const pulse=elapsed<0||elapsed>=.85?0:Math.sin(Math.PI*elapsed/.85);
+ const gate=opened?1:elapsed>=0?Math.max(0,Math.min(1,elapsed/.52)):0;
+ const e=gate*gate*(3-2*gate);
+ let rx=0,ry=0,rz=0,y=0,scaleY=1,scaleXZ=1;
+ if(kind==='gate')ry=s*1.03*(reduced?(opened?1:0):e);
+ else if(!reduced)switch(kind){
+  case 'goose-head':ry=.105*Math.sin(t*1.25+phase)+.27*pulse;rz=.044*Math.sin(t*2.1+phase)-.13*pulse;break;
+  case 'goose-wing':rx=s*(.038*Math.sin(t*2.7+phase)+.26*pulse*Math.sin(t*14));break;
+  case 'torch':scaleY=.92+.13*Math.sin(t*8.6+phase)+.065*Math.sin(t*13.7+phase);scaleXZ=1+.065*Math.sin(t*6.4+phase);rz=.09*Math.sin(t*5.3+phase);break;
+  case 'well-ripple':scaleXZ=.67+.27*Math.sin(t*2.4+phase);y=.0015*Math.sin(t*3+phase);break;
+  case 'inn-sign':rx=.085*Math.sin(t*2.1+phase);rz=.04*Math.sin(t*1.6+phase);break;
+  case 'skull':ry=.13*Math.sin(t*.92+phase)+.18*pulse;rz=.04*Math.sin(t*1.5+phase);break;
+ }
+ return {rx,ry,rz,y,scaleY,scaleXZ};
+}
