@@ -32,3 +32,31 @@ export function encounterParticle(art:EncounterArt,index:number,progress:number)
  const size=(.08+.035*(i%3))*(.45+.55*e)*(art.motif==='feather'?1.25:1);
  return {x,y,z,angle,size,fade:Math.max(0,Math.min(1,Math.min(p*6,(1-p)*3)))};
 }
+
+/** A small colour accent on the existing shadowless lights, keyed only to the
+ * actual journey cue. No new lights, flashing exposure, or independent clock. */
+export type EncounterLight=Readonly<{name:string;tint:number;fill:number;rim:number;mix:number}>;
+export const ENCOUNTER_LIGHTS:Readonly<Record<Cue,EncounterLight>>={
+ step:{name:'chapter-rest',tint:0xffffff,fill:0,rim:0,mix:0},
+ goose:{name:'golden-feather',tint:0xffdc9a,fill:.045,rim:.12,mix:.15},
+ bridge:{name:'warm-passage',tint:0xf5d9a2,fill:.025,rim:.08,mix:.09},
+ inn:{name:'hearth-glow',tint:0xffc28a,fill:.055,rim:.10,mix:.17},
+ well:{name:'silver-water',tint:0xa2e0f5,fill:.015,rim:.10,mix:.18},
+ maze:{name:'jade-path',tint:0xc2e9b5,fill:.015,rim:.075,mix:.13},
+ prison:{name:'iron-gate',tint:0xd9c2ad,fill:-.045,rim:.09,mix:.12},
+ skeleton:{name:'pale-spirit',tint:0xc5caff,fill:-.035,rim:.11,mix:.16},
+ resurrection:{name:'violet-return',tint:0xd0baff,fill:.035,rim:.12,mix:.18},
+ garden:{name:'champagne-bloom',tint:0xffe6b6,fill:.06,rim:.13,mix:.18},
+ portal:{name:'blue-threshold',tint:0xa5d9ff,fill:.025,rim:.11,mix:.17},
+ bounce:{name:'amber-reversal',tint:0xffcf9a,fill:-.015,rim:.07,mix:.10},
+ seal:{name:'jade-seal',tint:0xc2f4d0,fill:.04,rim:.12,mix:.16},
+ danger:{name:'copper-warning',tint:0xf0ac9b,fill:-.055,rim:.10,mix:.14}
+};
+const clamp01=(n:number)=>Math.max(0,Math.min(1,Number.isFinite(n)?n:0));
+const easeLight=(n:number)=>{const u=clamp01(n);return u*u*(3-2*u);};
+export function encounterLight(cue:Cue|undefined,settled:boolean,holdMs:number,remainingMs:number,mode:'overview'|'focus'|'cinema',reduced=false){
+ const p=ENCOUNTER_LIGHTS[cue??'step'];
+ const w=!settled||reduced||mode==='overview'?0:easeLight(holdMs/300)*easeLight(remainingMs/300)*(mode==='focus'?.7:1);
+ return {name:w>0?p.name:'chapter-rest',tint:p.tint,fill:1+p.fill*w,rim:1+p.rim*w,mix:p.mix*w};
+}
+export function lightBlend(dt:number){return 1-Math.exp(-Math.max(0,Math.min(100,Number.isFinite(dt)?dt:0))/120);}

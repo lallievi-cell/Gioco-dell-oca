@@ -192,3 +192,6 @@ Six authored miniature silhouette finishes with bounded chapter-aware pigment se
 
 ## Alpha 0.44.6 — Cinematic Lighting IV
 Masterpiece materials: eight restoration finishes, restrained brass highlights, finer wood/stone/leather relief, matte folio with baked fibres, and chapter-specific analytic water reflectance. Existing shader and texture budgets unchanged. No engine or save changes. Pure tests and browser markers; device acceptance pending.
+
+## Alpha 0.44.7 — Cinematic Lighting V
+Contextual encounter light accents coordinated with the existing journey timeline; thirteen distinct special cues, restrained fill/rim changes, neutral atlas/reduced motion, reset on finish/skip. No added lights or shadows; no change to exposure, physics, rules, save or hold duration. Pure tests and browser markers; full device and visual acceptance pending.
