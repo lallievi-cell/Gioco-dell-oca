@@ -343,7 +343,7 @@ try{
   await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-renderer')==='three-webgl',{},{timeout:20000});
   assert.equal(await page.locator('.playable-board').getAttribute('data-mesh-cells'),'63');
   assert.ok(Number(await page.locator('.playable-board').getAttribute('data-decorations'))>10);assert.equal(await page.locator('.playable-board').getAttribute('data-vegetation-art'),'sculpted-grove-v1');assert.ok(Number(await page.locator('.playable-board').getAttribute('data-understory'))>0);assert.ok(Number(await page.locator('.playable-board').getAttribute('data-vegetation-batches'))<=4);
-  assert.equal(await page.locator('.playable-board').getAttribute('data-art-theme'),'Alba dorata');
+  assert.equal(await page.locator('.playable-board').getAttribute('data-art-theme'),'Alba dorata');assert.equal(await page.locator('.playable-board').getAttribute('data-lighting'),'gilded-dawn');assert.equal(await page.locator('.playable-board').getAttribute('data-shadow-maps'),'1');assert.equal(await page.locator('.playable-board').getAttribute('data-contact-shading'),'baked-folio');
   assert.ok(Number(await page.locator('.playable-board').getAttribute('data-art-surfaces'))>30);
   await page.waitForFunction(()=>Number(document.querySelector('.playable-board')?.getAttribute('data-art-textures'))>=5);
   assert.equal(await page.locator('.three-board-canvas').count(),1);
@@ -392,11 +392,10 @@ try{
   // A real saved shop advances to the next chapter exactly once, with a skippable leaf.
   await page.evaluate(async()=>{const {newRun}=await import('./src/engine/run.js');const {stock}=await import('./src/engine/shop.js');const {save}=await import('./src/persist/save.js');const r=newRun('codex-turn'),x=stock(r.rng.shop,[],[]);save(localStorage,{...r,phase:'roundWon',position:63,score:r.target,completed:[r.target],shop:x.shop});});
   await page.reload();await page.locator('[data-action="resume"]').click();await page.locator('[data-action="next"]').click();
-  await page.locator('.codex-transition').waitFor({state:'visible'});
-  await page.waitForFunction(()=>document.querySelector('.codex-transition')?.classList.contains('codex-live')||document.querySelector('.codex-transition')?.classList.contains('codex-fallback'));
-  await page.screenshot({path:'reports/screenshots/codex-turn.png'});
-  const skip=page.locator('[data-action="skip-chapter"]');if(await skip.count())await skip.click().catch(()=>{});
-  await page.waitForFunction(()=>!document.querySelector('.codex-transition'));
+  await page.waitForFunction(()=>document.querySelector('.atlas-hud-v2')?.getAttribute('data-chapter-transition-round')==='2');
+  await page.waitForFunction(()=>['three','css'].includes(document.querySelector('.atlas-hud-v2')?.getAttribute('data-chapter-transition-mode')??''));
+  if(await page.locator('.codex-transition').isVisible()){await page.screenshot({path:'reports/screenshots/codex-turn-'+width+'x'+height+'.png'});const skip=page.locator('[data-action="skip-chapter"]');if(await skip.isVisible())await skip.click({timeout:1500}).catch(()=>{});}
+  await page.waitForFunction(()=>document.querySelector('.atlas-hud-v2')?.getAttribute('data-chapter-transition')==='complete'&&!document.querySelector('.codex-transition'));
   const roundAfter=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');return load(localStorage).round;});assert.equal(roundAfter,2);
   await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-renderer')==='three-webgl');
   assert.deepEqual(errors,[]);await page.close();

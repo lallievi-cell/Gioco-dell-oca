@@ -53,3 +53,14 @@ test('sculpted groves have deterministic bounded off-route planting in all chapt
   for(const p of [...layout.trees,...layout.understory]){assert.ok(route.every(q=>Math.hypot(p.x-q.x,p.y-q.y)>=20+p.radius));assert.ok(sites.every(q=>Math.hypot(p.x-q.x,p.y-q.y)>=q.radius+p.radius+7));assert.ok(p.x-p.radius>=18&&p.x+p.radius<=502&&p.y-p.radius>=18&&p.y+p.radius<=402);}
  }
 });
+
+import {CHAPTER_LIGHTING,lightingForRound,folioUV} from '../src/ui/board-art.ts';
+test('each of eight chapter lighting profiles is bounded and distinct',()=>{
+ assert.equal(CHAPTER_LIGHTING.length,8);assert.equal(new Set(CHAPTER_LIGHTING.map(a=>a.name)).size,8);
+ for(let i=0;i<8;i++){const a=lightingForRound(i+1);assert.equal(a,CHAPTER_LIGHTING[i]);assert.ok(a.key[1]>=8&&a.key[1]<=16);assert.ok(a.keyPower>=2&&a.keyPower<=3);assert.ok(a.rimPower<=.6&&a.environment<=.7);assert.ok(a.shadowRadius>=1.8&&a.shadowRadius<=2.6);assert.ok(a.contact>=.15&&a.contact<=.24);}
+ assert.equal(lightingForRound(NaN),CHAPTER_LIGHTING[0]);assert.equal(lightingForRound(999),CHAPTER_LIGHTING[7]);
+});
+test('baked folio occlusion aligns with the extended page mesh',()=>{
+ assert.deepEqual(folioUV(260,210),{u:.5,v:.5});const p=folioUV(-8.8,-8.8),q=folioUV(528.8,428.8);
+ assert.ok(Math.hypot(p.u,p.v)<1e-8);assert.ok(Math.hypot(q.u-1,q.v-1)<1e-8);
+});

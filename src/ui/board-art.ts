@@ -156,3 +156,25 @@ export function vegetationLayout(route:readonly {x:number;y:number}[],sites:read
  place(trees,biome.density,false);place(understory,Math.min(96,biome.density*2),true);
  return {trees,understory};
 }
+
+/** Stage lighting is authored per chapter. A single key casts shadows; the fill and
+ * edge light are deliberately shadowless. Values never affect game RNG or rules. */
+export type ChapterLighting=Readonly<{
+ name:string;key:readonly [number,number,number];keyPower:number;hemisphere:number;
+ fillPower:number;rimPower:number;rimColor:number;environment:number;exposure:number;
+ shadowRadius:number;contact:number;tableTint:number
+}>;
+export const CHAPTER_LIGHTING:readonly ChapterLighting[]=[
+ {name:'gilded-dawn',key:[-8,10,5],keyPower:2.9,hemisphere:.88,fillPower:.68,rimPower:.48,rimColor:0xffe6ad,environment:.60,exposure:1.04,shadowRadius:2,contact:.20,tableTint:0x938063},
+ {name:'garden-canopy',key:[-5,13,7],keyPower:2.65,hemisphere:1.04,fillPower:.73,rimPower:.38,rimColor:0xd9ecc1,environment:.62,exposure:1.04,shadowRadius:2.2,contact:.19,tableTint:0x648773},
+ {name:'silver-overcast',key:[-4,15,4],keyPower:2.25,hemisphere:1.18,fillPower:.78,rimPower:.39,rimColor:0xc9ebfa,environment:.70,exposure:1.06,shadowRadius:2.5,contact:.16,tableTint:0x708fa4},
+ {name:'amber-sunset',key:[-9,8,6],keyPower:2.95,hemisphere:.83,fillPower:.65,rimPower:.56,rimColor:0xffd49c,environment:.55,exposure:1.04,shadowRadius:1.9,contact:.23,tableTint:0x94755f},
+ {name:'alpine-diffusion',key:[-3,16,5],keyPower:2.15,hemisphere:1.20,fillPower:.80,rimPower:.35,rimColor:0xe7f0ff,environment:.68,exposure:1.04,shadowRadius:2.6,contact:.15,tableTint:0x889da7},
+ {name:'ember-contrast',key:[-8,9,4],keyPower:2.85,hemisphere:.82,fillPower:.67,rimPower:.60,rimColor:0xff9f64,environment:.55,exposure:1.02,shadowRadius:1.8,contact:.24,tableTint:0x896a58},
+ {name:'moon-silver',key:[6,11,-7],keyPower:2.60,hemisphere:.91,fillPower:.70,rimPower:.48,rimColor:0xbacbff,environment:.66,exposure:1.05,shadowRadius:2.3,contact:.21,tableTint:0x687d9c},
+ {name:'celestial-gold',key:[-6,13,-6],keyPower:2.80,hemisphere:1.04,fillPower:.75,rimPower:.52,rimColor:0xffe4ae,environment:.70,exposure:1.05,shadowRadius:2.2,contact:.18,tableTint:0x809593}
+];
+export function lightingForRound(round:number){return CHAPTER_LIGHTING[Math.max(0,Math.min(7,Math.floor(Number.isFinite(round)?round:1)-1))];}
+/** Convert exact board coordinates to the contoured folio texture's UV footprint.
+ * The plane extends .22 world units beyond each original side (8.8 map units). */
+export function folioUV(x:number,y:number){return {u:(x+8.8)/537.6,v:(y+8.8)/437.6};}
