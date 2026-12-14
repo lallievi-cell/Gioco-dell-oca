@@ -1270,3 +1270,45 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 @media(max-width:365px),(orientation:landscape) and (max-height:500px){
  .royal-hud[data-interface-symbols] .preview-summary .engraved-utility .engraved-glyph{display:none}
 }
+
+/* Player Experience final layout safeguards. The feather ledger anchors to
+   the complete resource strip, not a button that may be near its right edge. */
+.royal-hud[data-player-audit] .hud-resources{position:relative;min-width:0}
+.royal-hud[data-player-audit] .hud-inventory{position:static}
+.royal-hud[data-player-audit] .hud-inventory .inventory-ledger{left:0;right:auto;top:calc(100% + 6px);width:min(320px,100%);max-width:100%;pointer-events:auto}
+.royal-hud[data-player-audit] .hud-top{z-index:4}
+.royal-hud[data-player-audit] .hud-resources .rule-strip{min-width:0;max-width:100%}
+.royal-hud[data-player-audit] .hud-resources .rule-open{max-width:100%}
+.royal-hud[data-player-audit] .hud-titlebar .row{max-width:100%}
+.royal-hud[data-player-audit] .hud-bottom .action-summary{min-width:0;width:100%}
+.royal-hud[data-player-audit] .hud-bottom .rollbar>button{min-width:0;white-space:normal;overflow-wrap:normal}
+.royal-hud[data-player-audit] .hud-bottom .preview-summary>.selected-label{min-width:0;overflow-wrap:anywhere}
+.royal-hud[data-player-audit] .hud-bottom .tray{min-width:0}
+.royal-hud[data-player-audit] .hud-bottom .tray .die{min-width:0}
+.royal-hud[data-player-audit] .hud-bottom .tray .material{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(orientation:portrait) and (max-width:340px){
+ .shell.royal-hud[data-player-audit]:not(.map-only)>.hud-top,
+ .shell.royal-hud[data-player-audit]:not(.map-only)>.hud-bottom{padding-inline:6px;gap:3px}
+ .royal-hud[data-player-audit] .hud-titlebar .row{gap:2px}
+ .royal-hud[data-player-audit] .hud-titlebar .iconbtn{padding-inline:3px;min-width:28px}
+ .royal-hud[data-player-audit] .hud-titlebar .iconbtn .hud-button-label{font-size:9px}
+ .royal-hud[data-player-audit] .hud-identity .brand{font-size:15px}
+ .royal-hud[data-player-audit] .hud-camera-dock .camera-option{gap:1px;font-size:9px;padding-inline:1px}
+ .royal-hud[data-player-audit] .hud-camera-dock .camera-option .hud-glyph{display:none}
+ .royal-hud[data-player-audit] .turn-summary>.map-open{padding-inline:5px}
+ .royal-hud[data-player-audit] .preview-summary{gap:2px}
+ .royal-hud[data-player-audit] .preview-summary button{font-size:9px;padding-inline:4px}
+ .royal-hud[data-player-audit] .dice-selection-meter{font-size:9px}
+ .game-shell.royal-hud[data-player-audit]:not(.tutorial-shell) .die{padding-inline:2px}
+ .royal-hud[data-player-audit] .die .material{font-size:8px;padding-inline:4px}
+}
+@media(orientation:landscape) and (max-height:500px){
+ .royal-hud[data-player-audit]:not(.map-only) .hud-top,
+ .royal-hud[data-player-audit]:not(.map-only) .hud-bottom{width:clamp(210px,29%,280px);max-width:34%;padding:5px}
+ .royal-hud[data-player-audit] .hud-camera-dock .camera-option .hud-glyph{display:none}
+ .royal-hud[data-player-audit] .hud-bottom .preview-summary{flex-wrap:wrap}
+ .royal-hud[data-player-audit] .hud-bottom .preview-summary .selected-label{flex:1 1 60%;min-height:12px}
+ .royal-hud[data-player-audit] .hud-bottom .preview-summary .engraved-utility{min-height:27px}
+ .royal-hud[data-player-audit] .hud-bottom .turn-summary>.map-open{min-height:28px}
+ .royal-hud[data-player-audit] .hud-bottom .rollbar button{font-size:11px;padding-inline:3px}
+}

@@ -1,0 +1,44 @@
+name: Player Experience layout audit
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/ui/main.ts'
+      - 'src/ui/interface-art.ts'
+      - 'style.css'
+      - 'scripts/player-audit.mjs'
+      - '.github/workflows/player-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  layout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - width: 320
+            height: 568
+          - width: 390
+            height: 844
+          - width: 844
+            height: 390
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --no-audit --no-fund --package-lock=false
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/player-audit.mjs
+        env:
+          PLAYER_WIDTH: ${{ matrix.width }}
+          PLAYER_HEIGHT: ${{ matrix.height }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: player-${{ matrix.width }}x${{ matrix.height }}
+          path: reports/player/
