@@ -28,3 +28,17 @@ export function activatedRelics(last:TurnResult|null):string[]{
  if(!last)return [];
  return [...new Set([...(last.relicTrace??[]).filter(x=>!last.defeated||x.points!=='0'||x.valueMultiplier!=='1/1').map(x=>x.source),...(last.factorTrace??[]).filter(x=>x.amount===undefined||x.amount!==(x.op==='add'?'0/1':'1/1')).map(x=>x.source),...(last.sealTrace??[]).map(x=>x.source),...(last.growthTrace??[]).map(x=>x.source),...(last.settlementTrace??[]).map(x=>x.source)].filter(x=>/^[FS][0-9]{2,3}$/.test(x)))];
 }
+
+/** A single short presentation timeline. Actual rewards have already been committed. */
+export function rewardTiming(tier:string,encounters:number,relics:number,reduced=false){
+ const major=['victory','clear','grand','combo'].includes(tier);
+ const count=major?720:420,delay=major?180:90,relicStart=delay+count+80;
+ const visibleRelics=Math.max(0,Math.min(5,Math.floor(relics)||0));
+ const hold=encounters>0?3600:major||visibleRelics?2800:2000;
+ return {delay:reduced?0:delay,count:reduced?0:count,relicStart:reduced?0:relicStart,visibleRelics,hold,major};
+}
+export function rewardProgress(elapsed:number,delay:number,duration:number){
+ if(duration<=0)return 1;
+ const t=Math.max(0,Math.min(1,(Number.isFinite(elapsed)?elapsed-delay:0)/duration));
+ return 1-(1-t)**3;
+}

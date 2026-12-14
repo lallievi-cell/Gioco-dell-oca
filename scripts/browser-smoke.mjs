@@ -408,7 +408,7 @@ try{
   await page.waitForFunction(()=>!document.querySelector('.motion-stage'),{},{timeout:20000});
   const recovered=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');const r=load(localStorage);return {position:r.position,score:String(r.score),turns:r.turns};});
   assert.deepEqual(recovered,recoveryExpected);assert.ok(await page.locator('.playable-board').isVisible());
-  assert.equal(await page.locator('#app').getAttribute('data-journey-state'),'complete');
+  assert.equal(await page.locator('#app').getAttribute('data-journey-state'),'complete');const reward=page.locator('.reward-theatre');assert.equal(await reward.getAttribute('data-reward-art'),'laureate-v1');assert.equal(await reward.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
   // A real saved shop advances to the next chapter exactly once, with a skippable leaf.
   await page.evaluate(async()=>{const {newRun}=await import('./src/engine/run.js');const {stock}=await import('./src/engine/shop.js');const {save}=await import('./src/persist/save.js');const r=newRun('codex-turn'),x=stock(r.rng.shop,[],[]);save(localStorage,{...r,phase:'roundWon',position:63,score:r.target,completed:[r.target],shop:x.shop});});
   await page.reload();await page.locator('[data-action="resume"]').click();await page.locator('[data-action="next"]').click();

@@ -7,7 +7,7 @@ import {Soundscape,readAudio,normalizeAudio,DEFAULT_AUDIO,AUDIO_KEY} from '../au
 import type {AudioPrefs,Sound} from '../audio/sound.ts';
 import {chapterTheme} from '../audio/music.ts';
 import type {Theme} from '../audio/music.ts';
-import {turnFeedback,countAt,traceOf,activatedRelics} from './feedback.ts';
+import {turnFeedback,countAt,traceOf,activatedRelics,rewardTiming,rewardProgress} from './feedback.ts';
 import {motionBeats,beatTimeline,CUE_COPY,CUE_DETAIL,journeyPose,journeyDelta,encounterLog,journeyWatchdogMs} from './cinematic.ts';
 import {artForRound} from './board-art.ts';
 import {LESSONS,newTutorial,selectDie,ready,perform,advanceLesson} from '../tutorial/lesson.ts';
@@ -39,7 +39,7 @@ function setBoardCamera(wrap:HTMLElement,svg:SVGSVGElement,x:number,y:number){
 }
 function refreshBoardCamera(){const wrap=app.querySelector<HTMLElement>('.board-wrap'),svg=wrap?.querySelector<SVGSVGElement>('svg.board');if(!wrap||!svg)return;const pos=svg.getAttribute('data-current-position')??'0',anchor=svg.querySelector('[data-anchor="'+pos+'"]');if(anchor)setBoardCamera(wrap,svg,Number(anchor.getAttribute('data-x')),Number(anchor.getAttribute('data-y')));}
 window.addEventListener('resize',()=>{if(!motionBusy)refreshBoardCamera();});
-function syncBoard(){refreshBoardCamera();const wrap=app.querySelector<HTMLElement>('.board-wrap'),svg=wrap?.querySelector<SVGSVGElement>('svg.board');if(!wrap||!svg){gpu?.detach();return;}if((!threeMode&&(tutorial?.run??run)?.phase==='adjust')||new URLSearchParams(location.search).get('renderer')==='svg'){gpu?.detach();wrap.dataset.renderer='svg';return;}if(gpu){if(threeMode&&'reattachForModal' in gpu&&(throwOpen||(tutorial?.run??run)?.phase==='adjust')&&gpu.reattachForModal(wrap,svg))return;void gpu.sync(wrap,svg);return;}gpuLoad??=threeMode?import('./three-board.js?v=0427'):import('./pixi-scene.js');void gpuLoad.then(m=>{gpu=m;if(wrap.isConnected&&svg.isConnected)void m.sync(wrap,svg);}).catch(()=>{wrap.dataset.renderer='svg';});}
+function syncBoard(){refreshBoardCamera();const wrap=app.querySelector<HTMLElement>('.board-wrap'),svg=wrap?.querySelector<SVGSVGElement>('svg.board');if(!wrap||!svg){gpu?.detach();return;}if((!threeMode&&(tutorial?.run??run)?.phase==='adjust')||new URLSearchParams(location.search).get('renderer')==='svg'){gpu?.detach();wrap.dataset.renderer='svg';return;}if(gpu){if(threeMode&&'reattachForModal' in gpu&&(throwOpen||(tutorial?.run??run)?.phase==='adjust')&&gpu.reattachForModal(wrap,svg))return;void gpu.sync(wrap,svg);return;}gpuLoad??=threeMode?import('./three-board.js?v=0428'):import('./pixi-scene.js');void gpuLoad.then(m=>{gpu=m;if(wrap.isConnected&&svg.isConnected)void m.sync(wrap,svg);}).catch(()=>{wrap.dataset.renderer='svg';});}
 let audioPrefs:AudioPrefs=DEFAULT_AUDIO,audioOpen=false;
 try{audioPrefs=readAudio(localStorage);}catch{}
 const soundscape=new Soundscape(audioPrefs);
@@ -81,7 +81,7 @@ function showDiceScene(){
  if(new URLSearchParams(location.search).get('dice')==='flat'){transfer?.scene.dispose();host.dataset.diceRenderer='fallback';finish();return;}
  diceTimeout=window.setTimeout(()=>{if(stamp!==diceEpoch)return;host.dataset.diceError='Animation timeout';if(diceScene){try{diceScene.skip();if(host.dataset.diceSettled==='true')return;}catch{}}host.dataset.diceRenderer='fallback';diceScene?.dispose();diceScene=null;finish();},9000);
  if(transfer){diceScene=transfer.scene;try{if(diceScene.launch(data,gesture,animate,finish,diceImpact)){host.dataset.continuousThrow='true';return;}}catch(e){console.warn('Continuous launch fallback',e);}diceScene.dispose();diceScene=null;delete host.dataset.diceRenderer;}
- void import('./dice-scene.js?v=0427').then(m=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback')return;diceScene=m.mountDice(host,data,animate,finish,diceImpact,gesture);}).catch(e=>{host.dataset.diceError=String(e);console.warn('Dice import fallback',e);host.dataset.diceRenderer='fallback';finish();});
+ void import('./dice-scene.js?v=0428').then(m=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback')return;diceScene=m.mountDice(host,data,animate,finish,diceImpact,gesture);}).catch(e=>{host.dataset.diceError=String(e);console.warn('Dice import fallback',e);host.dataset.diceRenderer='fallback';finish();});
 }
 let inspectCell:number|null=null,oddsOpen=false,nextRuleOpen=false,diceGuideOpen=false,contractOpen=false;
 // Optional art manifests must never leave the startup screen waiting indefinitely.
@@ -345,20 +345,30 @@ function sourceLabel(source:string){
 function showTurnFeedback(before:Run,after:Run){
  const f=turnFeedback(before,after),shell=app.querySelector('.shell');if(!f||!shell||showHome)return;
  sound(f.tier==='victory'?'victory':f.tier==='clear'?'clear':f.tier==='lost'?'loss':f.tier==='grand'||f.tier==='combo'?'combo':'score');
- const node=document.createElement('div');node.className='turn-feedback feedback-polished feedback-'+f.tier;node.setAttribute('role','status');
+ shell.querySelector('.turn-feedback')?.remove();const node=document.createElement('div');node.className='turn-feedback feedback-polished reward-theatre feedback-'+f.tier;node.setAttribute('role','status');node.dataset.rewardArt='laureate-v1';
  const dramatic=['grand','clear','victory','combo'].includes(f.tier);
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- const relics=activatedRelics(after.last),last=after.last!,encounters=encounterLog(last.events),coinChange=after.coins-before.coins;
- node.innerHTML='<div class="feedback-caption">'+esc(f.title)+'</div><strong>+'+num(f.points)+'</strong><div class="feedback-equation"><span>'+esc(cleanFactor(last.passi))+' base</span><span>×</span><span>'+esc(cleanFactor(last.factor))+'</span></div><div class="feedback-tags">'+f.tags.map(t=>'<span>'+esc(t)+'</span>').join('')+'</div><div class="feedback-arrival">Casella '+after.position+' · '+esc(after.position===0?'Partenza':names[cellKind(after,after.position)])+'</div><div class="feedback-balance"><span>'+hudGlyph('turns')+after.turns+' lanci rimasti</span>'+(coinChange?'<span>'+hudGlyph('coins')+(coinChange>0?'+':'')+coinChange+' Ducati</span>':'')+'</div>'+(encounters.length?'<div class="feedback-encounters">'+encounters.slice(-3).map(e=>'<span>'+e.cell+' · '+esc(e.label)+'</span>').join('')+'</div>':'')+''+(relics.length?'<div class="feedback-relics">'+relics.slice(0,5).map((id,i)=>'<div class="feedback-relic" style="--reveal:'+i*75+'ms" title="'+esc(sourceLabel(id))+'">'+effectIcon(id)+'</div>').join('')+'<span>'+relics.length+' Piume e Sigilli attivati</span></div>':'')+''+(!reduced&&dramatic?'<div class="feedback-sparks" aria-hidden="true">'+Array.from({length:12},(_,i)=>'<i style="--angle:'+i*30+'deg;--delay:'+(i%3)*45+'ms"></i>').join('')+'</div>':'');
+ const relics=activatedRelics(after.last),last=after.last!,encounters=encounterLog(last.events),coinChange=after.coins-before.coins,timing=rewardTiming(f.tier,encounters.length,relics.length,reduced),reached=before.score<after.target&&after.score>=after.target;node.style.setProperty('--reward-count',timing.count+'ms');node.style.setProperty('--reward-delay',timing.delay+'ms');
+ node.innerHTML='<div class="reward-crest" aria-hidden="true">'+hudGlyph(dramatic?'score':'feather')+'</div><div class="feedback-caption">'+esc(f.title)+'</div><strong data-reward-score>+'+num(f.points)+'</strong><div class="feedback-equation"><span class="reward-base">'+esc(cleanFactor(last.passi))+' base</span><span>×</span><span class="reward-factor">'+esc(cleanFactor(last.factor))+'</span></div><div class="feedback-tags">'+f.tags.map(t=>'<span>'+esc(t)+'</span>').join('')+'</div><div class="feedback-arrival">Casella '+after.position+' · '+esc(after.position===0?'Partenza':names[cellKind(after,after.position)])+'</div><div class="feedback-balance"><span>'+hudGlyph('turns')+after.turns+' lanci rimasti</span>'+(coinChange?'<span>'+hudGlyph('coins')+(coinChange>0?'+':'')+coinChange+' Ducati</span>':'')+'</div>'+(encounters.length?'<div class="feedback-encounters">'+encounters.slice(-3).map(e=>'<span>'+e.cell+' · '+esc(e.label)+'</span>').join('')+'</div>':'')+''+(relics.length?'<div class="feedback-relics">'+relics.slice(0,timing.visibleRelics).map((id,i)=>'<div class="feedback-relic" style="--reveal:'+(timing.relicStart+i*90)+'ms" title="'+esc(sourceLabel(id))+'" aria-label="'+esc(sourceLabel(id))+'">'+effectIcon(id)+'</div>').join('')+'<span>'+relics.length+' Piume e Sigilli attivati</span></div>':'')+''+(!reduced&&dramatic?'<div class="feedback-sparks" aria-hidden="true">'+Array.from({length:12},(_,i)=>'<i style="--angle:'+i*30+'deg;--delay:'+(i%3)*45+'ms"></i>').join('')+'</div>':'');
  shell.append(node);
- const counter=shell.querySelector<HTMLElement>('[data-round-score]'),progress=shell.querySelector<HTMLElement>('.stats .progress span');
- const started=performance.now(),duration=dramatic?550:280;
- if(counter&&!reduced){
-  counter.textContent=num(f.from);
-  const tick=(now:number)=>{if(!counter.isConnected)return;const p=Math.min(1,Math.max(0,(now-started)/duration));const value=countAt(f.from,f.to,1-(1-p)**3);counter.textContent=num(value);if(progress){const pct=Number(value>=after.target?100n:value*100n/after.target);progress.style.width=pct+'%';progress.parentElement?.setAttribute('aria-valuenow',String(pct));}if(p<1)requestAnimationFrame(tick);};
-  requestAnimationFrame(tick);
- }
- setTimeout(()=>node.remove(),encounters.length?3200:dramatic?2300:1700);
+ const counter=shell.querySelector<HTMLElement>('[data-round-score]'),progress=shell.querySelector<HTMLElement>('.stats .progress span'),score=node.querySelector<HTMLElement>('[data-reward-score]'),stats=shell.querySelector<HTMLElement>('.stats');
+ // One count-up, driven only by the committed result. Screen readers get the final result,
+ // not dozens of intermediate live announcements. The card never captures touches.
+ node.setAttribute('aria-label',f.title+' · '+num(f.points)+' punti · '+after.turns+' lanci rimasti');
+ if(!reduced){
+  const started=performance.now();
+  if(counter)counter.textContent=num(f.from);if(score){score.textContent='+0';score.setAttribute('aria-hidden','true');}
+  const tick=(now:number)=>{
+   if(!node.isConnected)return;
+   const p=rewardProgress(now-started,timing.delay,timing.count),value=countAt(f.from,f.to,p);
+   if(counter?.isConnected)counter.textContent=num(value);
+   if(score)score.textContent='+'+num(countAt(0n,f.points,p));
+   if(progress?.isConnected){const pct=Number(value>=after.target?100n:value*100n/after.target);progress.style.width=pct+'%';progress.parentElement?.setAttribute('aria-valuenow',String(pct));}
+   if(p<1)requestAnimationFrame(tick);
+   else{node.dataset.rewardSettled='true';stats?.classList.add('reward-settled');if(reached)stats?.classList.add('reward-threshold');}
+  };requestAnimationFrame(tick);
+ }else node.dataset.rewardSettled='true';
+ setTimeout(()=>{node.remove();stats?.classList.remove('reward-settled','reward-threshold');},timing.hold);
 }
 function cleanFactor(x:string){return formatFactor(x).replace(/,00$/,'').replace(/(,\d)0$/,'$1');}
 function effectIcon(source:string){
@@ -413,7 +423,7 @@ function bindForgePreview(){
  const stamp=diceEpoch,index=forgeMode==='face'?forgeIndex:0,faces=[...die.faces];if(forgeMode==='face')faces[index]=run.shop.faceOffers[forgeOffer];
  const material=forgeMode==='material'?run.shop.materialOffers[forgeMat]:die.material;
  const data=[{id,faces,index,material}];
- void import('./dice-scene.js?v=0427').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
+ void import('./dice-scene.js?v=0428').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
 }
 function forgeView(r:Run){
  const s=r.shop!,available=Object.keys(r.bag.dice).filter(id=>!r.bag.destroyed.includes(id)&&!r.bag.dice[id].loan);
@@ -459,10 +469,10 @@ function talismanBar(r:Run,phase:'PREP'|'ADJUST'){
 }
 function talismanFeedback(id:TalismanId){
  sound('talisman');
- if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
- const node=document.createElement('div');node.className='talisman-feedback';node.setAttribute('role','status');
- node.innerHTML=talismanImage(id,'talisman-flash-art')+'<span><strong>'+esc(talisman(id).name)+'</strong><small>Attivato</small></span>';
- app.querySelector('.shell')?.append(node);node.addEventListener('animationend',()=>node.remove(),{once:true});setTimeout(()=>node.remove(),1600);
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const node=document.createElement('div');node.className='talisman-feedback talisman-polished'+(reduced?' talisman-static':'');node.setAttribute('role','status');
+ node.innerHTML=talismanImage(id,'talisman-flash-art')+'<span><small>TALISMANO CONSUMATO</small><strong>'+esc(talisman(id).name)+'</strong><small>Effetto applicato</small></span>';
+ app.querySelector('.shell')?.append(node);setTimeout(()=>node.remove(),2000);
 }
 function talismanModal(r:Run,id:TalismanId){
  const f=talisman(id);
@@ -505,7 +515,7 @@ function bindThrowPad(){
  const stamp=diceEpoch,data=ids.map(id=>({id,faces:active.bag.dice[id].faces,index:0,material:active.bag.dice[id].material}));
  const label=pad.querySelector<HTMLElement>('.throw-label')!;
  let pointer=-1,samples:SwipeSample[]=[],travel=0,held:HoldInput|null=null;
- void import('./dice-scene.js?v=0427').then(m=>{if(stamp===diceEpoch&&host.isConnected){diceScene=m.mountDice(host,data,false,()=>{},()=>{},undefined,true);if(held)diceScene.hold(held);}}).catch(()=>{});
+ void import('./dice-scene.js?v=0428').then(m=>{if(stamp===diceEpoch&&host.isConnected){diceScene=m.mountDice(host,data,false,()=>{},()=>{},undefined,true);if(held)diceScene.hold(held);}}).catch(()=>{});
  const update=(e:PointerEvent)=>{
   const last=samples.at(-1),at=e.timeStamp;if(last)travel+=Math.hypot(e.clientX-last.x,e.clientY-last.y);
   samples.push({x:e.clientX,y:e.clientY,at});while(samples.length>3&&(at-samples[0].at>1000||samples.length>64))samples.shift();
@@ -614,10 +624,10 @@ function royalInterface(){
 function render(){
  if(chapterSkip)chapterSkip();clearDiceScene();const theme=audioTheme();soundscape.setTheme(theme);app.dataset.audioTheme=theme;
  if(tutorial||tutorialFinished){app.innerHTML=tutorialView();if(throwOpen)app.querySelector('.shell')?.insertAdjacentHTML('beforeend',throwDialog());syncBoard();showDiceScene();bindThrowPad();return;}
- let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.42.7</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
+ let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.42.8</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
  if(error)body+='<div class="error" role="alert">'+esc(error)+'</div>';
  if(showHome||!run){
-  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.42.7</span></footer></section>';
+  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.42.8</span></footer></section>';
  }else{
   const r=run;body+='<div class="mini pawn-run-label">'+(portraitIds.has(pawnOf(r))?portrait(pawnOf(r),'pawn-hud'):'')+esc(pawn(pawnOf(r)).name)+' · '+(r.mode==='daily'?'Giornaliera locale, non classificata':r.mode==='challenge'?'Sfida '+r.challengeId:r.mode==='endless'?'Endless':'Piumaggio '+levelOf(r))+'</div>'+stats(r)+feathers(r);
   if(r.phase==='roundWon')body+=shopView(r);
