@@ -15,7 +15,7 @@ let environment:T.WebGLRenderTarget|null=null,ambientRaf=0,ambient:T.Points|null
 const imageCache=new Map<string,HTMLImageElement>(),sceneTextures=new Map<string,T.Texture>();
 let cameraMode:CameraMode='overview',cameraX=260,cameraY=210,cameraRaf=0,cameraMoving=false;
 let waterShaders:T.ShaderMaterial[]=[],pawnBody:T.Group|null=null,pawnHeading=0;let reducedMotion=false;
-let pawnLegs:T.Group[]=[],pawnWings:T.Group[]=[],stride=0,glowMeshes:T.Mesh[]=[],destinationGlow:T.MeshBasicMaterial|null=null,arrivalGlow:T.MeshBasicMaterial|null=null;
+let pawnLegs:T.Group[]=[],pawnWings:T.Group[]=[],pawnArms:T.Group[]=[],stride=0,glowMeshes:T.Mesh[]=[],destinationGlow:T.MeshBasicMaterial|null=null,arrivalGlow:T.MeshBasicMaterial|null=null;
 let celebration:T.Group|null=null,celebrationRing:T.Mesh|null=null,celebrationSparks:T.InstancedMesh|null=null,celebrationStart=-1,celebrationColor=0xffdb94;
 const burstColors:Record<Cue,number>={step:0xffdb94,goose:0xf9df9c,bounce:0xf4a66e,portal:0xa1d8e6,resurrection:0xc2b1ff,garden:0xffe6a3,seal:0x9fe5c8,danger:0xe98b78};
 const world=(x:number,y:number,height=0)=>new T.Vector3((x-BOARD_WIDTH/2)/40,height,(y-BOARD_HEIGHT/2)/40);
@@ -308,40 +308,40 @@ function characterBody(id:number,stone:T.Material,brass:T.Material,dark:T.Materi
  const g=new T.Group(),cloak=mat([0x294e55,0x773f3d,0x514e6e,0x6a7449,0x474747,0x9b6c3e][id-1]??0x294e55,.03,.7);
  const leather=mat(0x513527,0,.84),skin=mat(0xc5a17e,0,.75),linen=mat(0xe4d3b3,0,.86),steel=mat(0x65706d,.6,.4);
  if(id===1){
-  sphere(g,linen,.19,-.045,.43,0,1.12,.73,.85);
+  sphere(g,linen,.19,-.045,.43,0,1.12,.73,.85);const tail=sphere(g,linen,.089,-.213,.475,0,1.18,.38,.72);tail.rotation.z=.39;
   tube(g,linen,[[.045,.44,0],[.15,.53,0],[.12,.68,0],[.16,.73,0]],.064);
   sphere(g,linen,.083,.19,.74,0,1.05,.82,.82);sphere(g,brass,.05,.285,.72,0,1.5,.4,.7);
   for(const z of [-.125,.125]){sphere(g,dark,.012,.20,.759,z*.48);}
-  torus(g,cloak,.069,.015,.11,.61,0);compact(g);
-  for(const z of [-.125,.125]){const wing=new T.Group();const v=sphere(wing,linen,.13,-.035,0,0,1.32,.42,.42);v.rotation.z=.24;compact(wing);wing.position.set(-.05,.46,z);g.add(wing);pawnWings.push(wing);}
-  for(const z of [-.058,.058]){const leg=new T.Group();cylinder(leg,brass,.021,.12,0,-.045,0);box(leg,brass,.105,.024,.075,.03,-.10,0);compact(leg);leg.position.set(-.015,.355,z);g.add(leg);pawnLegs.push(leg);}return g;
+  torus(g,cloak,.069,.015,.11,.61,0);sphere(g,brass,.023,.163,.605,0,.6,1,.85);compact(g);
+  for(const z of [-.125,.125]){const wing=new T.Group();const v=sphere(wing,linen,.13,-.035,0,0,1.32,.42,.42);v.rotation.z=.24;for(let j=0;j<4;j++){const plume=sphere(wing,linen,.071,-.055-j*.025,-.012+j*.013,Math.sign(z)*.028,1.12,.22,.33);plume.rotation.z=.28+j*.10;}compact(wing);wing.position.set(-.05,.46,z);g.add(wing);pawnWings.push(wing);}
+  for(const z of [-.058,.058]){const leg=new T.Group();cylinder(leg,brass,.021,.12,0,-.045,0);sphere(leg,brass,.049,.033,-.10,0,1.18,.24,.77);compact(leg);leg.position.set(-.015,.355,z);g.add(leg);pawnLegs.push(leg);}return g;
  }
- const coat=cylinder(g,cloak,.163,.30,0,.465,0,.104);coat.rotation.y=.18;
+ const coat=cylinder(g,cloak,id===5?.177:.151,.25,0,.443,0,.105);coat.rotation.y=.18;sphere(g,cloak,.105,0,.563,0,1.20,.62,.80);
  cylinder(g,leather,.108,.043,0,.52,0);box(g,brass,.057,.044,.024,0,.52,.109);
- sphere(g,skin,.081,0,.684,0,.86,1.05,.86);sphere(g,skin,.02,0,.677,.072,1,.75,1.2);
- for(const x of [-.11,.11]){const arm=sphere(g,cloak,.054,x,.54,0,.75,1.6,.85);arm.rotation.z=x>0?.25:-.25;sphere(g,skin,.032,x,.455,.027);}
- for(const x of [-.028,.028])sphere(g,dark,.009,x,.695,.063);
+ cylinder(g,linen,.062,.032,0,.620,0);sphere(g,skin,.081,0,.684,0,.86,1.05,.86);sphere(g,skin,.02,0,.677,.072,1,.75,1.2);
+ const arms:T.Group[]=[];for(const sign of [-1,1]){const arm=new T.Group();sphere(arm,cloak,.050,0,-.04,0,.78,1.45,.84);cylinder(arm,id===3?steel:leather,.034,.027,0,-.105,0);sphere(arm,skin,.029,0,-.133,.018,.8,1,.88);arms.push(arm);}const left=arms[0],right=arms[1];
+ for(const x of [-.028,.028])sphere(g,dark,.009,x,.695,.063);if(id!==5){sphere(g,leather,.078,0,.726,-.025,.91,.65,.82);for(let i=0;i<3;i++)sphere(g,brass,.009,0,.445+i*.028,.124);}
  if(id===2){ // Baro: broad hat, plume and a marked die.
   cylinder(g,leather,.166,.024,0,.753,0);cylinder(g,cloak,.093,.09,0,.80,0,.072);torus(g,brass,.083,.012,0,.773,0);
   const feather=sphere(g,linen,.048,-.10,.86,-.015,.4,2.1,.4);feather.rotation.z=.45;
-  box(g,linen,.075,.075,.075,.15,.46,.06);
+  const die=box(right,linen,.073,.073,.073,.008,-.15,.067);die.rotation.y=.36;sphere(right,brass,.012,.008,-.111,.067,1,.23,1);
  }else if(id===3){ // Galeotto: prisoner's linen, cuffs and iron chain.
   for(let i=0;i<3;i++)torus(g,linen,.13-i*.009,.019,0,.40+i*.063,0);
-  cylinder(g,steel,.086,.055,0,.75,0);for(const x of [-.135,.135])torus(g,steel,.041,.013,x,.45,.025);
-  for(let j=0;j<4;j++){const link=torus(g,steel,.032,.008,-.11+j*.045,.32,.11);link.rotation.x=j%2?Math.PI/2:0;}
+  cylinder(g,steel,.086,.055,0,.75,0);for(const arm of arms)torus(arm,steel,.035,.009,0,-.12,0);
+  for(let j=0;j<4;j++){const link=torus(left,steel,.025,.007,0,-.154-j*.034,.026);link.rotation.x=j%2?Math.PI/2:0;}
  }else if(id===4){ // Mastro Artigiano: apron, cap and hammer.
-  box(g,leather,.17,.22,.025,0,.42,.129);cylinder(g,linen,.11,.04,0,.754,0);sphere(g,cloak,.083,0,.77,0,1,.55,1);
-  const handle=box(g,leather,.032,.25,.034,.165,.49,.035);handle.rotation.z=-.17;box(g,steel,.13,.063,.071,.18,.61,.035);
+  box(g,leather,.17,.22,.025,0,.42,.129);box(g,linen,.102,.056,.016,0,.405,.148);for(const x of [-.049,.049])box(g,brass,.012,.112,.014,x,.542,.097);cylinder(g,linen,.11,.04,0,.754,0);sphere(g,cloak,.083,0,.77,0,1,.55,1);
+  box(right,leather,.026,.228,.027,.02,-.071,.048);box(right,steel,.118,.053,.062,.02,.032,.048);box(right,brass,.025,.051,.064,.02,.032,.048);
  }else if(id===5){ // Becchino: hood, lantern and spade.
   sphere(g,dark,.118,0,.71,-.029,1,1.15,.94);sphere(g,skin,.059,0,.69,.062,.76,1,.55);
-  box(g,leather,.026,.55,.026,.19,.48,-.025);const spade=box(g,steel,.10,.135,.026,.19,.26,-.025);spade.rotation.z=.08;
-  box(g,brass,.085,.115,.08,-.16,.39,.04);box(g,mat(0xffc56c,.05,.4),.065,.07,.085,-.16,.39,.04);
+  sphere(g,dark,.154,0,.506,-.052,1.05,1.08,.56);box(right,leather,.023,.42,.023,.014,-.085,.024);const spade=box(right,steel,.091,.115,.024,.014,-.27,.024);spade.rotation.z=.07;
+  box(left,brass,.076,.019,.071,0,-.155,.03);box(left,brass,.076,.019,.071,0,-.236,.03);box(left,mat(0xffc56c,.05,.4),.049,.070,.050,0,-.195,.03);for(const x of [-.032,.032])for(const z of [.002,.058])box(left,brass,.009,.08,.009,x,-.195,z);
  }else{ // Alchimista: cowl, vial and travelling satchel.
   const hat=mesh(new T.ConeGeometry(.135,.16,18),cloak,0,.81,-.015);hat.rotation.z=-.13;g.add(hat);cylinder(g,brass,.128,.021,0,.748,0);
   box(g,leather,.115,.13,.065,-.145,.40,-.05);const glass=mat(0x62bda6,.12,.22);
-  sphere(g,glass,.064,.148,.44,.044,.78,1.08,.78);cylinder(g,glass,.026,.075,.148,.51,.044);cylinder(g,brass,.029,.024,.148,.56,.044);
+  sphere(right,glass,.056,0,-.148,.059,.78,1.08,.78);cylinder(right,glass,.021,.057,0,-.081,.059);cylinder(right,brass,.024,.018,0,-.047,.059);
  }
- compact(g);for(const x of [-.069,.069]){const leg=new T.Group();box(leg,leather,.085,.12,.12,0,-.055,0);box(leg,dark,.092,.045,.15,0,-.11,.025);compact(leg);leg.position.set(x,.38,.025);g.add(leg);pawnLegs.push(leg);}return g;
+ compact(g);arms.forEach((arm,i)=>{compact(arm);arm.position.set((i?1:-1)*.117,.578,0);arm.rotation.z=(i?1:-1)*.23;g.add(arm);pawnArms.push(arm);});for(const x of [-.069,.069]){const leg=new T.Group();cylinder(leg,leather,.038,.11,0,-.047,0,.044);sphere(leg,dark,.056,0,-.108,.033,.81,.45,1.28);compact(leg);leg.position.set(x,.38,.025);g.add(leg);pawnLegs.push(leg);}return g;
 }
 function presentation(root:T.Group,art:BoardArt,brass:T.Material,wood:T.Material){
  const table=new T.MeshStandardMaterial({color:new T.Color(art.sky).multiplyScalar(.43),roughness:.96});
@@ -375,7 +375,7 @@ function atmosphere(root:T.Group,art:BoardArt){
 function disposeScene(){
  const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(),textures=new Set<T.Texture>();
  scene?.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.Sprite||o instanceof T.Points){if(o instanceof T.Mesh||o instanceof T.Points)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);for(const key of ['map','bumpMap','roughnessMap'] as const){const tex=(m as T.MeshStandardMaterial)[key];if(tex instanceof T.Texture)textures.add(tex);}}}});
- sceneTextures.clear();textures.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());geometries.forEach(x=>x.dispose());scene=null;pawn=null;pawnBody=null;camera=null;fx=null;ambient=null;waterShaders=[];celebration=null;celebrationRing=null;celebrationSparks=null;pawnLegs=[];pawnWings=[];glowMeshes=[];destinationGlow=null;arrivalGlow=null;picks=[];
+ sceneTextures.clear();textures.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());geometries.forEach(x=>x.dispose());scene=null;pawn=null;pawnBody=null;camera=null;fx=null;ambient=null;waterShaders=[];celebration=null;celebrationRing=null;celebrationSparks=null;pawnLegs=[];pawnWings=[];pawnArms=[];glowMeshes=[];destinationGlow=null;arrivalGlow=null;picks=[];
 }
 export function detach(){revision++;cancelAnimationFrame(raf);cancelAnimationFrame(ambientRaf);cancelAnimationFrame(cameraRaf);cameraMoving=false;animating=false;observer?.disconnect();observer=null;host?.classList.remove('three-ready');if(host?.dataset.renderer==='three-webgl')host.dataset.renderer='svg';renderer?.domElement.remove();disposeScene();host=null;source=null;}
 function targetCamera(){
@@ -465,14 +465,14 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   const p=points[current]??points[0];pawn.position.copy(world(p.x,p.y));if(!current)groundAura(root,arrivalGlow,p.x,p.y,.45);stride=0;
   if(!glowMeshes.some(m=>m.material===destinationGlow))destinationGlow.dispose();if(!glowMeshes.some(m=>m.material===arrivalGlow))arrivalGlow.dispose();if(!glowMeshes.length)glowTex.dispose();
   fx=mesh(new T.TorusGeometry(.32,.021,8,28),new T.MeshBasicMaterial({color:0xffe6a1,transparent:true,opacity:.85}));fx.rotation.x=-Math.PI/2;fx.visible=false;root.add(fx);createCelebration(root);
-  wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';wrap.dataset.meshCells=String(svg.querySelectorAll('.atlas-cell').length);wrap.dataset.decorations=String(decorationCount);wrap.dataset.artTheme=art.name;wrap.dataset.presentation='engraved';wrap.dataset.surfaceArt='atlas-materials-v2';wrap.dataset.landmarkArt='collector-v1';wrap.dataset.landmarkCount=String(landmarkCount);wrap.dataset.landmarkTypes=String(landmarkTypes.size);wrap.dataset.pavingStones=String(roadCount);wrap.dataset.articulatedParts=String(pawnLegs.length+pawnWings.length);wrap.dataset.destinationLights=String(glowMeshes.length);wrap.dataset.scenicSites=String(sites.length);wrap.dataset.scenicKind=sites[0]?.kind??'none';wrap.dataset.pawnModel='P0'+id;wrap.dataset.sceneRevision=String(stamp);wrap.dataset.artSurfaces=String(artCount);wrap.dataset.artTextures=String(loaded.size);atmosphere(root,art);renderer.shadowMap.needsUpdate=true;
+  wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';wrap.dataset.meshCells=String(svg.querySelectorAll('.atlas-cell').length);wrap.dataset.decorations=String(decorationCount);wrap.dataset.artTheme=art.name;wrap.dataset.presentation='engraved';wrap.dataset.surfaceArt='atlas-materials-v2';wrap.dataset.landmarkArt='collector-v1';wrap.dataset.landmarkCount=String(landmarkCount);wrap.dataset.landmarkTypes=String(landmarkTypes.size);wrap.dataset.pavingStones=String(roadCount);wrap.dataset.articulatedParts=String(pawnLegs.length+pawnWings.length+pawnArms.length);wrap.dataset.pawnArt='travellers-v2';wrap.dataset.destinationLights=String(glowMeshes.length);wrap.dataset.scenicSites=String(sites.length);wrap.dataset.scenicKind=sites[0]?.kind??'none';wrap.dataset.pawnModel='P0'+id;wrap.dataset.sceneRevision=String(stamp);wrap.dataset.artSurfaces=String(artCount);wrap.dataset.artTextures=String(loaded.size);atmosphere(root,art);renderer.shadowMap.needsUpdate=true;
   cameraMode=wrap.dataset.camera==='cinema'?'cinema':wrap.dataset.camera==='focus'?'focus':'overview';cameraX=p.x;cameraY=p.y;focus=cameraMode!=='overview';observer=new ResizeObserver(size);observer.observe(wrap);const shell=wrap.closest('.immersive-shell');for(const el of shell?.querySelectorAll('.hud-top,.hud-bottom')??[])observer.observe(el);size();
  }catch(e){console.warn('Three board fallback',e);detach();wrap.dataset.renderer='svg';}
 }
 export function active(svg:SVGSVGElement){return source===svg&&!!pawn&&host?.dataset.renderer==='three-webgl';}
 function idOffset(){return host?.dataset.pawnModel==='P01'?Math.PI/2:0;}
 export function move(x:number,y:number,alpha:number,hop:number,burst:boolean){
- if(!pawn)return;if(renderer)renderer.shadowMap.needsUpdate=true;const p=world(x,y+11+hop,hop*.075);if(pawnBody){const dx=p.x-pawn.position.x,dz=p.z-pawn.position.z;const travel=Math.hypot(dx,dz);if(travel>.003){const heading=Math.atan2(dx,dz),delta=Math.atan2(Math.sin(heading-pawnHeading),Math.cos(heading-pawnHeading));pawnHeading+=delta*.38;stride+=travel*19;}pawnBody.rotation.y=pawnHeading-(idOffset());const gait=reducedMotion?0:Math.sin(stride)*.35;for(let i=0;i<pawnLegs.length;i++){pawnLegs[i].rotation.x=0;pawnLegs[i].rotation.z=0;if(idOffset())pawnLegs[i].rotation.z=gait*(i?1:-1);else pawnLegs[i].rotation.x=gait*(i?1:-1);}for(let i=0;i<pawnWings.length;i++)pawnWings[i].rotation.x=(i?1:-1)*Math.min(.7,hop*.035)*(reducedMotion?0:1);pawnBody.position.y=reducedMotion?0:Math.abs(Math.sin(stride))*.017;}pawn.position.copy(p);pawn.scale.setScalar(Math.max(.8,alpha));if(fx){fx.position.copy(p);fx.position.y=.28;fx.visible=burst;}if(focus){cameraX=x;cameraY=y+11+hop;updateCamera();}else draw();
+ if(!pawn)return;if(renderer)renderer.shadowMap.needsUpdate=true;const p=world(x,y+11+hop,hop*.075);if(pawnBody){const dx=p.x-pawn.position.x,dz=p.z-pawn.position.z;const travel=Math.hypot(dx,dz);if(travel>.003){const heading=Math.atan2(dx,dz),delta=Math.atan2(Math.sin(heading-pawnHeading),Math.cos(heading-pawnHeading));pawnHeading+=delta*.38;stride+=travel*19;}pawnBody.rotation.y=pawnHeading-(idOffset());const gait=reducedMotion?0:Math.sin(stride)*.35;for(let i=0;i<pawnLegs.length;i++){pawnLegs[i].rotation.x=0;pawnLegs[i].rotation.z=0;if(idOffset())pawnLegs[i].rotation.z=gait*(i?1:-1);else pawnLegs[i].rotation.x=gait*(i?1:-1);}for(let i=0;i<pawnWings.length;i++)pawnWings[i].rotation.x=(i?1:-1)*Math.min(.7,hop*.035)*(reducedMotion?0:1);for(let i=0;i<pawnArms.length;i++){pawnArms[i].rotation.x=-gait*(i?1:-1)*.52;pawnArms[i].rotation.z=(i?1:-1)*(.23+Math.min(.11,hop*.007)*(reducedMotion?0:1));}pawnBody.position.y=reducedMotion?0:Math.abs(Math.sin(stride))*.017;}pawn.position.copy(p);pawn.scale.setScalar(Math.max(.8,alpha));if(fx){fx.position.copy(p);fx.position.y=.28;fx.visible=burst;}if(focus){cameraX=x;cameraY=y+11+hop;updateCamera();}else draw();
 }
 export function animate(duration:number,update:(p:number)=>void){
  cancelAnimationFrame(raf);animating=true;const start=performance.now();let stopped=false;const tick=(now:number)=>{if(stopped)return;const p=Math.max(0,Math.min(1,(now-start)/duration));update(p);if(p<1&&!stopped)raf=requestAnimationFrame(tick);else animating=false;};raf=requestAnimationFrame(tick);return ()=>{stopped=true;animating=false;cancelAnimationFrame(raf);};

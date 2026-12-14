@@ -57,3 +57,6 @@ Reauthored 256px procedural surface maps with layered mineral weathering, wood g
 
 ## Alpha 0.40.1 — Collector's landmarks
 Rebuilt all eight miniature types: sculpted goose with layered feathers, masonry bridge, timber inn with glowing-tone brass window insets, stone well and pulley, hedge maze with central marker, crenellated prison, skeletal memorial and garden gateway with faceted finial. Existing chapter materials reused and static meshes compacted by material. Refined six pawns' shared collectible plinth. No added lights, particles, render contexts, game rules or dice physics. Landmarks have more geometry than before; performance and artistic appearance still require device verification. Regression checks landmark count and art revision.
+
+## Alpha 0.40.2 — Travellers character pass
+Refined all six procedural characters: layered goose feathers, coat and shoulder silhouettes, decorated die, prison restraints, apron and hammer, hood and lantern, alchemist flask. Human arms and held accessories now swing with gait; reduced-motion respected. Static body and each rigid limb compacted by material. No physics or save changes, no added render contexts. Native visual and performance review pending; automated marker assertion covers the default goose, not every unlocked pawn.
