@@ -166,3 +166,14 @@ test('eight unique scenic landmarks fit their existing clearings without blockin
  }
  assert.equal(vistaForRound(NaN),CHAPTER_VISTAS[0]);assert.equal(vistaForRound(999),CHAPTER_VISTAS[7]);
 });
+
+import {BOTANICAL_PROFILES,botanicalForRound,botanicalMesh} from '../src/ui/board-art.ts';
+test('eight botanical prototypes have finite coloured triangles and a bounded footprint',()=>{
+ assert.equal(BOTANICAL_PROFILES.length,8);assert.equal(new Set(BOTANICAL_PROFILES.map(p=>p.name)).size,8);
+ for(let round=1;round<=8;round++){const p=botanicalForRound(round),m=botanicalMesh(p);assert.deepEqual(m,botanicalMesh(p));assert.ok(m.triangles>10&&m.triangles<=100);assert.equal(m.positions.length,m.pigments.length*3);
+ for(let i=0;i<m.positions.length;i+=3){const [x,y,z]=m.positions.slice(i,i+3);assert.ok(Math.hypot(x,z)<=.10&&y>=0&&y<=.17);}
+ assert.ok(m.pigments.every(c=>Number.isInteger(c)&&c>=0&&c<=0xffffff));}
+});
+test('botanical layout reserves the actual number plaque positions on both routes',()=>{
+ for(const mirror of [false,true])for(let round=1;round<=8;round++){const points=routePoints(mirror),route=routeSamples(points),labels=numberPlaques(points),sites=scenicSites(route,round),p=vegetationLayout(route,sites,biomeForRound(round),labels);assert.ok(p.trees.length>10&&p.understory.length>0);for(const q of [...p.trees,...p.understory])assert.ok(labels.every(l=>Math.hypot(q.x-l.x,q.y-l.y)>=q.radius+7));}
+});

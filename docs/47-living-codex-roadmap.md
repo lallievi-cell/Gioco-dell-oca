@@ -47,3 +47,5 @@ Atomic versioned changes, preserve existing game and saves, no unrelated rendere
 
 ## Phase 3 — Living Worlds
 0.44.9 Living Worlds I: eight distinct authored scenic architecture sets, one per chapter in the first existing clearing only. Other vignettes retain their own botanical features. Normalized local dimensions, maximum 18 primitives, conservative planar footprint <=65% of clearing radius, <=1000 estimated triangles per landmark, merged into existing scenic material batches; no new light, texture, pass or game cell. Tests cover mirrored routes, all number plaques and geometry limits; actual visual and mobile acceptance pending.
+
+0.45.0 Living Worlds II: eight chapter-specific coloured botanical prototypes replace generic understory blades, with fern fronds, reed heads, fungi, crystals, silver leaves and flowers. One existing instanced material batch, <=100 triangles per prototype, no new texture or light; actual plaque coordinates become protected in deterministic planting. Unit tests cover footprint, triangle budget, colour data and both mirrored routes. Native visual and full mobile acceptance remain open.

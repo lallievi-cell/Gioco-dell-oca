@@ -201,3 +201,6 @@ Resource lifecycle cleanup for all used material maps and cached encounter textu
 
 ## Alpha 0.44.9 — Living Worlds I
 Eight handcrafted chapter vistas: sun gate, emerald pergola, silver pavilion, amber watchtower, mist cairn, cinder forge, lunar observatory and stellar altar. One primary clearing per chapter, existing material batches and pop-up animation; other clearings retain previous features. Bounded geometry, no new textures/lights or gameplay changes. Unit tests and browser markers; device acceptance pending.
+
+## Alpha 0.45.0 — Living Worlds II
+Authored botanical silhouettes and face pigments for each chapter, using the existing instanced understory batch. Reserve number plaques during planting, keep the same density ceilings, preserve route and gameplay. No extra light, texture or draw batch. Test finite geometry and clearance. Visual acceptance pending.

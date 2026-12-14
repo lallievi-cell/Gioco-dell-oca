@@ -139,7 +139,7 @@ export function turningLeaf(u:number,progress:number,width:number):readonly [num
 /** Deterministic decorative planting, independent of the run RNG.
  * The radius is a conservative planar footprint in route coordinates. */
 export type Planting=Readonly<{x:number;y:number;scale:number;angle:number;radius:number;variant:number}>;
-export function vegetationLayout(route:readonly {x:number;y:number}[],sites:readonly ScenicSite[],biome:Biome){
+export function vegetationLayout(route:readonly {x:number;y:number}[],sites:readonly ScenicSite[],biome:Biome,labels:readonly {x:number;y:number}[]=[]){
  let state=biome.seed;const rnd=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
  const trees:Planting[]=[],understory:Planting[]=[];
  function place(out:Planting[],limit:number,small:boolean){
@@ -148,6 +148,7 @@ export function vegetationLayout(route:readonly {x:number;y:number}[],sites:read
    const x=27+rnd()*466,y=27+rnd()*366;
    if(x-radius<18||x+radius>502||y-radius<18||y+radius>402)continue;
    if(route.some(p=>Math.hypot(p.x-x,p.y-y)<20+radius)||sites.some(p=>Math.hypot(p.x-x,p.y-y)<p.radius+radius+7))continue;
+   if(labels.some(p=>Math.hypot(p.x-x,p.y-y)<radius+7))continue;
    if(out.some(p=>Math.hypot(p.x-x,p.y-y)<p.radius+radius+2))continue;
    if(small&&trees.some(p=>Math.hypot(p.x-x,p.y-y)<p.radius*.62+radius))continue;
    out.push({x,y,scale,angle:rnd()*Math.PI*2,radius,variant:Math.floor(rnd()*3)});
@@ -322,3 +323,54 @@ export const CHAPTER_VISTAS:readonly Readonly<{name:string;parts:readonly VistaP
 ];
 export function vistaForRound(round:number){return CHAPTER_VISTAS[Math.max(0,Math.min(7,Math.floor(Number.isFinite(round)?round:1)-1))];}
 export function vistaFootprint(p:VistaPart){return Math.hypot(p.x,p.z)+(p.shape==='column'?p.w/2:Math.hypot(p.w,p.d)/2);}
+
+/** Small botanical sculptures in the original understory instance batch.
+ * Every prototype fits a .10 world-unit radius at unit scale; colours are
+ * per-face pigments, not extra materials, textures or lights. */
+export type BotanicalProfile=Readonly<{name:string;form:'grass'|'fern'|'reed'|'mushroom'|'heather'|'crystal'|'silver'|'flower';leaf:number;tip:number;flower:number;height:number}>;
+export const BOTANICAL_PROFILES:readonly BotanicalProfile[]=[
+ {name:'meadow-daisies',form:'flower',leaf:0x80945c,tip:0xbacb7e,flower:0xf5dfaa,height:.105},
+ {name:'emerald-ferns',form:'fern',leaf:0x4c8056,tip:0x9dbb72,flower:0xc9dba1,height:.12},
+ {name:'marsh-reeds',form:'reed',leaf:0x718e77,tip:0xa9c1a8,flower:0xd9d3a9,height:.14},
+ {name:'amber-fungi',form:'mushroom',leaf:0x9a7652,tip:0xe1bb79,flower:0xb96c48,height:.105},
+ {name:'alpine-heather',form:'heather',leaf:0x6f8580,tip:0xabc4b8,flower:0xc9b3c9,height:.095},
+ {name:'cinder-shards',form:'crystal',leaf:0x675c58,tip:0xc18a58,flower:0xe9a46c,height:.115},
+ {name:'silver-leaves',form:'silver',leaf:0x929eae,tip:0xc8d4e5,flower:0xe4ddf0,height:.12},
+ {name:'stellar-blossoms',form:'flower',leaf:0x779c77,tip:0xb1cf91,flower:0xf2e5ad,height:.125}
+];
+export function botanicalForRound(round:number){return BOTANICAL_PROFILES[Math.max(0,Math.min(7,Math.floor(Number.isFinite(round)?round:1)-1))];}
+type BotanicalPoint=readonly [number,number,number];
+export function botanicalMesh(profile:BotanicalProfile){
+ const positions:number[]=[],pigments:number[]=[];
+ const tri=(a:BotanicalPoint,b:BotanicalPoint,c:BotanicalPoint,color:number)=>{positions.push(...a,...b,...c);pigments.push(color,color,color);};
+ const blade=(x:number,z:number,a:number,h:number,bend:number,w:number)=>{
+  const dx=Math.cos(a),dz=Math.sin(a),sx=-dz*w,sz=dx*w;
+  const left:BotanicalPoint=[x+sx,0,z+sz],right:BotanicalPoint=[x-sx,0,z-sz],mid:BotanicalPoint=[x+dx*bend*.42,h*.58,z+dz*bend*.42],tip:BotanicalPoint=[x+dx*bend,h,z+dz*bend];
+  tri(left,right,mid,profile.leaf);tri(left,mid,tip,profile.tip);tri(mid,right,tip,profile.leaf);
+ };
+ const diamond=(x:number,y:number,z:number,r:number,h:number,color:number)=>{
+  const top:BotanicalPoint=[x,y+h,z],bottom:BotanicalPoint=[x,y,z];
+  for(let i=0;i<4;i++){const a=i*Math.PI/2,b=(i+1)*Math.PI/2,p:BotanicalPoint=[x+r*Math.cos(a),y+h*.35,z+r*Math.sin(a)],q:BotanicalPoint=[x+r*Math.cos(b),y+h*.35,z+r*Math.sin(b)];tri(top,p,q,color);tri(bottom,q,p,profile.leaf);}
+ };
+ const flower=(x:number,z:number,h:number,r:number)=>{
+  blade(x,z,0,h,0,.005);blade(x,z,Math.PI/2,h,0,.005);
+  for(let i=0;i<5;i++){const a=i*Math.PI*2/5,dx=Math.cos(a),dz=Math.sin(a),p:BotanicalPoint=[x+dx*r,h+.006,z+dz*r],l:BotanicalPoint=[x+dx*r*.45-dz*r*.35,h+.002,z+dz*r*.45+dx*r*.35],q:BotanicalPoint=[x+dx*r*.45+dz*r*.35,h+.002,z+dz*r*.45-dx*r*.35];tri([x,h,z],l,p,profile.flower);tri([x,h,z],p,q,profile.flower);}
+  diamond(x,h,z,r*.26,.012,profile.tip);
+ };
+ const h=profile.height;
+ switch(profile.form){
+ case 'fern':case 'silver':
+  for(let i=0;i<5;i++){const a=i*2.39996;blade(0,0,a,h,.073,.009);for(let j=1;j<=2;j++)for(const s of [-1,1]){const r=j*.021,x=Math.cos(a)*r,z=Math.sin(a)*r,ang=a+s*.85,y=h*(.28+j*.15);tri([x,y,z],[x+Math.cos(ang)*.035,y+.021,z+Math.sin(ang)*.035],[x+Math.cos(a)*.020,y+.012,z+Math.sin(a)*.020],profile.tip);}}break;
+ case 'mushroom':
+  for(let i=0;i<3;i++){const a=i*2.39996,x=Math.cos(a)*.043,z=Math.sin(a)*.043,top=h*(.7+i*.12);blade(x,z,0,top,0,.009);blade(x,z,Math.PI/2,top,0,.009);for(let j=0;j<6;j++){const v=j*Math.PI/3,b=(j+1)*Math.PI/3;tri([x,top+.018,z],[x+.027*Math.cos(v),top-.004,z+.027*Math.sin(v)],[x+.027*Math.cos(b),top-.004,z+.027*Math.sin(b)],profile.flower);}}break;
+ case 'crystal':
+  for(let i=0;i<4;i++){const a=i*2.39996;diamond(Math.cos(a)*.042,0,Math.sin(a)*.042,.024,h*(.58+i*.12),i%2?profile.tip:profile.flower);}break;
+ case 'reed':
+  for(let i=0;i<6;i++){const a=i*2.39996,x=Math.cos(a)*.035,z=Math.sin(a)*.035,top=h*(.74+(i%3)*.10);blade(x,z,a,top,.025,.006);diamond(x+Math.cos(a)*.025,top-.018,z+Math.sin(a)*.025,.008,.024,profile.flower);}break;
+ case 'heather':case 'flower':
+  for(let i=0;i<5;i++)blade(0,0,i*2.39996,h*.55,.066,.013);
+  for(let i=0;i<2;i++){const a=i*Math.PI+.4;flower(Math.cos(a)*.030,Math.sin(a)*.030,h*(.78+i*.15),profile.form==='heather'?.017:.026);}break;
+ default:for(let i=0;i<7;i++)blade(0,0,i*2.39996,h*(.7+(i%3)*.1),.072,.013);
+ }
+ return {positions,pigments,triangles:positions.length/9};
+}
