@@ -3,7 +3,7 @@ import {pathToFileURL} from 'node:url';
 import {newTelemetry,recordTurn,recordShop,mergeTelemetry,roundSnapshot} from './balance-telemetry.mjs';
 import {featherSlots} from '../src/engine/pawns.ts';
 import {TARGETS} from '../src/engine/score.ts';
-import {newRun,startRoll,chooseWild,confirmRoll,choose,nextRound,buyFeather,buySeal,forge,buyTalisman,useTalisman,selectionLimit,requiredDice,merchandisePrice,sealCost,talismanCapacity,standardCell,startChallenge,pawnOf} from '../src/engine/run.ts';
+import {newRun,startRoll,chooseWild,confirmRoll,choose,nextRound,buyFeather,buySeal,forge,buyTalisman,useTalisman,selectionLimit,requiredDice,merchandisePrice,sealCost,talismanCapacity,standardCell,startChallenge,pawnOf,buildTurnInput,rollFaceAt} from '../src/engine/run.ts';
 import {resolveTurn} from '../src/engine/turn.ts';
 import {feather,seal,talisman} from '../src/engine/content.ts';
 import {BOARD} from '../src/engine/board.ts';
@@ -26,8 +26,8 @@ function options(r){const ids=r.bag.tray,out=[];function go(at,chosen){if(chosen
 function pickChoice(c,r){if(c.kind==='gate')return 'enter';if(c.kind==='inn')return r.turns>=7&&r.score<r.target&&c.options.includes('factor')?'factor':c.options.includes('coins')&&r.turns>=9?'coins':'rest';if(c.kind==='prison')return r.coins>=5&&c.options.includes('bail')?'bail':'contract';return c.options.includes('advance')?'advance':c.options[0];}
 function preview(r,ids,k,faithful=false,indices=null){
  const roll=ids.map((id,i)=>{const d=r.bag.dice[id],index=faithful&&r.prepBonus?.lock?.id===id?r.prepBonus.lock.index:indices?indices[i]:(k*(i===0?1:i===1?5:3)+i*2)%6,face=d.faces[index],resolved=face==='wild'?Math.min(6,Math.max(1,63-r.position)):face==='goose'?3:face;const nums=d.faces.filter(x=>typeof x==='number');return {id,index,face,resolved,faces:d.faces,material:d.material,maximum:nums.length?Math.max(...nums):null,loan:d.loan};});
- const input={position:r.position,score:r.score,target:r.target,turns:r.turns-1,coins:r.coins,roundBonus:r.roundBonus,resets:r.resets,contract:r.contract,rule:r.rule,rollNumber:(r.rollNumber??0)+1,previousMovement:r.previousMovement,roll,feathers:r.feathers,seals:r.seals,counters:r.counters,usedMeridians:r.usedMeridians,previousEcho:r.previousEcho,talismanBonus:r.prepBonus};
- if(faithful)Object.assign(input,{extraPrison:r.extraPrison,extraGeese:r.extraGeese,extraMazes:r.extraMazes,resetTurns:r.challengeId==='C09'?8:undefined,exactTwo:r.challengeId==='C06',galeotto:pawnOf(r)==='P03',becchino:pawnOf(r)==='P05',runResets:r.runResets??0});
+ let input={position:r.position,score:r.score,target:r.target,turns:r.turns-1,coins:r.coins,roundBonus:r.roundBonus,resets:r.resets,contract:r.contract,rule:r.rule,rollNumber:(r.rollNumber??0)+1,previousMovement:r.previousMovement,roll,feathers:r.feathers,seals:r.seals,counters:r.counters,usedMeridians:r.usedMeridians,previousEcho:r.previousEcho,talismanBonus:r.prepBonus};
+ if(faithful)input=buildTurnInput(r,roll.map(x=>({...rollFaceAt(r,x.id,x.index),resolved:x.resolved})));
  // R18 suppression is unknown before the roll; use equipped feathers, not hidden RNG.
  const choices=[];let out=resolveTurn(input,choices);while(out.kind==='choice'){choices.push(pickChoice(out.choice,r));out=resolveTurn(input,choices);}return out;
 }

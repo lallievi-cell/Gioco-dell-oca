@@ -51,21 +51,34 @@ export function newRun(seed:string,pawnId:PawnId='P01',ascension=0,balanceVersio
   const d=draw({...start.bag,dice},start.state);
   return {seed,ascension,balanceVersion,...(extraPrison===undefined?{}:{extraPrison}),ruleSchedule:schedule(seed),rollNumber:0,pawn:pawnId,metrics:emptyMetrics(),baroUsed:false,runResets:0,phase:'prep',round:1,position:0,score:0n,target:roundTarget(1,ascension,false,balanceVersion),turns:turnsAt(pawnId,ascension),coins:4,roundBonus:0,resets:0,contract:null,previousMovement:null,rule:'none',bag:d.bag,rng:{...rng,bag:d.state},completed:[],pending:null,choice:null,last:null,feathers:[],retired:[],seals,shop:null,blows:blowsAt('none',ascension),counters:{},usedMeridians:[],previousEcho:{bonusP:0,effects:[]}};
 }
+/** Shared pure construction for committed rolls and public forecasts. No RNG. */
+export function rollFaceAt(run:Run,id:string,index:number):RollFace{
+  const die=run.bag.dice[id];if(!die||!Number.isInteger(index)||index<0||index>=6)throw Error('invalid face index');
+  const nums=die.faces.filter((f):f is number=>typeof f==='number'),face=die.faces[index];
+  return {id,index,faces:die.faces,face,resolved:face==='wild'?1:face==='goose'?3:face,material:die.material,maximum:nums.length?Math.max(...nums):null,loan:die.loan};
+}
+export function buildTurnInput(run:Run,faces:readonly RollFace[],activeFeathers:readonly FeatherId[]=run.feathers):TurnInput{
+ const rollNumber=(run.rollNumber??0)+1;
+  return {rollNumber,...(run.extraGeese?{extraGeese:run.extraGeese}:{}),...(run.extraMazes?{extraMazes:run.extraMazes}:{}),...(run.challengeId==='C09'?{resetTurns:8}:{}),...(run.challengeId==='C06'?{exactTwo:true}:{}),...(run.extraPrison===undefined?{}:{extraPrison:run.extraPrison}),position:run.position,score:run.score,target:run.target,turns:run.turns-1,coins:run.coins,roundBonus:run.roundBonus,resets:run.resets,contract:run.contract,roll:faces,rule:run.rule,previousMovement:run.previousMovement,feathers:activeFeathers,seals:run.seals,counters:run.counters??{},usedMeridians:run.usedMeridians??[],previousEcho:run.previousEcho,talismanBonus:run.prepBonus??{},galeotto:pawnOf(run)==='P03',becchino:pawnOf(run)==='P05',runResets:run.runResets??0};
+}
+export function suppressesFeather(run:Run){
+ return run.rule==='brokenSpiral'&&!run.prepBonus?.cloak&&((run.rollNumber??0)+1)%3===0&&run.feathers.length>0;
+}
+export function validateRollSelection(run:Run,ids:readonly string[]){
+ if(run.phase!=='prep'||run.turns<=0)throw Error('not ready');
+ if(requiredDice(run)&&ids.length!==requiredDice(run))throw Error('heavy requires two');
+ if(run.prepBonus?.lock&&!ids.includes(run.prepBonus.lock.id))throw Error('Devi lanciare il dado bloccato dalla Bussola');
+ if(!ids.length||ids.length>selectionLimit(run)||new Set(ids).size!==ids.length||ids.some(id=>!run.bag.tray.includes(id)))throw Error('invalid roll selection');
+}
 export function startRoll(run:Run,ids:readonly string[]):Run {
-  if(run.phase!=='prep'||run.turns<=0)throw Error('not ready');
-  if(requiredDice(run)&&ids.length!==requiredDice(run))throw Error('heavy requires two');
+  validateRollSelection(run,ids);
   const lock=run.prepBonus?.lock;
-  if(lock&&!ids.includes(lock.id))throw Error('Devi lanciare il dado bloccato dalla Bussola');
   const roll=rollDice(run.bag,run.rng.roll,ids,selectionLimit(run));
-  const faces:RollFace[]=roll.results.map(r=>{
-    const die=run.bag.dice[r.id],nums=die.faces.filter((f):f is number=>typeof f==='number');
-    const index=lock?.id===r.id?lock.index:r.index,face=die.faces[index];
-    return {id:r.id,index,faces:die.faces,face,resolved:face==='wild'?1:face==='goose'?3:face,material:r.material,maximum:nums.length?Math.max(...nums):null,loan:die.loan};
-  });
+  const faces=roll.results.map(r=>rollFaceAt(run,r.id,lock?.id===r.id?lock.index:r.index));
   const rollNumber=(run.rollNumber??0)+1;
   let effectState=run.rng.effects,activeFeathers=run.feathers;
-  if(run.rule==='brokenSpiral'&&!run.prepBonus?.cloak&&rollNumber%3===0&&activeFeathers.length){const x=bounded(effectState,activeFeathers.length);effectState=x.state;activeFeathers=activeFeathers.filter((_,i)=>i!==x.value);}
-  const input:TurnInput={rollNumber,...(run.extraGeese?{extraGeese:run.extraGeese}:{}),...(run.extraMazes?{extraMazes:run.extraMazes}:{}),...(run.challengeId==='C09'?{resetTurns:8}:{}),...(run.challengeId==='C06'?{exactTwo:true}:{}),...(run.extraPrison===undefined?{}:{extraPrison:run.extraPrison}),position:run.position,score:run.score,target:run.target,turns:run.turns-1,coins:run.coins,roundBonus:run.roundBonus,resets:run.resets,contract:run.contract,roll:faces,rule:run.rule,previousMovement:run.previousMovement,feathers:activeFeathers,seals:run.seals,counters:run.counters??{},usedMeridians:run.usedMeridians??[],previousEcho:run.previousEcho,talismanBonus:run.prepBonus??{},galeotto:pawnOf(run)==='P03',becchino:pawnOf(run)==='P05',runResets:run.runResets??0};
+  if(suppressesFeather(run)){const x=bounded(effectState,activeFeathers.length);effectState=x.state;activeFeathers=activeFeathers.filter((_,i)=>i!==x.value);}
+  const input=buildTurnInput(run,faces,activeFeathers);
   const pending={input,choices:[],unresolved:faces.filter(f=>f.face==='wild').map(f=>f.id)};
   return {...run,rollNumber,phase:'adjust',turns:run.turns-1,pending,rng:{...run.rng,roll:roll.state,effects:effectState}};
 }
