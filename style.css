@@ -659,3 +659,54 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 .codex-opening .codex-chapter-title{top:8%;text-shadow:0 2px 6px #000,0 1px 14px #000}
 .codex-opening.codex-fallback .codex-leaf-fallback{inset:23% 10% 22% 50%;background:linear-gradient(100deg,#152f27,#395545 12%,#243c32 88%,#152e26);border:2px solid #c7a86c;box-shadow:0 7px 22px #000b;animation:codex-cover 1.65s ease-in-out both}
 @keyframes codex-cover{0%,12%{transform:perspective(700px) rotateY(0)}80%{opacity:1}100%{transform:perspective(700px) rotateY(-180deg);opacity:0}}
+
+/* 0.41.6 Royal HUD — engraved leather, brass and clear functional hierarchy.
+   Localized to the immersive game, preserving tutorial, shop and SVG layouts. */
+.royal-hud{--hud-gold:#d0ad70;--hud-gold-light:#f5dc9e;--hud-ink:#10231e;--hud-text:#f9edcf;--hud-seam:#86704488}
+.royal-hud .hud-glyph{display:inline-block;width:15px;height:15px;flex:0 0 15px;vertical-align:middle;color:var(--hud-gold);pointer-events:none}
+.royal-hud :is(.hud-titlebar,.hud-camera-dock,.rollbar) button{display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;min-width:0}
+.royal-hud .hud-button-label{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.royal-hud .hud-titlebar .row{gap:4px}
+.royal-hud .hud-titlebar .iconbtn{background:linear-gradient(150deg,#314a3c,#152821);border:1px solid #aa8c58;box-shadow:inset 0 0 0 2px #11241d,inset 0 0 0 3px #bb9c6033,0 2px 3px #0006;color:var(--hud-text);border-radius:5px}
+.royal-hud .hud-titlebar .iconbtn .hud-glyph{width:16px;height:16px;flex-basis:16px}
+.royal-hud .hud-titlebar .hud-explore{min-width:34px}
+.royal-hud .hud-identity .eyebrow{letter-spacing:.8px;color:#dec48e}
+.royal-hud .hud-identity .brand{color:#f4dfb0;text-shadow:0 1px 3px #000;letter-spacing:1.1px}
+.game-shell.royal-hud:not(.tutorial-shell) .royal-stat{position:relative;overflow:hidden;border:1px solid #c8a76a9e;border-radius:5px;background:linear-gradient(145deg,#2c4839f2,#14271fef);box-shadow:inset 0 0 0 2px #13281f,inset 0 0 0 3px #c5a16c30,0 2px 5px #0006;padding:4px 7px;min-height:37px}
+.royal-hud .royal-stat small{display:flex;align-items:center;gap:3px;color:#e5c992;font:650 9px/1.1 system-ui;white-space:nowrap}
+.royal-hud .royal-stat small .hud-glyph{width:11px;height:11px;flex-basis:11px}
+.royal-hud .royal-stat strong{font-variant-numeric:tabular-nums;letter-spacing:.25px}
+.royal-hud .royal-stat .mini{color:#ddc8a2;font-size:10px}
+.royal-hud .royal-stat-score .progress{height:4px;background:#0b1c17;border:1px solid #7d693f;border-radius:2px;box-shadow:inset 0 1px 2px #0008}
+.royal-hud .royal-stat-score .progress span{border-radius:1px;background:linear-gradient(90deg,#c29451,#ffe2a0);box-shadow:0 0 4px #edc17a}
+.royal-hud .hud-inventory summary{border-radius:5px;border-color:#ac8f5c;background:linear-gradient(145deg,#30483a,#142a21);box-shadow:inset 0 0 0 2px #162820;color:var(--hud-text)}
+.royal-hud .hud-resources .rule-open,.royal-hud .hud-resources .contract-button{border-radius:5px;border-color:#b39866;background:linear-gradient(145deg,#293e34,#182a23);color:#e8d4a9;box-shadow:inset 0 1px 0 #f4d18c26}
+.royal-hud .hud-camera-dock{border-radius:5px;background:#101f1be8;border-color:#b69a60a0;gap:2px}
+.royal-hud .hud-camera-dock .camera-option{flex:1;gap:3px;border-radius:3px;background:transparent;color:#e4d3ad;border-color:transparent;box-shadow:none;padding-inline:5px;font:650 10px/1 system-ui}
+.royal-hud .hud-camera-dock .camera-option .hud-glyph{width:12px;height:12px;flex-basis:12px}
+.royal-hud .hud-camera-dock .camera-option.chosen{color:#272016;background:linear-gradient(145deg,#eacb8c,#b68b4c);border-color:#f6dfa6;box-shadow:inset 0 0 0 1px #72552d55}
+.royal-hud .hud-camera-dock .camera-option.chosen .hud-glyph{color:#3f2d1b}
+.royal-hud :is(.map-open,.odds-open,.last-turn-button){background:linear-gradient(145deg,#253f33,#142820);border:1px solid #ab925e9c;color:#f0dfb8;border-radius:4px;box-shadow:inset 0 1px 0 #c0a47233}
+.royal-hud .hud-orbit-hint{background:transparent;color:#e5d6b1;text-shadow:0 1px 4px #000,0 1px 7px #000;padding:1px 5px;line-height:1.1}
+.game-shell.royal-hud:not(.tutorial-shell) .tray{border:1px solid #c4a66caa;border-radius:6px;padding:4px;gap:4px;background:linear-gradient(160deg,#20392df2,#10221be8);box-shadow:inset 0 0 0 2px #10231e,inset 0 0 0 3px #b3995e22,0 3px 8px #0005}
+.game-shell.royal-hud:not(.tutorial-shell) .die{position:relative;border-radius:4px;min-width:0;min-height:57px;padding:3px 4px 2px;background:linear-gradient(155deg,#365142,#20362b);border:1px solid #9c8152;box-shadow:inset 0 0 0 2px #172c23,inset 0 0 0 3px #b49b6433;transition:border-color .15s,background .15s,box-shadow .15s}
+.royal-hud .die .die-display{gap:4px}
+.royal-hud .die .die-illustration{filter:drop-shadow(0 2px 2px #0008);box-shadow:none;border-radius:0}
+.royal-hud .die .faces{gap:2px}
+.royal-hud .die .face-chip{border-radius:2px;background:#14251e;color:#f9efd6;border-color:#b39b6866;box-shadow:inset 0 1px 0 #dbc28914;font-variant-numeric:tabular-nums;min-width:0}
+.royal-hud .die .material{color:#daca9e;font:650 10px/1.15 system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-inline:14px;max-width:100%}
+.game-shell.royal-hud:not(.tutorial-shell) .die.selected{border-color:#ffe3a2;outline:1px solid #e8bb6c;outline-offset:-2px;background:linear-gradient(150deg,#526a48,#293e2e);box-shadow:inset 0 0 0 3px #d9b67026,0 0 6px #d9b67050}
+.royal-hud .die.selected .face-chip{border-color:#d2b579b0}
+.royal-hud .die .die-check{right:4px;bottom:2px;top:auto;width:12px;height:12px;line-height:10px;font-size:9px;pointer-events:none;background:#d9b774;color:#2b2319}
+.royal-hud .rollbar button{border-radius:5px;background:linear-gradient(145deg,#304c3b,#193127);color:#f2e3bf;border:1px solid #b89a60;box-shadow:inset 0 0 0 2px #14271f,inset 0 0 0 3px #b89a6033,0 2px 4px #0005;font-size:12px;min-height:44px}
+.royal-hud .rollbar .primary{background:linear-gradient(110deg,#b98b49,#f4d9a1 48%,#b88d50);color:#2e2317;border-color:#ffe8b5;box-shadow:inset 0 0 0 2px #936b35,inset 0 0 0 3px #f7e3b688,0 3px 6px #0007;font-size:17px}
+.royal-hud .rollbar .primary .hud-glyph{color:#4b331e;width:18px;height:18px;flex-basis:18px}
+.royal-hud .rollbar button:disabled{opacity:.62;box-shadow:inset 0 0 0 2px #182720;background:#334138;color:#b5b7a5;border-color:#746b50}
+.royal-hud .rollbar button:disabled .hud-glyph{color:#a7a58d}
+.royal-hud :is(button,summary):focus-visible{outline:2px solid #ffe4a3;outline-offset:1px}
+.royal-hud :is(.hud-titlebar,.hud-camera-dock,.rollbar) button:not(:disabled):active{transform:translateY(1px)}
+.royal-hud.map-only .hud-titlebar .hud-explore{gap:6px}
+@media(max-height:700px) and (orientation:portrait){.game-shell.royal-hud:not(.tutorial-shell) .royal-stat{min-height:33px;padding:3px 6px}.game-shell.royal-hud:not(.tutorial-shell) .die{min-height:50px;padding:2px 3px}.royal-hud .rollbar button{min-height:40px}.royal-hud .die .material{font-size:9px}}
+@media(max-width:365px){.royal-hud .hud-titlebar .iconbtn{padding-inline:5px}.royal-hud .hud-camera-dock .camera-option{padding-inline:3px;gap:2px}.royal-hud .hud-camera-dock .camera-option .hud-glyph{width:11px;height:11px;flex-basis:11px}.royal-hud .die .die-display{gap:2px}}
+@media(orientation:landscape) and (max-height:500px){.royal-hud .hud-titlebar .iconbtn{padding-inline:4px}.royal-hud .hud-camera-dock .camera-option{font-size:9px;padding-inline:3px}.royal-hud .rollbar button{font-size:10px;gap:2px}.royal-hud .rollbar .primary{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.royal-hud .die{transition:none}.royal-hud :is(.hud-titlebar,.hud-camera-dock,.rollbar) button:active{transform:none}}
