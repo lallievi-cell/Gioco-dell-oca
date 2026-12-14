@@ -24,3 +24,15 @@ test('each chapter has a distinct bounded atmosphere and stable surface paramete
  for(let i=0;i<8;i++){const a=atmosphereForRound(i+1);assert.equal(a,ATMOSPHERES[i]);assert.ok(a.count>=24&&a.count<=36);assert.ok(a.opacity>0&&a.opacity<=.7);assert.ok(a.waterFlow>0&&a.waterFlow<=1.1);assert.ok(a.waterGlint<=1.2);}
  assert.equal(atmosphereForRound(NaN),ATMOSPHERES[0]);assert.equal(atmosphereForRound(99),ATMOSPHERES[7]);
 });
+
+import {pageContour,parchmentWeight,numberPlaques} from '../src/ui/board-art.ts';
+test('the open book fold preserves route elevations and scenery and numbers sit outside their own tile centres',()=>{
+ for(const mirror of [false,true]){
+  const points=routePoints(mirror),route=routeSamples(points),sites=scenicSites(route,1),labels=numberPlaques(points);
+  assert.equal(labels.length,63);
+  for(const p of route)assert.equal(pageContour(p.x,p.y,route,sites),0);
+  for(const p of sites)assert.equal(pageContour(p.x,p.y,route,sites),0);
+  labels.forEach((p,i)=>{const d=Math.hypot(p.x-points[i+1].x,p.y-points[i+1].y);assert.ok(d>=15.999&&d<=22.001);assert.ok(Number.isFinite(p.clearance));});
+ }
+ assert.equal(parchmentWeight(260,210),0);assert.equal(parchmentWeight(530,210),1);
+});

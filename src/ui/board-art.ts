@@ -92,3 +92,37 @@ export const ATMOSPHERES:readonly AtmosphereArt[]=[
  {motif:'stars',count:36,size:.15,opacity:.62,speed:.26,color:0xffe8b3,waterFlow:.82,waterGlint:1.20,fog:.024}
 ];
 export function atmosphereForRound(round:number){return ATMOSPHERES[Math.max(0,Math.min(7,Math.floor(Number.isFinite(round)?round:1)-1))];}
+
+/** Open codex geometry: the book surface has shallow folds only outside gameplay and scenic clearings. */
+export function pageContour(x:number,y:number,route:readonly {x:number;y:number}[],sites:readonly ScenicSite[]){
+ const clearance=Math.min(...route.map(p=>Math.hypot(p.x-x,p.y-y)),...sites.map(p=>Math.hypot(p.x-x,p.y-y)-p.radius+20));
+ const t=Math.max(0,Math.min(1,(clearance-20)/16)),fade=t*t*(3-2*t);
+ const gutter=Math.exp(-Math.pow((x-260)/9,2));
+ const edge=Math.max(0,Math.min(1,(Math.max(Math.abs(x-260)/270,Math.abs(y-210)/220)-.92)/.08));
+ return -.085*gutter*fade-.055*edge*edge*fade;
+}
+export function parchmentWeight(x:number,y:number){
+ const e=Math.max(Math.abs(x-260)/270,Math.abs(y-210)/220);
+ const t=Math.max(0,Math.min(1,(e-.78)/.19));return t*t*(3-2*t);
+}
+export type NumberPlaque=Readonly<{x:number;y:number;clearance:number}>;
+/** Offset every number along a local normal; prefer the side with more room.
+ * Plaques are decoration, never engine coordinates. Stable with mirrored routes. */
+export function numberPlaques(points:readonly {x:number;y:number}[]):NumberPlaque[]{
+ const result:NumberPlaque[]=[];
+ for(let i=1;i<points.length;i++){
+  const p=points[i],a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)];
+  const angle=Math.atan2(b.y-a.y,b.x-a.x)+Math.PI/2;
+  let best:NumberPlaque|null=null,score=-Infinity;
+  for(const sign of [-1,1])for(const offset of [16,19,22])for(const turn of [0,-.30,.30]){
+   const theta=angle+(sign<0?Math.PI:0)+turn,x=p.x+Math.cos(theta)*offset,y=p.y+Math.sin(theta)*offset;
+   if(x<4||x>516||y<4||y>416)continue;
+   const near=Math.min(...points.map(q=>Math.hypot(q.x-x,q.y-y)));
+   const labels=result.length?Math.min(...result.map(q=>Math.hypot(q.x-x,q.y-y))):100;
+   const value=Math.min(near,labels*.9)-.13*(offset-16)-Math.abs(turn)*.7;
+   if(value>score){score=value;best={x,y,clearance:near};}
+  }
+  result.push(best??{x:p.x+Math.cos(angle)*16,y:p.y+Math.sin(angle)*16,clearance:0});
+ }
+ return result;
+}

@@ -3,7 +3,7 @@ import {cameraFrame,orbitPreset,dragOrbit,zoomOrbit,orbitOffset} from './camera-
 import type {CameraMode,OrbitState} from './camera-layout.ts';
 import type {Cue} from './cinematic.ts';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {artForRound,terrainElevation,scenicSites,scenicHeight,roadStones,terrainTone,biomeForRound,atmosphereForRound} from './board-art.ts';
+import {artForRound,terrainElevation,scenicSites,scenicHeight,roadStones,terrainTone,biomeForRound,atmosphereForRound,pageContour,parchmentWeight,numberPlaques} from './board-art.ts';
 import type {BoardArt,ScenicSite,Biome,AtmosphereArt} from './board-art.ts';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -11,6 +11,7 @@ import {routePoints,routeSamples,BOARD_WIDTH,BOARD_HEIGHT} from './board-layout.
 const W=BOARD_WIDTH/40,H=BOARD_HEIGHT/40;
 let renderer:T.WebGLRenderer|null=null,scene:T.Scene|null=null,camera:T.OrthographicCamera|null=null,pawn:T.Group|null=null,host:HTMLElement|null=null,source:SVGSVGElement|null=null,raf=0,revision=0;
 let picks:T.Object3D[]=[],observer:ResizeObserver|null=null,focus=false,fx:T.Mesh|null=null;
+let cellNumbers:{mesh:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>;n:number;highlight:boolean;x:number;y:number}[]=[];
 let environment:T.WebGLRenderTarget|null=null,ambientRaf=0,ambient:T.Points|null=null,lastAmbient=0,animating=false;
 const imageCache=new Map<string,HTMLImageElement>(),sceneTextures=new Map<string,T.Texture>();
 let cameraMode:CameraMode='overview',cameraX=260,cameraY=210,cameraRaf=0,cameraMoving=false;
@@ -213,7 +214,7 @@ function terrainTexture(){
  for(let i=0;i<12000;i++){x.fillStyle=['#7b80682b','#283f363b','#9e9a6f24'][i%3];x.fillRect(rnd()*256,rnd()*256,1+rnd()*4,1+rnd()*3);}
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(5,4);return tex;
 }
-function draw(){if(renderer&&scene&&camera){updateCelebration();const time=reducedMotion?0:performance.now()*.001;for(const m of waterShaders)m.uniforms.time.value=time;renderer.render(scene,camera);}}
+function draw(){if(renderer&&scene&&camera){updateNumbers();updateCelebration();const time=reducedMotion?0:performance.now()*.001;for(const m of waterShaders)m.uniforms.time.value=time;renderer.render(scene,camera);}}
 function createCelebration(root:T.Group){
  celebration=new T.Group();celebration.visible=false;root.add(celebration);
  celebrationRing=mesh(new T.TorusGeometry(.23,.021,8,36),new T.MeshBasicMaterial({transparent:true,opacity:.8,depthWrite:false,blending:T.AdditiveBlending}));celebrationRing.rotation.x=-Math.PI/2;celebrationRing.castShadow=false;celebration.add(celebrationRing);
@@ -226,11 +227,11 @@ function updateCelebration(){
  const o=new T.Object3D();for(let i=0;i<14;i++){const a=i*2.39996323,r=.13+(.27+(i%4)*.08)*p;o.position.set(Math.cos(a)*r,.12+(.35+(i%3)*.10)*Math.sin(Math.PI*p),Math.sin(a)*r);o.scale.setScalar(.3+.7*(1-p));o.rotation.set(p*4,a,p*2);o.updateMatrix();celebrationSparks.setMatrixAt(i,o.matrix);}celebrationSparks.instanceMatrix.needsUpdate=true;
 }
 export function celebrate(x:number,y:number,cue:Cue){if(reducedMotion||!celebration||!celebrationRing||!celebrationSparks)return;celebrationColor=burstColors[cue];(celebrationRing.material as T.MeshBasicMaterial).color.setHex(celebrationColor);(celebrationSparks.material as T.MeshBasicMaterial).color.setHex(celebrationColor);celebration.position.copy(world(x,y,.23));celebration.visible=true;celebrationStart=performance.now();draw();}
-function reliefMesh(points:readonly {x:number;y:number}[],art:BoardArt,material:T.Material,sites:readonly ScenicSite[]){
- const geo=new T.PlaneGeometry(W-.22,H-.22,64,52);geo.rotateX(-Math.PI/2);
- const a=geo.attributes.position,colors=new Float32Array(a.count*3),grass=new T.Color(0xffffff),worn=new T.Color(0xd0ad7b);
- for(let i=0;i<a.count;i++){const x=a.getX(i)*40+260,y=a.getZ(i)*40+210,height=scenicHeight(x,y,points,art.relief,sites),tone=terrainTone(x,y,points,height);a.setY(i,height+.034);grass.setHex(0xffffff).lerp(worn,tone.wear*.36).multiplyScalar(tone.shade).toArray(colors,i*3);}a.needsUpdate=true;geo.setAttribute('color',new T.BufferAttribute(colors,3));geo.computeVertexNormals();
- const m=(material as T.MeshStandardMaterial).clone();m.vertexColors=true;return mesh(geo,m);
+function reliefMesh(points:readonly {x:number;y:number}[],art:BoardArt,material:T.MeshStandardMaterial,sites:readonly ScenicSite[]){
+ const geo=new T.PlaneGeometry(W+.44,H+.44,80,60);geo.rotateX(-Math.PI/2);
+ const a=geo.attributes.position,colors=new Float32Array(a.count*3),grass=new T.Color(art.ground),paper=new T.Color(0xf1dfb5),worn=new T.Color(0xd5bc8a),color=new T.Color();
+ for(let i=0;i<a.count;i++){const x=a.getX(i)*40+260,y=a.getZ(i)*40+210,height=scenicHeight(x,y,points,art.relief,sites),tone=terrainTone(x,y,points,height),margin=parchmentWeight(x,y),gutter=Math.exp(-Math.pow((x-260)/7,2));a.setY(i,height+.034+pageContour(x,y,points,sites));color.copy(grass).lerp(worn,tone.wear*.27).lerp(paper,margin).multiplyScalar(tone.shade*(1-.18*gutter)).toArray(colors,i*3);}a.needsUpdate=true;geo.setAttribute('color',new T.BufferAttribute(colors,3));geo.computeVertexNormals();
+ material.vertexColors=true;return mesh(geo,material);
 }
 function artwork(url:string,stamp:number,onReady:()=>void){
  const cached=sceneTextures.get(url);if(cached)return cached;
@@ -391,23 +392,45 @@ function characterBody(id:number,stone:T.Material,brass:T.Material,dark:T.Materi
  }
  compact(g);arms.forEach((arm,i)=>{compact(arm);arm.position.set((i?1:-1)*.117,.578,0);arm.rotation.z=(i?1:-1)*.23;g.add(arm);pawnArms.push(arm);});for(const x of [-.069,.069]){const leg=new T.Group();cylinder(leg,leather,.038,.11,0,-.047,0,.044);sphere(leg,dark,.056,0,-.108,.033,.81,.45,1.28);compact(leg);leg.position.set(x,.38,.025);g.add(leg);pawnLegs.push(leg);}return g;
 }
+/** An open, bound atlas. Two leaf stacks, curved spine, leather boards, gilded edges.
+ * The upper parchment is the same terrain mesh that supports the unmodified route. */
 function presentation(root:T.Group,art:BoardArt,brass:T.Material,wood:T.Material){
  const table=new T.MeshStandardMaterial({color:new T.Color(art.sky).multiplyScalar(.43),roughness:.96});
- const floor=mesh(new T.PlaneGeometry(120,120),table,0,-.64,0);floor.rotation.x=-Math.PI/2;floor.castShadow=false;root.add(floor);
+ const floor=mesh(new T.PlaneGeometry(120,120),table,0,-.91,0);floor.rotation.x=-Math.PI/2;floor.castShadow=false;root.add(floor);
  const c=document.createElement('canvas');c.width=c.height=256;const ctx=c.getContext('2d')!,grad=ctx.createRadialGradient(128,128,26,128,128,126);grad.addColorStop(0,'#00000066');grad.addColorStop(.64,'#00000033');grad.addColorStop(1,'#00000000');ctx.fillStyle=grad;ctx.fillRect(0,0,256,256);
- const shadow=mesh(new T.PlaneGeometry(W*1.7,H*1.7),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false}),0,-.63,0);shadow.rotation.x=-Math.PI/2;shadow.castShadow=false;root.add(shadow);
- const ornament=new T.Group();
+ const shadow=mesh(new T.PlaneGeometry(W*1.7,H*1.7),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false}),0,-.90,0);shadow.rotation.x=-Math.PI/2;shadow.castShadow=false;root.add(shadow);
+ const leather=mat(0x284339,.05,.79),page=mat(0xe4cfa1,0,.91),pageDark=mat(0xb79b6c,0,.92),ribbon=mat(0x823c37,0,.85);
+ // Leather covers extend beyond the page edges; spine is rounded rather than a square platform.
+ const book=new T.Group();
  for(const sign of [-1,1]){
-  box(ornament,brass,W-.30,.045,.045,0,-.075,sign*(H/2-.055));
-  box(ornament,brass,.045,.045,H-.30,sign*(W/2-.055),-.075,0);
+  const cx=sign*(W/4+.13);
+  book.add(mesh(new RoundedBoxGeometry(W/2+.78,.20,H+.88,3,.095),leather,cx,-.69,0));
+  book.add(mesh(new RoundedBoxGeometry(W/2+.48,.44,H+.57,3,.09),page,cx,-.36,0));
+  for(let i=0;i<5;i++){
+   const y=-.54+i*.084;
+   book.add(mesh(new RoundedBoxGeometry(W/2+.47-(i%2)*.018,.012,H+.575-(i%2)*.012,1,.005),i===0?brass:pageDark,cx,y,0));
+  }
+  // Slim gold tooling along the leather board, visible in low oblique views.
+  for(const z of [-1,1])box(book,brass,W/2+.50,.024,.036,cx,-.582,z*(H/2+.367));
+  box(book,brass,.036,.024,H+.65,sign*(W/2+.43),-.582,0);
   for(const z of [-1,1]){
-   const x=sign*(W/2-.28),zz=z*(H/2-.28);
-   cylinder(ornament,wood,.18,.035,x,.045,zz);torus(ornament,brass,.15,.018,x,.075,zz);
-   for(let j=0;j<8;j++){const a=j*Math.PI/4;const petal=box(ornament,brass,.12,.026,.038,x+Math.cos(a)*.078,.086,zz+Math.sin(a)*.078);petal.rotation.y=-a;}
-   cylinder(ornament,brass,.033,.038,x,.094,zz);
+   const corner=box(book,brass,.24,.048,.22,sign*(W/2+.33),-.575,z*(H/2+.31));corner.rotation.y=.16*sign*z;
   }
  }
- root.add(compact(ornament));
+ const spine=cylinder(book,leather,.265,H+.72,0,-.59,0,.265);spine.rotation.x=Math.PI/2;
+ for(const z of [-H*.38,-H*.15,H*.15,H*.38]){const rib=cylinder(book,brass,.271,.048,0,-.59,z);rib.rotation.x=Math.PI/2;}
+ const bookmark=box(book,ribbon,.24,.032,.66,.26,-.37,H/2+.47);bookmark.rotation.x=-.48;
+ root.add(compact(book));
+}
+function updateNumbers(){
+ if(!camera)return;
+ for(const item of cellNumbers){
+  const near=Math.hypot(item.x-cameraX,item.y-cameraY),show=cameraMode==='overview'||item.highlight||near<124;
+  item.mesh.visible=show;item.mesh.material.opacity=item.highlight?1:cameraMode==='overview'?.92:near<65?.82:.55;
+  // Flat, depth-tested plaques turn in their own plane for reading from any orbit.
+  const dx=camera.position.x-item.mesh.parent!.position.x,dz=camera.position.z-item.mesh.parent!.position.z;
+  item.mesh.rotation.y=Math.atan2(dx,dz);
+ }
 }
 /** All chapter atmospheres share one point cloud, one 64px texture, and the existing 12.5 Hz idle budget. */
 function atmosphere(root:T.Group,art:BoardArt,weather:AtmosphereArt){
@@ -452,7 +475,7 @@ function atmosphere(root:T.Group,art:BoardArt,weather:AtmosphereArt){
 function disposeScene(){
  const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(),textures=new Set<T.Texture>();
  scene?.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.Sprite||o instanceof T.Points){if(o instanceof T.Mesh||o instanceof T.Points)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);for(const key of ['map','bumpMap','roughnessMap'] as const){const tex=(m as T.MeshStandardMaterial)[key];if(tex instanceof T.Texture)textures.add(tex);}}}});
- sceneTextures.clear();textures.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());geometries.forEach(x=>x.dispose());scene=null;pawn=null;pawnBody=null;camera=null;fx=null;ambient=null;waterShaders=[];celebration=null;celebrationRing=null;celebrationSparks=null;pawnLegs=[];pawnWings=[];pawnArms=[];glowMeshes=[];destinationGlow=null;arrivalGlow=null;picks=[];
+ cellNumbers=[];sceneTextures.clear();textures.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());geometries.forEach(x=>x.dispose());scene=null;pawn=null;pawnBody=null;camera=null;fx=null;ambient=null;waterShaders=[];celebration=null;celebrationRing=null;celebrationSparks=null;pawnLegs=[];pawnWings=[];pawnArms=[];glowMeshes=[];destinationGlow=null;arrivalGlow=null;picks=[];
 }
 export function detach(){revision++;cancelAnimationFrame(orbitRaf);orbitRaf=0;touches.clear();dragged=false;cancelAnimationFrame(raf);cancelAnimationFrame(ambientRaf);cancelAnimationFrame(cameraRaf);cameraMoving=false;animating=false;observer?.disconnect();observer=null;host?.classList.remove('three-ready');if(host?.dataset.renderer==='three-webgl')host.dataset.renderer='svg';renderer?.domElement.remove();disposeScene();host=null;source=null;}
 function targetCamera(){
@@ -515,7 +538,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
    renderer.domElement.addEventListener('click',e=>{
     if(performance.now()<ignoreClickUntil||cameraMoving||!host||!camera||!source||host.querySelector('.motion-stage')||document.querySelector('.modal'))return;
     const r=renderer!.domElement.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1),camera);
-    const hits=ray.intersectObjects(picks,false);const hit=hits.find(h=>h.object instanceof T.Sprite)??hits[0];if(hit)source.querySelector('[data-position="'+hit.object.userData.position+'"]')?.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+    const hits=ray.intersectObjects(picks,false).filter(h=>h.object.visible);const hit=hits[0];if(hit)source.querySelector('[data-position="'+hit.object.userData.position+'"]')?.dispatchEvent(new MouseEvent('click',{bubbles:true}));
    });
   }
   if(stamp!==revision||!wrap.isConnected)return;
@@ -527,10 +550,9 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   const root=new T.Group();scene.add(root);
   const wood=mat(art.wood,.05,.67),brass=mat(art.gold,.70,.34),stone=mat(art.rock,0,.82),dark=mat(0x263e36),roof=mat(art.roof,.03,.68),leaf=mat(art.leaf,0,.94);
   surfaceRelief(wood,'wood',art.ground);surfaceRelief(stone,'stone',art.ground);
-  root.add(mesh(new RoundedBoxGeometry(W+.2,.42,H+.2,3,.18),wood,0,-.34,0));
-  root.add(mesh(new RoundedBoxGeometry(W+.02,.11,H+.02,2,.045),brass,0,-.12,0));presentation(root,art,brass,wood);
+  presentation(root,art,brass,wood);
   const mirror=svg.getAttribute('data-mirror')==='true',points=routePoints(mirror),smooth=routeSamples(points),current=Number(svg.getAttribute('data-current-position'));
-  const sites=scenicSites(smooth,round),biome=biomeForRound(round),terrain=mat(0xffffff);surfaceRelief(terrain,'terrain',art.ground);root.add(mesh(new RoundedBoxGeometry(W-.22,.13,H-.22,2,.05),terrain,0,-.035,0),reliefMesh(smooth,art,terrain,sites));
+  const sites=scenicSites(smooth,round),biome=biomeForRound(round),terrain=mat(0xffffff),numbers=numberPlaques(points);surfaceRelief(terrain,'terrain','#f0e2c3');root.add(reliefMesh(smooth,art,terrain,sites));
   const decorationCount=scenery(root,smooth,wood,leaf,stone,art,sites,biome);scenicVignettes(root,sites,art,stone,leaf,brass,biome,weather);
   const roadCount=roadMesh(root,smooth,stone,dark,art);
   const visited=routeSamples(points.slice(0,current+1));if(visited.length>1){const curve=new T.CatmullRomCurve3(visited.map(p=>world(p.x,p.y,.16)));root.add(mesh(new T.TubeGeometry(curve,Math.min(180,visited.length),.025,5,false),mat(0xf6d289,.4,.35)));}
@@ -552,7 +574,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
    if(isActive||possible||danger||sealed)torus(g,danger?dangerMat:sealed&&!possible&&!isActive?sealMat:ringMat,r+.045,.025,0,.24,0);
    if(possible&&!danger)groundAura(root,destinationGlow,p.x,p.y,.49);if(isActive)groundAura(root,arrivalGlow,p.x,p.y,.54);
    if(sealed){cylinder(g,sealMat,.087,.035,r*.82,.29,r*.48);torus(g,brass,.065,.011,r*.82,.317,r*.48);const url=el.querySelector('.seal-medallion')?.getAttribute('href');if(url){artCount++;artDisc(g,url,.069,r*.82,.318,r*.48,stamp,()=>onArt(url));}}
-   const label=new T.Sprite(new T.SpriteMaterial({map:labelTexture(n,isActive||possible),depthTest:false,depthWrite:false,transparent:true}));label.position.set(0,.30,special?.30:.17);label.scale.set(.57,.34,1);label.renderOrder=10;g.add(label);label.userData.position=n;picks.push(label);
+   const numPos=numbers[n-1],highlight=isActive||possible,scale=highlight?1.12:1,plaque=new T.Mesh(new T.PlaneGeometry(.31*scale,.188*scale),new T.MeshBasicMaterial({map:labelTexture(n,highlight),transparent:true,depthTest:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));plaque.rotation.order='YXZ';plaque.rotation.x=-Math.PI/2;plaque.position.set((numPos.x-p.x)/40,.13,(numPos.y-p.y)/40);g.add(plaque);plaque.userData.position=n;picks.push(plaque);cellNumbers.push({mesh:plaque,n,highlight,x:numPos.x,y:numPos.y});
   }
   const start=points[0],entry=new T.Group();entry.position.copy(world(start.x,start.y));cylinder(entry,brass,.19,.12,0,.15,0);root.add(entry);
   pawn=new T.Group();const portrait=svg.querySelector('.pawn-art')?.getAttribute('href')??'',id=Number(portrait.match(/P0([1-6])/)?.[1]??1);
@@ -561,7 +583,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   const p=points[current]??points[0];pawn.position.copy(world(p.x,p.y));if(!current)groundAura(root,arrivalGlow,p.x,p.y,.45);stride=0;
   if(!glowMeshes.some(m=>m.material===destinationGlow))destinationGlow.dispose();if(!glowMeshes.some(m=>m.material===arrivalGlow))arrivalGlow.dispose();if(!glowMeshes.length)glowTex.dispose();
   fx=mesh(new T.TorusGeometry(.32,.021,8,28),new T.MeshBasicMaterial({color:0xffe6a1,transparent:true,opacity:.85}));fx.rotation.x=-Math.PI/2;fx.visible=false;root.add(fx);createCelebration(root);
-  wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';wrap.dataset.meshCells=String(svg.querySelectorAll('.atlas-cell').length);wrap.dataset.decorations=String(decorationCount);wrap.dataset.artTheme=art.name;wrap.dataset.biome=biome.id;wrap.dataset.grove=biome.grove;wrap.dataset.scenicFeature=biome.feature;wrap.dataset.atmosphere=weather.motif;wrap.dataset.atmosphereParticles=String(weather.count);wrap.dataset.presentation='engraved';wrap.dataset.surfaceArt='atlas-materials-v2';wrap.dataset.landmarkArt='collector-v1';wrap.dataset.landmarkCount=String(landmarkCount);wrap.dataset.landmarkTypes=String(landmarkTypes.size);wrap.dataset.pavingStones=String(roadCount);wrap.dataset.articulatedParts=String(pawnLegs.length+pawnWings.length+pawnArms.length);wrap.dataset.pawnArt='travellers-v2';wrap.dataset.destinationLights=String(glowMeshes.length);wrap.dataset.scenicSites=String(sites.length);wrap.dataset.scenicKind=sites[0]?.kind??'none';wrap.dataset.pawnModel='P0'+id;wrap.dataset.sceneRevision=String(stamp);wrap.dataset.artSurfaces=String(artCount);wrap.dataset.artTextures=String(loaded.size);atmosphere(root,art,weather);renderer.shadowMap.needsUpdate=true;
+  wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';wrap.dataset.meshCells=String(svg.querySelectorAll('.atlas-cell').length);wrap.dataset.decorations=String(decorationCount);wrap.dataset.artTheme=art.name;wrap.dataset.biome=biome.id;wrap.dataset.grove=biome.grove;wrap.dataset.scenicFeature=biome.feature;wrap.dataset.atmosphere=weather.motif;wrap.dataset.atmosphereParticles=String(weather.count);wrap.dataset.presentation='open-codex-v1';wrap.dataset.numberLayout='edge-plaques';wrap.dataset.numberPlaques=String(cellNumbers.length);wrap.dataset.surfaceArt='atlas-materials-v2';wrap.dataset.landmarkArt='collector-v1';wrap.dataset.landmarkCount=String(landmarkCount);wrap.dataset.landmarkTypes=String(landmarkTypes.size);wrap.dataset.pavingStones=String(roadCount);wrap.dataset.articulatedParts=String(pawnLegs.length+pawnWings.length+pawnArms.length);wrap.dataset.pawnArt='travellers-v2';wrap.dataset.destinationLights=String(glowMeshes.length);wrap.dataset.scenicSites=String(sites.length);wrap.dataset.scenicKind=sites[0]?.kind??'none';wrap.dataset.pawnModel='P0'+id;wrap.dataset.sceneRevision=String(stamp);wrap.dataset.artSurfaces=String(artCount);wrap.dataset.artTextures=String(loaded.size);atmosphere(root,art,weather);renderer.shadowMap.needsUpdate=true;
   const nextMode=wrap.dataset.camera==='cinema'?'cinema':wrap.dataset.camera==='focus'?'focus':'overview';if(nextMode!==cameraMode)orbit=orbitPreset(nextMode);cameraMode=nextMode;cameraX=p.x;cameraY=p.y;focus=cameraMode!=='overview';publishOrbit();observer=new ResizeObserver(size);observer.observe(wrap);const shell=wrap.closest('.immersive-shell');for(const el of shell?.querySelectorAll('.hud-top,.hud-bottom')??[])observer.observe(el);size();
  }catch(e){console.warn('Three board fallback',e);detach();wrap.dataset.renderer='svg';}
 }
