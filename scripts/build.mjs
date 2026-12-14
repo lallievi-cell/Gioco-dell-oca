@@ -39,6 +39,9 @@ const miniatureFiles=await readdir('assets/miniatures').catch(e=>{if(e.code==='E
 const miniatures=['goose','bridge','inn','well','maze','prison','skeleton','garden'].filter(k=>miniatureFiles.includes(k+'.webp'));
 await writeFile('dist/assets/art.json',JSON.stringify({landscapes,miniatures,cover:artFiles.includes('cover.webp')?'cover.webp':'cover.svg',tiles,dice,feathers,seals,talismans,rules}));
 await walk('src');
+// Bundle the entire startup graph so browser caches cannot combine incompatible named exports.
+// Heavy renderer modules stay lazy and are emitted separately.
+await build({entryPoints:['src/ui/main.ts'],outfile:'dist/src/ui/main-0394.js',bundle:true,format:'esm',platform:'browser',target:'es2022',minify:true,legalComments:'linked',external:['./pixi-scene.js*','./three-board.js*','./dice-scene.js*']});
 await build({entryPoints:['src/ui/pixi-scene.ts'],outfile:'dist/src/ui/pixi-scene.js',bundle:true,format:'esm',platform:'browser',target:'es2022',minify:true,legalComments:'linked'});
 await build({entryPoints:['src/ui/dice-worker.ts'],outfile:'dist/src/ui/dice-worker.js',bundle:true,format:'esm',platform:'browser',target:'es2022',minify:true,legalComments:'linked'});
 await build({entryPoints:['src/ui/dice-scene.ts'],outfile:'dist/src/ui/dice-scene.js',bundle:true,format:'esm',platform:'browser',target:'es2022',minify:true,legalComments:'linked'});
