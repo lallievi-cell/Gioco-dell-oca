@@ -111,7 +111,7 @@ export function mountDiceCanvas(host:HTMLElement,dice:readonly VisualDie[],anima
  const c=ctx;host.append(canvas);host.dataset.diceRenderer='canvas-3d';delete host.dataset.diceError;
  let sim:ReturnType<typeof simulateThrow>=null;
  const pos=dice.map((_,i)=>new THREE.Vector3((i-(dice.length-1)/2)*1.6,.5,0));
- const rot=dice.map(d=>restingQuaternion(d.index));let held=heldPoses(dice.map(d=>d.id),null);const snapshot=()=>held;let release=dice.map(d=>gesture?.held?.find(p=>p.id===d.id));
+ const rot=dice.map(d=>restingQuaternion(d.index));let held=heldPoses(dice.map(d=>d.id),null);const snapshot=()=>held;let holdQueued=false;let release=dice.map(d=>gesture?.held?.find(p=>p.id===d.id));
  const view=new THREE.Vector3(0,.84,.54).normalize(),light=new THREE.Vector3(-.5,1,.6).normalize();
  const base=dice.map(d=>new THREE.Color(palettes[d.material].body));
  let centerX=0,centerZ=0,zoom=1;const unit=Math.min(w/8.4,h/5.5);
@@ -141,17 +141,17 @@ export function mountDiceCanvas(host:HTMLElement,dice:readonly VisualDie[],anima
   }});
   faces.sort((a,b)=>a.depth-b.depth).forEach(f=>{poly(f.corners,f.fill,'#2b241c');c.save();c.transform(f.right[0],f.right[1],-f.up[0],-f.up[1],f.center[0],f.center[1]);c.lineWidth=.016;c.strokeStyle=f.ink;c.globalAlpha=.6;c.strokeRect(-.41,-.41,.82,.82);c.globalAlpha=1;c.fillStyle=f.ink;c.textAlign='center';c.textBaseline='middle';c.font='bold '+(f.mark.length>2?.28:.49)+'px Georgia, serif';c.fillText(f.mark,0,.015);c.restore();});
  }
- function hold(input:HoldInput|null){if(!interactive||disposed)return;held=heldPoses(dice.map(d=>d.id),input);pos.forEach((p,i)=>{p.set(...held[i].position);rot[i].set(...held[i].quaternion);});host.dataset.grabbed=String(!!input);host.dataset.heldPose=JSON.stringify(held.map(p=>p.position));draw(0);}
+ function hold(input:HoldInput|null){if(!interactive||disposed)return;held=heldPoses(dice.map(d=>d.id),input);pos.forEach((p,i)=>{p.set(...held[i].position);rot[i].set(...held[i].quaternion);});host.dataset.grabbed=String(!!input);host.dataset.heldPose=JSON.stringify(held.map(p=>p.position));if(!holdQueued){holdQueued=true;raf=requestAnimationFrame(()=>{holdQueued=false;if(!disposed&&interactive)draw(0);});}}
  function setFrame(frac:number){if(!sim)return;pos.forEach((p,j)=>{const pose=playbackPose(sim,j,frac,release[j]);p.copy(pose.position);rot[j].copy(pose.quaternion);});}
  function finish(){if(ended||disposed)return;ended=true;cancelAnimationFrame(raf);setFrame(1);draw(1);host.dataset.topIndices=rot.map(q=>topIndex(q)).join(',');host.dataset.diceSettled='true';onDone();}
  function launch(results:readonly VisualDie[],g:ThrowGesture|undefined,play:boolean,done:()=>void,impact:(hit:DiceImpact)=>void){
-  if(disposed||!sameDice(dice,results))return false;cancelAnimationFrame(raf);const order=results.map(d=>dice.findIndex(x=>x.id===d.id));const pp=order.map(i=>pos[i]),rr=order.map(i=>rot[i]),bb=order.map(i=>base[i]);pos.splice(0,pos.length,...pp);rot.splice(0,rot.length,...rr);base.splice(0,base.length,...bb);interactive=false;ended=false;dice=results;gesture=g;onDone=done;onImpact=impact;host.dataset.grabbed='false';delete host.dataset.diceSettled;delete host.dataset.topIndices;
+  if(disposed||!sameDice(dice,results))return false;cancelAnimationFrame(raf);holdQueued=false;const order=results.map(d=>dice.findIndex(x=>x.id===d.id));const pp=order.map(i=>pos[i]),rr=order.map(i=>rot[i]),bb=order.map(i=>base[i]);pos.splice(0,pos.length,...pp);rot.splice(0,rot.length,...rr);base.splice(0,base.length,...bb);interactive=false;ended=false;dice=results;gesture=g;onDone=done;onImpact=impact;host.dataset.grabbed='false';delete host.dataset.diceSettled;delete host.dataset.topIndices;
   sim=play?(simulateThrow(dice.map(d=>d.index),9137,gesture)??simulateThrow(dice.map(d=>d.index),9137)):null;release=dice.map(d=>gesture?.held?.find(p=>p.id===d.id));
   if(!sim){pos.forEach((v,i)=>{v.set((i-(dice.length-1)/2)*1.6,.5,0);rot[i].copy(restingQuaternion(dice[i].index));});if(gesture?.held)host.dataset.launchFrom=JSON.stringify(gesture.held.map(p=>p.position));updateFocus();finish();return true;}updateFocus();
  const start=performance.now();let lastHit=-100,previousFraction=0;
  const tick=(now:number)=>{if(ended||disposed)return;if(!host.isConnected){dispose();return;}const f=playbackFraction(now,start,1900);setFrame(f);const hit=impactBetween(sim!,previousFraction,f);previousFraction=f;if(hit&&now-lastHit>65){lastHit=now;onImpact(hit);}draw(Math.max(0,Math.min(1,(f-.7)/.3)));if(f>=1)finish();else raf=requestAnimationFrame(tick);};
  setFrame(0);if(gesture?.held)host.dataset.launchFrom=JSON.stringify(pos.map(p=>p.toArray()));draw(0);raf=requestAnimationFrame(tick);return true;}
- if(interactive){hold(null);onDone();}else launch(dice,gesture,animate,onDone,onImpact);
+ if(interactive){hold(null);draw(0);onDone();}else launch(dice,gesture,animate,onDone,onImpact);
  return {dispose,skip:()=>{if(!interactive)finish();},hold,snapshot,launch};
 }
 export function mountDice(host:HTMLElement,dice:readonly VisualDie[],animate:boolean,onDone:()=>void,onImpact:(hit:DiceImpact)=>void,gesture?:ThrowGesture,interactive=false):DiceSceneHandle{

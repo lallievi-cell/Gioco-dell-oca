@@ -1,5 +1,5 @@
 export type HeldPose=Readonly<{id:string;position:[number,number,number];quaternion:[number,number,number,number]}>;
-export type HoldInput=Readonly<{x:number;z:number;twist:number;lift:number}>;
+export type HoldInput=Readonly<{x:number;z:number;twist:number;lift:number;vx?:number;vz?:number}>;
 export type SwipeSample=Readonly<{x:number;y:number;at:number}>;
 export type ThrowGesture=Readonly<{x:number;z:number;strength:number;spin:number;held?:readonly HeldPose[]}>;
 export const DEFAULT_THROW:ThrowGesture={x:0,z:1,strength:.55,spin:.5};
@@ -33,4 +33,12 @@ export function gestureFromSamples(samples:readonly SwipeSample[],width:number):
 }
 export function normalizedHold(x:number,y:number,width:number,height:number,travel:number):HoldInput{
  return {x:Math.max(-1,Math.min(1,2*x/Math.max(1,width)-1)),z:Math.max(-1,Math.min(1,2*y/Math.max(1,height)-1)),twist:travel/52,lift:1};
+}
+
+/** Directional grip response from the recent physical movement, not total travel. */
+export function gripVelocity(samples:readonly SwipeSample[]):{vx:number;vz:number}{
+ const end=samples.at(-1);if(!end||samples.length<2)return {vx:0,vz:0};
+ let first=end;for(let i=samples.length-2;i>=0;i--){const candidate=samples[i];if(end.at-candidate.at>95)break;first=candidate;}
+ const dt=Math.max(16,end.at-first.at),clamp=(v:number)=>Math.max(-1,Math.min(1,v));
+ return {vx:clamp((end.x-first.x)/dt/1.1),vz:clamp((end.y-first.y)/dt/1.1)};
 }

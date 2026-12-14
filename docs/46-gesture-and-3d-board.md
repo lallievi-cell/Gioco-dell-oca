@@ -39,3 +39,6 @@ Alpha 0.38.5: reuse the existing WebGL/Canvas controller and the actual canvas n
 
 ## Alpha 0.39 — Physical contact feedback
 Cannon contact-begin events create a bounded, intensity-aware timeline distinguishing felt, wooden rim and die-to-die collisions. Both renderers consume the same timeline; frame skips are tolerated without replaying stale sounds. Audio uses short differentiated transients instead of fake launch rattles. Pointer coalesced samples improve fast swipe capture. Game RNG and committed faces unchanged. Regression tests cover the impact timeline. Haptics deferred until an explicit setting is available; physical-device audio and gesture review remain outstanding.
+
+## Alpha 0.39.1 — Responsive grip and release
+Recent signed finger velocity drives tilt, lift and modest spread during a shake, with stable tray limits. Both renderers coalesce held redraws. Release now applies a short relative orientation correction (nine physics frames) while preserving the physical translation and evolving spin; no positional ease-in when simulation begins from the actual grip. Fallback trajectories still receive a decaying initial position offset. Added directional and momentum regression tests. No game RNG change, no haptics or physical-device validation.

@@ -79,16 +79,22 @@ export function restingQuaternion(index:number){return faceOffset(new Quaternion
 export function playbackFraction(now:number,start:number,duration:number){return Math.max(0,Math.min(1,(now-start)/duration));}
 
 export function heldPoses(ids:readonly string[],input:HoldInput|null):HeldPose[]{
- const n=ids.length,spread=1.28,half=(n-1)*spread/2,cx=(input?.x??0)*Math.max(.35,2.88-half),cz=(input?.z??0)*1.35;
+ const n=ids.length,vx=input?.vx??0,vz=input?.vz??0,energy=Math.min(1,Math.hypot(vx,vz)),spread=1.28+energy*.14,half=(n-1)*spread/2,cx=(input?.x??0)*Math.max(.35,2.88-half),cz=(input?.z??0)*1.35;
  return ids.map((id,i)=>{const t=input?.twist??0,lift=input?.lift??0,phase=t+i*1.7;
-  const q=input?new Quaternion().setFromEuler(new Euler(.24+Math.sin(phase)*.7,.3+i*.63+t*.8,Math.cos(phase*.81)*.54)):new Quaternion().setFromAxisAngle(up,i*.25);
-  return {id,position:[cx+(i-(n-1)/2)*spread,.5+lift*(.72+.10*Math.sin(phase)),cz+lift*.07*Math.cos(phase)],quaternion:[q.x,q.y,q.z,q.w]};});
+  const q=input?new Quaternion().setFromEuler(new Euler(.20+Math.sin(phase)*.48-vz*.54,.3+i*.63+t*.8,Math.cos(phase*.81)*.36+vx*.54)):new Quaternion().setFromAxisAngle(up,i*.25);
+  return {id,position:[cx+(i-(n-1)/2)*spread,.5+lift*(.72+.10*Math.sin(phase)+energy*.16),cz+lift*.07*Math.cos(phase)],quaternion:[q.x,q.y,q.z,q.w]};});
 }
 export function playbackPose(sim:Throw,die:number,fraction:number,held?:HeldPose){
  const n=fraction*(sim.frames.length-1),i=Math.floor(n),t=n-i,a=sim.frames[i][die],b=sim.frames[Math.min(i+1,sim.frames.length-1)][die];
  const position=new Vector3(...a.position).lerp(new Vector3(...b.position),t);
  const quaternion=new Quaternion(...a.quaternion).slerp(new Quaternion(...b.quaternion),t).multiply(sim.offsets[die]);
- // Cosmetic release bridge to the committed result's fixed cube symmetry.
- if(held&&fraction<.10){const p=fraction/.10,e=p*p*(3-2*p);position.lerp(new Vector3(...held.position),1-e);quaternion.slerp(new Quaternion(...held.quaternion),1-e);}
+ // Correct only the initial discrepancy, preserving the actual simulated displacement and spin.
+ // The visual symmetry transition is limited to the first nine recorded physics frames.
+ if(held&&n<9){const u=n/9,e=u*u*(3-2*u),initial=sim.frames[0][die];
+  position.addScaledVector(new Vector3(...held.position).sub(new Vector3(...initial.position)),1-e);
+  const initialVisual=new Quaternion(...initial.quaternion).multiply(sim.offsets[die]);
+  const correction=initialVisual.invert().multiply(new Quaternion(...held.quaternion));
+  quaternion.multiply(correction.slerp(new Quaternion(),e)).normalize();
+ }
  return {position,quaternion};
 }
