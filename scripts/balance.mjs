@@ -1,6 +1,9 @@
 import {writeFileSync,mkdirSync,readFileSync} from 'node:fs';
+import {pathToFileURL} from 'node:url';
+import {newTelemetry,recordTurn,recordShop,mergeTelemetry,roundSnapshot} from './balance-telemetry.mjs';
+import {featherSlots} from '../src/engine/pawns.ts';
 import {TARGETS} from '../src/engine/score.ts';
-import {newRun,startRoll,chooseWild,confirmRoll,choose,nextRound,buyFeather,buySeal,forge,buyTalisman,useTalisman,selectionLimit,requiredDice,merchandisePrice,sealCost,talismanCapacity,standardCell} from '../src/engine/run.ts';
+import {newRun,startRoll,chooseWild,confirmRoll,choose,nextRound,buyFeather,buySeal,forge,buyTalisman,useTalisman,selectionLimit,requiredDice,merchandisePrice,sealCost,talismanCapacity,standardCell,startChallenge,pawnOf} from '../src/engine/run.ts';
 import {resolveTurn} from '../src/engine/turn.ts';
 import {feather,seal,talisman} from '../src/engine/content.ts';
 import {BOARD} from '../src/engine/board.ts';
@@ -12,7 +15,8 @@ const curves={
  gradual:[600n,950n,1550n,2500n,4000n,6500n,10500n,18000n],
  moderate:[550n,900n,1650n,2800n,4800n,8500n,15000n,28000n]
 };
-const curveName=process.argv[3]??'released';
+const isCli=!!process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href;
+const curveName=isCli?(process.argv[3]??'released'):'released';
 if(!Object.hasOwn(curves,curveName))throw Error('Unknown curve');
 function withCurve(r){const c=curves[curveName];if(!c)return r;const n=c[r.round-1];return {...r,target:r.rule==='brokenSpiral'?(5n*n+3n)/4n:n};}
 const priority=['F034','F074','F010','F020','F012','F073','F001','F002','F014','F078','F075','F021','F071','F080','F039','F040','F030','F022'];
@@ -20,21 +24,25 @@ const sealPriority=['S08','S09','S03','S07','S10','S12','S04','S01','S05','S06',
 const talPriority=['T03','T10','T14','T08','T09','T05'];
 function options(r){const ids=r.bag.tray,out=[];function go(at,chosen){if(chosen.length&&(requiredDice(r)===0||requiredDice(r)===chosen.length))out.push(chosen);if(chosen.length===selectionLimit(r))return;for(let i=at;i<ids.length;i++)go(i+1,[...chosen,ids[i]]);}go(0,[]);if(!out.length)throw Error('no legal dice selection');return out;}
 function pickChoice(c,r){if(c.kind==='gate')return 'enter';if(c.kind==='inn')return r.turns>=7&&r.score<r.target&&c.options.includes('factor')?'factor':c.options.includes('coins')&&r.turns>=9?'coins':'rest';if(c.kind==='prison')return r.coins>=5&&c.options.includes('bail')?'bail':'contract';return c.options.includes('advance')?'advance':c.options[0];}
-function preview(r,ids,k){
- const roll=ids.map((id,i)=>{const d=r.bag.dice[id],index=(k*(i===0?1:i===1?5:3)+i*2)%6,face=d.faces[index],resolved=face==='wild'?Math.min(6,Math.max(1,63-r.position)):face==='goose'?3:face;const nums=d.faces.filter(x=>typeof x==='number');return {id,index,face,resolved,faces:d.faces,material:d.material,maximum:nums.length?Math.max(...nums):null,loan:d.loan};});
+function preview(r,ids,k,faithful=false,indices=null){
+ const roll=ids.map((id,i)=>{const d=r.bag.dice[id],index=faithful&&r.prepBonus?.lock?.id===id?r.prepBonus.lock.index:indices?indices[i]:(k*(i===0?1:i===1?5:3)+i*2)%6,face=d.faces[index],resolved=face==='wild'?Math.min(6,Math.max(1,63-r.position)):face==='goose'?3:face;const nums=d.faces.filter(x=>typeof x==='number');return {id,index,face,resolved,faces:d.faces,material:d.material,maximum:nums.length?Math.max(...nums):null,loan:d.loan};});
  const input={position:r.position,score:r.score,target:r.target,turns:r.turns-1,coins:r.coins,roundBonus:r.roundBonus,resets:r.resets,contract:r.contract,rule:r.rule,rollNumber:(r.rollNumber??0)+1,previousMovement:r.previousMovement,roll,feathers:r.feathers,seals:r.seals,counters:r.counters,usedMeridians:r.usedMeridians,previousEcho:r.previousEcho,talismanBonus:r.prepBonus};
+ if(faithful)Object.assign(input,{extraPrison:r.extraPrison,extraGeese:r.extraGeese,extraMazes:r.extraMazes,resetTurns:r.challengeId==='C09'?8:undefined,exactTwo:r.challengeId==='C06',galeotto:pawnOf(r)==='P03',becchino:pawnOf(r)==='P05',runResets:r.runResets??0});
+ // R18 suppression is unknown before the roll; use equipped feathers, not hidden RNG.
  const choices=[];let out=resolveTurn(input,choices);while(out.kind==='choice'){choices.push(pickChoice(out.choice,r));out=resolveTurn(input,choices);}return out;
 }
-function select(r,policy){
- const opts=options(r);
+function select(r,policy,config={}){
+ const opts=options(r).filter(ids=>!config.faithful||!r.prepBonus?.lock||ids.includes(r.prepBonus.lock.id));if(!opts.length)throw Error('no legal selection for lock');
  if(policy==='baseline')return opts.find(a=>a.length===Math.min(2,selectionLimit(r)))??opts[0];
  let best=opts[0],bestValue=-Infinity;
  for(const ids of opts){
   let value=0;
   // Six stratified face tuples, independent of all engine RNG streams.
   // This is a heuristic policy, not an optimal solver or exact expectation.
-  for(let k=0;k<6;k++){
-   const x=preview(r,ids,k),gap=63-r.position,progress=x.position-r.position;
+  const samples=config.exact?6**ids.filter(id=>r.prepBonus?.lock?.id!==id).length:6;
+  for(let k=0;k<samples;k++){
+   let q=k;const indices=config.exact?ids.map(id=>{if(r.prepBonus?.lock?.id===id)return r.prepBonus.lock.index;const face=q%6;q=Math.floor(q/6);return face;}):null;
+   const x=preview(r,ids,k,!!config.faithful,indices),gap=63-r.position,progress=x.position-r.position;
    const need=Number(r.target-r.score>0n?r.target-r.score:1n),scoreRatio=Math.min(4,Number(x.score)/Math.max(1,need));
    const finish=x.entered?100:0,death=x.defeated?-1000:0,turnDelta=x.turns-(r.turns-1);
    const p=policy==='speed'?progress+finish+turnDelta*3:
@@ -43,12 +51,14 @@ function select(r,policy){
      scoreRatio*25+progress*.8+finish+turnDelta*4;
    value+=p+death;
   }
+  if(config.exact)value/=samples;
   if(value>bestValue){bestValue=value;best=ids;}
  }
  return best;
 }
-function shop(r){
- while(r.shop.feathers.length&&r.feathers.length<5){
+function shop(r,telemetry,config={}){
+ const before=r;
+ while(r.shop.feathers.length&&r.feathers.length<(config.faithful?featherSlots(pawnOf(r)):5)){
   const ids=[...r.shop.feathers].sort((a,b)=>(priority.includes(a)?priority.indexOf(a):100)-(priority.includes(b)?priority.indexOf(b):100));
   const id=ids.find(x=>r.coins>=merchandisePrice(r,feather(x).price));if(!id)break;r=buyFeather(r,id);
  }
@@ -56,11 +66,12 @@ function shop(r){
  if(sid){const cell=BOARD.filter(t=>standardCell(r,t.position)&&!r.seals[t.position]).sort((a,b)=>Math.abs(a.position-24)-Math.abs(b.position-24))[0];if(cell)r=buySeal(r,sid,cell.position);}
  const tid=(r.shop.talismans??[]).find(id=>talPriority.includes(id)&&r.coins>=merchandisePrice(r,talisman(id).price));
  if(tid&&(r.talismans??[]).length<talismanCapacity(r))r=buyTalisman(r,tid);
- if(!r.shop.forged&&r.coins>=merchandisePrice(r,5)+4){
+ if(!r.shop.forged&&(!config.faithful||r.challengeId!=='C13'||!(r.forgeCount??0))&&r.coins>=merchandisePrice(r,5)+4){
   const dice=Object.values(r.bag.dice).filter(d=>!d.loan&&!r.bag.destroyed.includes(d.id)&&d.material==='wood');
   const material=['lead','glass','brass','jade','ivory'].find(x=>r.shop.materialOffers.includes(x));
   if(dice.length&&material)r=forge(r,{kind:'material',id:dice[0].id,material});
  }
+ if(telemetry)recordShop(telemetry,before,r);
  return nextRound(r);
 }
 function prep(r){
@@ -71,20 +82,23 @@ function prep(r){
   if(valid&&!r.prepBonus?.used?.includes(id))r=useTalisman(r,id);
  }return r;
 }
-export function play(seed,policy){
- let r=withCurve(newRun(seed,'P01',0,curveName==='released'?'gradual':'legacy')),commands=0,rolls=0,selected=0;
- const roundStats=[],equipped=new Set(),bosses=[];
+export function play(seed,policy,config={}){
+ let r=withCurve(config.challenge?startChallenge(seed,config.challenge):newRun(seed,config.pawn??'P01',config.ascension??0,curveName==='released'?'gradual':'legacy')),commands=0,rolls=0,selected=0;
+ const telemetry=config.telemetry?newTelemetry():null;
+ const roundStats=[],equipped=new Set(r.feathers),bosses=[];
  while(!['won','lost'].includes(r.phase)&&commands++<2500){
-  if(r.phase==='prep'){r=prep(r);const ids=select(r,policy);rolls++;selected+=ids.length;r=startRoll(r,ids);}
+  const before=r;
+  if(r.phase==='prep'){r=prep(r);if(telemetry){telemetry.prepCoinDelta+=r.coins-before.coins;telemetry.talismansUsed+=Math.max(0,(before.talismans??[]).length-(r.talismans??[]).length);}const ids=select(r,policy,config);rolls++;selected+=ids.length;r=startRoll(r,ids);}
   else if(r.phase==='adjust'){while(r.pending.unresolved.length)r=chooseWild(r,r.pending.unresolved[0],Math.min(6,Math.max(1,63-r.position)));r=confirmRoll(r);}
   else if(r.phase==='choice')r=choose(r,r.choice.id,pickChoice(r.choice,r));
-  else if(r.phase==='roundWon'){roundStats.push({round:r.round,score:r.score.toString(),turns:r.turns,coins:r.coins,rule:r.rule});bosses.push(r.rule);r=withCurve(shop(r));r.feathers.forEach(id=>equipped.add(id));}
+  else if(r.phase==='roundWon'){roundStats.push(roundSnapshot(r));bosses.push(r.rule);r=withCurve(shop(r,telemetry,config));r.feathers.forEach(id=>equipped.add(id));}
+  if(telemetry&&r.last&&r.last!==before.last&&before.pending)recordTurn(telemetry,before.pending.input,r,before.feathers);
   assertBag(r.bag);
   if(r.coins<0||r.turns<0||r.turns>24||r.position<0||r.position>63||r.score<0n)throw Error('invalid run invariant');
  }
  if(commands>=2500)throw Error('command cap');
- roundStats.push({round:r.round,score:r.score.toString(),turns:r.turns,coins:r.coins,rule:r.rule});
- return {won:r.phase==='won',completed:r.completed.length,rolls,selected,roundStats,equipped:[...equipped],failure:r.phase==='won'?null:{round:r.round,rule:r.rule,cause:r.last?.defeated?'reaper':r.score<r.target?'threshold':'gate'}};
+ roundStats.push(roundSnapshot(r));
+ return {telemetry,won:r.phase==='won',completed:r.completed.length,rolls,selected,roundStats,equipped:[...equipped],failure:r.phase==='won'?null:{round:r.round,rule:r.rule,cause:r.last?.defeated?'reaper':r.score<r.target?'threshold':'gate'}};
 }
 function quantile(values,p){if(!values.length)return null;const a=[...values].sort((x,y)=>x<y?-1:x>y?1:0);return String(a[Math.floor((a.length-1)*p)]);}
 function interval(k,n){const p=k/n,z=1.96,d=1+z*z/n,m=(p+z*z/(2*n))/d,h=z*Math.sqrt((p*(1-p)+z*z/(4*n))/n)/d;return [Math.max(0,m-h),Math.min(1,m+h)].map(x=>Math.round(x*10000)/100);}
@@ -104,8 +118,10 @@ export function audit(n){
  }
  return report;
 }
-const n=Number(process.argv[2]??250);
-if(!Number.isInteger(n)||n<1||n>10000)throw Error('seeds must be 1..10000');
-const result=audit(n);
-mkdirSync('reports',{recursive:true});writeFileSync('reports/balance-'+curveName+'.json',JSON.stringify(result,null,2));
-if(Object.values(result.policies).some(p=>p.errors.length))process.exitCode=1;
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+ const n=Number(process.argv[2]??250);
+ if(!Number.isInteger(n)||n<1||n>10000)throw Error('seeds must be 1..10000');
+ const result=audit(n);
+ mkdirSync('reports',{recursive:true});writeFileSync('reports/balance-'+curveName+'.json',JSON.stringify(result,null,2));
+ if(Object.values(result.policies).some(p=>p.errors.length))process.exitCode=1;
+}

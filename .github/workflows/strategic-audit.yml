@@ -1,0 +1,43 @@
+name: Strategic gameplay audit
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/engine/**'
+      - 'scripts/balance-telemetry.mjs'
+      - 'scripts/strategic-audit.mjs'
+      - '.github/workflows/strategic-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  simulation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: pawns
+            seeds: 50
+          - group: ascension
+            seeds: 30
+          - group: challenges1
+            seeds: 30
+          - group: challenges2
+            seeds: 30
+          - group: challenges3
+            seeds: 30
+          - group: exact
+            seeds: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node --experimental-strip-types scripts/strategic-audit.mjs ${{ matrix.group }} ${{ matrix.seeds }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: strategic-${{ matrix.group }}
+          path: reports/strategic-*.json
