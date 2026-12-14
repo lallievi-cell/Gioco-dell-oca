@@ -132,7 +132,7 @@ try{
   await page.locator('[data-action="roll"]').click();
   const pad=page.locator('.throw-pad');await pad.waitFor();assert.equal(await pad.locator('.throw-arrow').count(),0);
   await page.waitForFunction(()=>!!document.querySelector('.throw-preview')?.getAttribute('data-held-pose'));
-  const restPose=await page.locator('.throw-preview').getAttribute('data-held-pose');
+  const restPose=await page.locator('.throw-preview').getAttribute('data-held-pose');await page.locator('.throw-preview canvas').evaluate(c=>c.dataset.gripCanvas='original');
   const preThrow=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');const r=load(localStorage);return {phase:r.phase,turns:r.turns,rollNumber:r.rollNumber};});assert.equal(preThrow.phase,'prep');
   const box=await pad.boundingBox();assert.ok(box);
   await page.mouse.click(box.x+box.width*.5,box.y+box.height*.5);assert.equal(await page.locator('.throw-pad').count(),1);
@@ -145,6 +145,7 @@ try{
   await page.mouse.move(box.x+box.width*.94,box.y+box.height*.15);await page.mouse.up();
   await page.locator('.dice-stage').waitFor();
   await page.waitForFunction(()=>!!document.querySelector('.dice-stage')?.getAttribute('data-launch-from'));
+  assert.equal(await page.locator('.dice-stage').getAttribute('data-continuous-throw'),'true');assert.equal(await page.locator('.dice-stage canvas').getAttribute('data-grip-canvas'),'original');
   const rolledBox=await page.locator('.dice-stage').boundingBox();assert.ok(rolledBox&&Math.abs(rolledBox.y-box.y)<=2&&Math.abs(rolledBox.x-box.x)<=2,'tray moved on release');
   assert.equal(await page.locator('.rolled-value').count(),1);
   await page.waitForFunction(()=>{const e=document.querySelector('.dice-stage');return e?.getAttribute('data-dice-settled')==='true'||e?.getAttribute('data-dice-renderer')==='fallback';},{},{timeout:20000});
@@ -326,7 +327,7 @@ try{
   await page.evaluate(async()=>{const {newRun}=await import('./src/engine/run.js');const {save}=await import('./src/persist/save.js');save(localStorage,newRun('touch-grab-browser'));});
   await page.goto('http://127.0.0.1:4173/?renderer=svg&dice=canvas');await page.locator('[data-action="resume"]').click();await page.locator('[data-action^="die:"]').first().click();await page.locator('[data-action="roll"]').click();
   await page.waitForFunction(()=>!!document.querySelector('.throw-preview')?.getAttribute('data-held-pose'));
-  const touchBox=await page.locator('.throw-pad').boundingBox();assert.ok(touchBox);
+  const touchBox=await page.locator('.throw-pad').boundingBox();assert.ok(touchBox);await page.locator('.throw-preview canvas').evaluate(c=>c.dataset.gripCanvas='touch-original');
   const cdp=await page.context().newCDPSession(page),touch=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y])=>({x,y,id:0}))});
   const xy=(x,y)=>[touchBox.x+touchBox.width*x,touchBox.y+touchBox.height*y];
   await touch('touchStart',[xy(.3,.7)]);assert.equal(await page.locator('.throw-preview').getAttribute('data-grabbed'),'true');await touch('touchCancel',[]);
@@ -334,7 +335,7 @@ try{
   await touch('touchStart',[xy(.3,.7)]);await touch('touchMove',[xy(.55,.48)]);await touch('touchMove',[xy(.86,.2)]);await touch('touchEnd',[]);
   await page.waitForFunction(()=>document.querySelector('.dice-stage')?.getAttribute('data-dice-settled')==='true',{},{timeout:20000});
   assert.equal(await page.locator('.dice-stage').getAttribute('data-dice-renderer'),'canvas-3d');
-  assert.ok(await page.locator('.dice-stage').getAttribute('data-launch-from'));
+  assert.ok(await page.locator('.dice-stage').getAttribute('data-launch-from'));assert.equal(await page.locator('.dice-stage canvas').getAttribute('data-grip-canvas'),'touch-original');
   const touchIndex=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');return load(localStorage).pending.input.roll.map(x=>x.index).join(',');});
   assert.equal(await page.locator('.dice-stage').getAttribute('data-top-indices'),touchIndex);await cdp.detach();
   await page.evaluate(async()=>{const {newRun}=await import('./src/engine/run.js');const {save}=await import('./src/persist/save.js');save(localStorage,newRun('three-board-browser'));});

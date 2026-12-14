@@ -561,3 +561,5 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 .modal:has(.throw-pad),.modal:has(.dice-stage){align-items:flex-start;padding-top:max(12px,calc((100dvh - 570px)/2),env(safe-area-inset-top));padding-bottom:10px}
 .modal:has(.throw-pad)>.panel,.modal:has(.dice-stage)>.panel{max-height:100%;width:100%;max-width:540px}
 .throw-pad{margin:3px 0 5px;border-radius:8px;flex-shrink:0}.panel:has(.throw-pad) h2,.panel:has(.dice-stage) h2{margin-bottom:10px;line-height:1.2}.panel:has(.throw-pad) .throw-instruction{margin:8px 0 4px}.throw-actions{margin-top:7px}
+
+.throw-pad.aiming{border-color:#f1d392;box-shadow:inset 0 0 0 2px #3a2a19,0 6px 16px #0005,0 0 8px #d9b67035}
