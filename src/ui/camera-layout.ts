@@ -105,3 +105,18 @@ export function encounterShot(beat:DirectorBeat|undefined,mode:CameraMode,manual
  return {name:p.name,zoom:1+(p.zoom-1)*weight,pitch:p.pitch*weight,height:p.height*weight};
 }
 export function encounterAngle(o:OrbitState,pitch:number):OrbitState{return {...o,pitch:clamp(o.pitch+pitch,Math.PI/9,Math.PI*78/180)};}
+
+/** Modal handoff: the world holds a single wider composition during dice physics.
+ * Travel releases it gradually instead of cutting back to the pawn. */
+export type TurnCameraStage='prep'|'grip'|'roll'|'result'|'journey';
+export type TurnCameraPose=Readonly<{zoom:number;pitch:number;height:number}>;
+export const NEUTRAL_TURN_CAMERA:TurnCameraPose={zoom:1,pitch:0,height:0};
+export function turnCameraPose(stage:TurnCameraStage,mode:CameraMode,manualZoom=1,reduced=false):TurnCameraPose{
+ if(reduced||mode==='overview'||stage==='prep'||stage==='journey')return NEUTRAL_TURN_CAMERA;
+ const weight=(mode==='cinema'?1:.72)/Math.max(1,manualZoom);
+ return {zoom:1-.13*weight,pitch:.065*weight,height:.045*weight};
+}
+export function releaseTurnCamera(p:TurnCameraPose,dt:number):TurnCameraPose{
+ const t=1-Math.exp(-clamp(Number.isFinite(dt)?dt:0,0,100)/180);
+ return {zoom:p.zoom+(1-p.zoom)*t,pitch:p.pitch*(1-t),height:p.height*(1-t)};
+}

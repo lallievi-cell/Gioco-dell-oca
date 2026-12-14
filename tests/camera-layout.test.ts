@@ -60,3 +60,21 @@ test('encounter shots ease in and out only during the existing reading window',(
  assert.equal(encounterShot(beat,'overview').zoom,1);assert.equal(encounterShot(beat,'cinema',1,true).pitch,0);
  const maze={...beat,cue:'maze' as const};assert.ok(encounterShot(maze,'cinema').zoom<1);assert.ok(encounterShot(maze,'cinema').pitch>0);
 });
+
+import {turnCameraPose,releaseTurnCamera,NEUTRAL_TURN_CAMERA} from '../src/ui/camera-layout.ts';
+test('grip, rolling and result use one stable world composition',()=>{
+ for(const mode of CAMERA_MODES){
+  const p=turnCameraPose('grip',mode);
+  assert.deepEqual(p,turnCameraPose('roll',mode));assert.deepEqual(p,turnCameraPose('result',mode));
+  assert.deepEqual(turnCameraPose('prep',mode),NEUTRAL_TURN_CAMERA);
+  assert.deepEqual(turnCameraPose('journey',mode),NEUTRAL_TURN_CAMERA);
+  assert.deepEqual(turnCameraPose('grip',mode,1,true),NEUTRAL_TURN_CAMERA);
+ }
+ assert.equal(turnCameraPose('grip','overview').zoom,1);
+ assert.ok(turnCameraPose('grip','cinema').zoom<turnCameraPose('grip','focus').zoom);
+});
+test('release from dice composition converges to travel without overshoot',()=>{
+ let p=turnCameraPose('grip','cinema');const first=p.zoom;
+ for(let i=0;i<80;i++){const old=p;p=releaseTurnCamera(p,16);assert.ok(p.zoom>=old.zoom&&p.zoom<=1);assert.ok(p.pitch>=0&&p.pitch<=old.pitch);}
+ assert.ok(p.zoom>first&&Math.abs(1-p.zoom)<.001);assert.ok(p.pitch<.001);
+});

@@ -171,3 +171,6 @@ Manual atlas rotation no longer jumps to Viandante. Conservative projected book 
 
 ## Alpha 0.43.9 — Camera Director III
 Distinct shot profiles for all cues, including wider danger/maze/bridge/bounce and close seal/goose/inn; the garden uses a wider lower hero view. Existing player yaw is preserved. Arrival-only smooth envelopes respect the existing turn timeline, with restrained strength in Viandante and at high zoom; overview and reduced-motion remain neutral. Correct ground anchor at start/resurrection rather than apply a universal sprite offset. No extra light, renderer pass, rules or event durations. Unit tests and browser marker added. Visual and complete mobile validation still pending.
+
+## Alpha 0.44.0 — Camera Director IV
+A turn camera stage links grip, roll, result and journey. The same wider board framing stays behind the dice tray without an added animation loop; cancellation reuses the scene, and journey releases the framing offset smoothly. No changes to gesture, physics, RNG, rules or timeline. Added unit and browser assertions; full mobile and visual verification pending.
