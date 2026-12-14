@@ -320,6 +320,12 @@ try{
   await page.screenshot({path:'reports/screenshots/three-board-'+width+'x'+height+'.png'});
   await page.locator('[data-action="board-focus"]').click();await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-renderer')==='three-webgl');
   assert.equal(await page.locator('.playable-board').getAttribute('data-camera'),'focus');
+  assert.ok(await page.locator('.immersive-shell').isVisible());
+  const layout=await page.locator('.immersive-shell').evaluate(el=>{const s=el.getBoundingClientRect(),board=el.querySelector('.playable-board').getBoundingClientRect(),top=el.querySelector('.hud-top').getBoundingClientRect(),bottom=el.querySelector('.hud-bottom').getBoundingClientRect();return {width:s.width,height:s.height,boardWidth:board.width,boardHeight:board.height,gap:bottom.top-top.bottom,scroll:el.scrollHeight-el.clientHeight};});
+  assert.ok(Math.abs(layout.width-layout.boardWidth)<2&&Math.abs(layout.height-layout.boardHeight)<2);assert.ok(layout.gap>100);assert.ok(layout.scroll<=2);
+  await page.locator('[data-action="board-cinema"]').click();await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-renderer')==='three-webgl');assert.equal(await page.locator('.playable-board').getAttribute('data-camera'),'cinema');
+  await page.screenshot({path:'reports/screenshots/three-cinema-'+width+'x'+height+'.png'});
+  await page.locator('[data-action="board-overview"]').click();assert.equal(await page.locator('.playable-board').getAttribute('data-camera'),'overview');
   await page.locator('[data-action="inspect-cell"]').click();await page.locator('#inspect-position').selectOption('6');assert.ok(await page.locator('.cell-inspect').isVisible());await page.locator('[data-action="close-cell"]').click();
   await page.locator('[data-action="board-focus"]').click();await page.locator('[data-action^="die:"]').first().click();await page.locator('[data-action="roll"]').click();await page.locator('[data-action="accessible-throw"]').click();await page.locator('[data-action="confirm"]').click();await page.waitForFunction(()=>!document.querySelector('.motion-stage'));
   for(let i=0;i<8;i++){const choice=page.locator('[data-action^="choice:"]').first();if(!await choice.count())break;await choice.click();await page.waitForFunction(()=>!document.querySelector('.motion-stage'));}

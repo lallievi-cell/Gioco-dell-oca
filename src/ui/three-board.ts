@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {cameraFrame} from './camera-layout.ts';
+import type {CameraMode} from './camera-layout.ts';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {artForRound,terrainElevation} from './board-art.ts';
 import type {BoardArt} from './board-art.ts';
@@ -9,7 +11,8 @@ const W=BOARD_WIDTH/40,H=BOARD_HEIGHT/40;
 let renderer:T.WebGLRenderer|null=null,scene:T.Scene|null=null,camera:T.OrthographicCamera|null=null,pawn:T.Group|null=null,host:HTMLElement|null=null,source:SVGSVGElement|null=null,raf=0,revision=0;
 let picks:T.Object3D[]=[],observer:ResizeObserver|null=null,focus=false,fx:T.Mesh|null=null;
 let environment:T.WebGLRenderTarget|null=null,ambientRaf=0,ambient:T.Points|null=null,lastAmbient=0,animating=false;
-const imageCache=new Map<string,HTMLImageElement>();
+const imageCache=new Map<string,HTMLImageElement>(),sceneTextures=new Map<string,T.Texture>();
+let cameraMode:CameraMode='overview',cameraX=260,cameraY=210;
 const world=(x:number,y:number,height=0)=>new T.Vector3((x-BOARD_WIDTH/2)/40,height,(y-BOARD_HEIGHT/2)/40);
 const mat=(color:number,metalness=0,roughness=.85)=>new T.MeshStandardMaterial({color,metalness,roughness});
 function mesh(g:T.BufferGeometry,m:T.Material,x=0,y=0,z=0){const v=new T.Mesh(g,m);v.position.set(x,y,z);v.castShadow=true;v.receiveShadow=true;return v;}
@@ -142,7 +145,8 @@ function reliefMesh(points:readonly {x:number;y:number}[],art:BoardArt,material:
  return mesh(geo,material);
 }
 function artwork(url:string,stamp:number,onReady:()=>void){
- const tex=new T.Texture();tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=Math.min(4,renderer?.capabilities.getMaxAnisotropy()??1);
+ const cached=sceneTextures.get(url);if(cached)return cached;
+ const tex=new T.Texture();sceneTextures.set(url,tex);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=Math.min(4,renderer?.capabilities.getMaxAnisotropy()??1);
  const ready=(im:HTMLImageElement)=>{if(stamp!==revision){tex.dispose();return;}tex.image=im;tex.needsUpdate=true;onReady();};
  const old=imageCache.get(url);if(old?.complete&&old.naturalWidth)ready(old);else{
   const im=old??new Image();im.addEventListener('load',()=>ready(im),{once:true});if(!old){imageCache.set(url,im);im.src=url;}
@@ -168,20 +172,21 @@ function atmosphere(root:T.Group,art:BoardArt){
 function disposeScene(){
  const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(),textures=new Set<T.Texture>();
  scene?.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.Sprite||o instanceof T.Points){if(o instanceof T.Mesh||o instanceof T.Points)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);for(const key of ['map','bumpMap','roughnessMap'] as const){const tex=(m as T.MeshStandardMaterial)[key];if(tex instanceof T.Texture)textures.add(tex);}}}});
- textures.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());geometries.forEach(x=>x.dispose());scene=null;pawn=null;camera=null;fx=null;ambient=null;picks=[];
+ sceneTextures.clear();textures.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());geometries.forEach(x=>x.dispose());scene=null;pawn=null;camera=null;fx=null;ambient=null;picks=[];
 }
 export function detach(){revision++;cancelAnimationFrame(raf);cancelAnimationFrame(ambientRaf);animating=false;observer?.disconnect();observer=null;host?.classList.remove('three-ready');if(host?.dataset.renderer==='three-webgl')host.dataset.renderer='svg';renderer?.domElement.remove();disposeScene();host=null;source=null;}
-function size(){
+function updateCamera(){
  if(!host||!renderer||!camera)return;
- const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight),aspect=w/h;
- renderer.setSize(w,h,false);const halfH=Math.max(5.3,7.25/aspect),halfW=halfH*aspect;
- Object.assign(camera,{left:-halfW,right:halfW,top:halfH,bottom:-halfH});camera.updateProjectionMatrix();draw();
+ const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight),shell=host.closest('.immersive-shell'),rect=host.getBoundingClientRect();
+ const top=shell?.querySelector('.hud-top')?.getBoundingClientRect(),bottom=shell?.querySelector('.hud-bottom')?.getBoundingClientRect();
+ const frame=cameraFrame(w,h,top?Math.max(0,top.bottom-rect.top+9):0,bottom?Math.max(0,rect.bottom-bottom.top+9):0,cameraMode);
+ const p=world(cameraX,cameraY),cx=cameraMode==='overview'?0:p.x,cz=cameraMode==='overview'?0:p.z;
+ Object.assign(camera,{left:frame.left,right:frame.right,top:frame.top,bottom:frame.bottom,zoom:1});
+ camera.position.set(cx,frame.angle,cz+frame.depth);camera.lookAt(cx,cameraMode==='cinema'?.35:0,cz);camera.updateProjectionMatrix();camera.updateMatrixWorld();draw();
 }
-export function setFocus(enabled:boolean,x:number,y:number){
- focus=enabled;if(!camera)return;
- const p=world(x,y),cx=enabled?T.MathUtils.clamp(p.x,-3.2,3.2):0,cz=enabled?T.MathUtils.clamp(p.z,-2.5,2.5):0;
- camera.position.set(cx,15,cz+8);camera.lookAt(cx,0,cz);camera.zoom=enabled?1.65:1;camera.updateProjectionMatrix();draw();
-}
+function size(){if(!host||!renderer||!camera)return;renderer.setSize(Math.max(1,host.clientWidth),Math.max(1,host.clientHeight),false);updateCamera();}
+export function setCamera(mode:CameraMode,x:number,y:number){cameraMode=mode;focus=mode!=='overview';cameraX=x;cameraY=y;if(host)host.dataset.camera=mode;updateCamera();}
+export function setFocus(enabled:boolean,x:number,y:number){setCamera(enabled?'focus':'overview',x,y);}
 export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
  detach();const stamp=revision;
  try{
@@ -216,7 +221,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   const visited=routeSamples(points.slice(0,current+1));if(visited.length>1){const curve=new T.CatmullRomCurve3(visited.map(p=>world(p.x,p.y,.16)));root.add(mesh(new T.TubeGeometry(curve,Math.min(180,visited.length),.025,5,false),mat(0xf6d289,.4,.35)));}
   const signMats:Record<string,T.Material>={grain:mat(0xc3a05b),water:mat(0x447e85),fire:mat(0xa55c42),stone:mat(0x87908a)};
   const ringMat=mat(art.accent,.55,.3),sealMat=mat(0x6daaa0,.4,.25),dangerMat=mat(0xe17759,.15,.4);
-  let artCount=0;const loaded=new Set<string>();const onArt=(url:string)=>{loaded.add(url);if(host)host.dataset.artTextures=String(loaded.size);draw();};
+  let artCount=0;const loaded=new Set<string>();const onArt=(url:string)=>{loaded.add(url);if(host)host.dataset.artTextures=String(loaded.size);if(host?.classList.contains('three-ready'))draw();};
   for(const el of svg.querySelectorAll('.atlas-cell')){
    const n=Number(el.getAttribute('data-position')),glyph=el.getAttribute('data-glyph')??'stone',tile=el.querySelector('.tile')!,p=points[n],g=new T.Group(),special=el.classList.contains('landmark');
    g.position.copy(world(p.x,p.y));root.add(g);const isActive=tile.classList.contains('active'),possible=tile.classList.contains('possible'),danger=tile.classList.contains('threatened'),sealed=tile.classList.contains('sealed');
@@ -238,12 +243,12 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   const p=points[current]??points[0];pawn.position.copy(world(p.x,p.y));
   fx=mesh(new T.TorusGeometry(.32,.021,8,28),new T.MeshBasicMaterial({color:0xffe6a1,transparent:true,opacity:.85}));fx.rotation.x=-Math.PI/2;fx.visible=false;root.add(fx);
   wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';wrap.dataset.meshCells=String(svg.querySelectorAll('.atlas-cell').length);wrap.dataset.decorations=String(decorationCount);wrap.dataset.artTheme=art.name;wrap.dataset.artSurfaces=String(artCount);wrap.dataset.artTextures=String(loaded.size);atmosphere(root,art);renderer.shadowMap.needsUpdate=true;
-  observer=new ResizeObserver(size);observer.observe(wrap);size();setFocus(wrap.dataset.camera==='focus',p.x,p.y);
+  cameraMode=wrap.dataset.camera==='cinema'?'cinema':wrap.dataset.camera==='focus'?'focus':'overview';cameraX=p.x;cameraY=p.y;focus=cameraMode!=='overview';observer=new ResizeObserver(size);observer.observe(wrap);const shell=wrap.closest('.immersive-shell');for(const el of shell?.querySelectorAll('.hud-top,.hud-bottom')??[])observer.observe(el);size();
  }catch(e){console.warn('Three board fallback',e);detach();wrap.dataset.renderer='svg';}
 }
 export function active(svg:SVGSVGElement){return source===svg&&!!pawn&&host?.dataset.renderer==='three-webgl';}
 export function move(x:number,y:number,alpha:number,hop:number,burst:boolean){
- if(!pawn)return;if(renderer)renderer.shadowMap.needsUpdate=true;const p=world(x,y+11+hop,hop*.075);pawn.position.copy(p);pawn.scale.setScalar(Math.max(.8,alpha));if(fx){fx.position.copy(p);fx.position.y=.28;fx.visible=burst;}if(focus)setFocus(true,x,y);else draw();
+ if(!pawn)return;if(renderer)renderer.shadowMap.needsUpdate=true;const p=world(x,y+11+hop,hop*.075);pawn.position.copy(p);pawn.scale.setScalar(Math.max(.8,alpha));if(fx){fx.position.copy(p);fx.position.y=.28;fx.visible=burst;}if(focus){cameraX=x;cameraY=y+11+hop;updateCamera();}else draw();
 }
 export function animate(duration:number,update:(p:number)=>void){
  cancelAnimationFrame(raf);animating=true;const start=performance.now();let stopped=false;const tick=(now:number)=>{if(stopped)return;const p=Math.max(0,Math.min(1,(now-start)/duration));update(p);if(p<1&&!stopped)raf=requestAnimationFrame(tick);else animating=false;};raf=requestAnimationFrame(tick);return ()=>{stopped=true;animating=false;cancelAnimationFrame(raf);};

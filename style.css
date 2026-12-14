@@ -391,3 +391,59 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 
 /* Experimental real 3D atlas. Exact picking is provided by its own raycaster. */
 .board-wrap.three-ready{position:relative;isolation:isolate}.three-ready>.board{opacity:0;pointer-events:none;position:relative}.three-board-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation;z-index:2;border-radius:10px}.three-ready>.motion-stage{z-index:4}
+
+/* Immersive 3D: world canvas runs behind HUD, not inside a postage-stamp panel. */
+.shell.immersive-shell{max-width:none;width:100%;height:100dvh;padding:0;gap:0;display:block;background:#23342e;color:#f6e5c4;isolation:isolate;overflow:hidden}
+.immersive-shell>.playable-board{position:absolute;inset:0;width:100%;height:100%;max-height:none;min-height:0;border-radius:0;box-shadow:none;padding:0;z-index:0}
+.immersive-shell .three-board-canvas{border-radius:0}
+.immersive-shell>.playable-board:not(.three-ready)>.board{position:absolute;inset:20% 0 25%;height:55%;max-height:55%;width:100%}
+.immersive-shell .hud-top,.immersive-shell .hud-bottom{position:absolute;left:0;right:0;z-index:3;display:flex;flex-direction:column;gap:4px;pointer-events:none;padding-inline:max(10px,env(safe-area-inset-left));}
+.immersive-shell .hud-top{top:0;padding-top:max(8px,env(safe-area-inset-top));padding-bottom:10px;background:linear-gradient(180deg,#141f20f5,#1a2828c9 80%,transparent)}
+.immersive-shell .hud-bottom{bottom:0;padding-bottom:max(8px,env(safe-area-inset-bottom));padding-top:12px;background:linear-gradient(0deg,#101d1df8,#172728e6 88%,transparent)}
+.immersive-shell :is(.hud-top,.hud-bottom)>*{pointer-events:auto}
+.immersive-shell header{border:0;padding:0;min-height:30px}
+.immersive-shell .brand{font-size:20px;letter-spacing:2px;color:#ffe7b0}
+.immersive-shell .eyebrow{font-size:8px;color:#c0a677}
+.immersive-shell .pawn-run-label{color:#e8d5ae;font:10px system-ui;min-height:18px;margin:0}
+.immersive-shell .pawn-hud{width:22px;height:22px}
+.immersive-shell .stats{gap:4px}
+.immersive-shell .stat{background:linear-gradient(145deg,#334b45ef,#1e302eef);border:1px solid #b298637f;box-shadow:inset 0 1px 0 #f3deaa20;border-radius:6px;padding:4px 8px;min-height:38px}
+.immersive-shell .stat small{color:#d5c4a0;font-size:9px}
+.immersive-shell .stat strong{font:600 clamp(17px,5vw,25px) Georgia;color:#fff0cd}
+.immersive-shell .mini{color:#e2d3b3;font-size:10px}
+.immersive-shell .panel .mini{color:#675541}
+.immersive-shell .progress{height:3px;background:#a591674b}
+.immersive-shell .progress span{background:linear-gradient(90deg,#ac8250,#f6d48c)}
+.immersive-shell .inventory-rack{border:0;background:#122420a8;border-radius:6px;padding:3px 4px;min-height:34px}
+.immersive-shell .rack-label{color:#cdbd97;font-size:10px}
+.immersive-shell .rack-slots{gap:4px}
+.immersive-shell .rack-empty,.immersive-shell .relic-chip{height:34px;min-height:34px;border-color:#967c4c;max-width:52px;background:#273832}
+.immersive-shell .rack-empty{color:#d8bc8a}
+.immersive-shell .rule-strip{min-height:18px;padding:0;border:0}
+.immersive-shell .rule-strip .mini{font-size:10px}
+.immersive-shell :is(.hud-top,.hud-bottom) button:not(.die){color:#eed9aa;background:linear-gradient(#344c45,#1b2b2b);border:1px solid #997d49;box-shadow:inset 0 1px 0 #f5d89420;border-radius:5px}
+.immersive-shell .hud-bottom .primary{color:#211d15;background:linear-gradient(#f4d18c,#b38a4e);border-color:#ffe2a0;font-weight:700;box-shadow:0 2px 6px #0005}
+.immersive-shell .action-summary{min-height:0;border:0;padding:0;gap:3px;color:#e8d6b1}
+.immersive-shell .turn-summary{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.immersive-shell .turn-summary>.mini,.immersive-shell .last-turn-button{font-size:10px;max-width:30%}
+.immersive-shell .camera-controls{display:flex;gap:2px;flex-shrink:0}
+.immersive-shell .camera-controls button{font:600 10px system-ui;padding:4px 6px;min-height:30px}
+.immersive-shell .camera-controls .chosen{background:#d6b577!important;color:#221c13!important;border-color:#f5d99e!important}
+.immersive-shell .preview-summary{gap:4px;min-height:25px}
+.immersive-shell .selected-label{color:#f2dbac;font-size:10px}
+.immersive-shell .hud-bottom .map-open,.immersive-shell .hud-bottom .odds-open{min-height:27px;font-size:10px;padding:4px 6px}
+.immersive-shell .tray{gap:5px}
+.immersive-shell .die{background:linear-gradient(145deg,#354a3c,#192b28);border-color:#a68a58;color:#fff0ce;box-shadow:inset 0 1px 0 #e9cb8d33;min-height:58px;padding:3px}
+.immersive-shell .die.selected{outline:2px solid #f4d18a;background:#536249;box-shadow:0 0 8px #f4d18a44}
+.immersive-shell .die .material{color:#e7d4a9}
+.immersive-shell .face-chip{color:#f5e5c4;background:#101b1988;border-color:#c3a36955}
+.immersive-shell .rollbar{gap:6px}
+.immersive-shell .rollbar button{min-height:43px}
+.immersive-shell .action-hint{color:#e8d5ad;font-size:10px}
+.immersive-shell .talisman-belt{max-height:38px;overflow-x:auto;background:transparent}
+.immersive-shell .talisman-slot{min-height:32px}
+.immersive-shell>.modal{z-index:10}
+.immersive-shell .motion-stage{z-index:5;bottom:32%;top:auto}
+@media(min-width:700px){.immersive-shell .hud-top,.immersive-shell .hud-bottom{max-width:640px;margin:auto;padding-inline:16px;border-radius:0 0 12px 12px}}
+@media(max-height:700px){.immersive-shell .hud-top,.immersive-shell .hud-bottom{gap:2px}.immersive-shell .pawn-run-label{display:none}.immersive-shell .stat{padding:3px 6px;min-height:32px}.immersive-shell .rack-empty,.immersive-shell .relic-chip{height:29px;min-height:29px}.immersive-shell .inventory-rack{min-height:30px}.immersive-shell .die{min-height:49px}.immersive-shell .rollbar button{min-height:40px}}
+@media(orientation:landscape) and (max-height:500px){.immersive-shell .hud-top{width:34%;left:0;right:auto;max-height:100%;background:#172826d9}.immersive-shell .hud-bottom{width:34%;right:0;left:auto;max-height:100%;background:#172826d9}.immersive-shell .hud-top,.immersive-shell .hud-bottom{padding:6px}.immersive-shell .turn-summary{flex-wrap:wrap}.immersive-shell .turn-summary>.mini,.immersive-shell .last-turn-button{max-width:100%}.immersive-shell .camera-controls{order:2}.immersive-shell .tray{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
