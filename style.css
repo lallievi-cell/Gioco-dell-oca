@@ -638,3 +638,19 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 .atlas-hud-v2 .die .material{padding-inline:13px}
 .atlas-hud-v2.map-only .hud-bottom>.hud-orbit-hint{display:block}
 @media(orientation:landscape) and (max-height:500px){.atlas-hud-v2 .hud-orbit-hint{display:none}.atlas-hud-v2.map-only .hud-bottom>.hud-orbit-hint{display:block}}
+
+/* Chapter opening: one cinematic veil over the real board, not a second renderer. */
+.atlas-hud-v2.chapter-turning>.modal{visibility:hidden;pointer-events:none}
+.atlas-hud-v2.chapter-turning .hud-top,.atlas-hud-v2.chapter-turning .hud-bottom{opacity:0;pointer-events:none!important}
+.atlas-hud-v2.chapter-turning :is(.hud-top,.hud-bottom) *{pointer-events:none!important}
+.codex-transition{position:absolute;inset:0;z-index:20;overflow:hidden;isolation:isolate;display:grid;place-items:center;pointer-events:auto}
+.codex-veil{position:absolute;inset:0;background:#101c18;opacity:1;transition:opacity .35s ease}
+.codex-live .codex-veil,.codex-fallback .codex-veil{opacity:0}
+.codex-chapter-title{position:absolute;z-index:2;top:10%;left:5%;right:5%;text-align:center;display:grid;gap:8px;color:#fff0c7;text-shadow:0 2px 6px #000,0 1px 14px #000;font-family:Georgia,serif;pointer-events:none}
+.codex-chapter-title>span{font:650 11px system-ui;letter-spacing:3px;color:#eacb89}
+.codex-chapter-title strong{font:600 clamp(25px,7vw,45px)/1.08 Georgia,serif}
+.codex-chapter-title small{font:500 12px system-ui;color:#efdfb6}
+.codex-skip{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));right:16px;z-index:3;min-height:44px;padding:8px 18px;border:1px solid #d3b577;background:#172b24;color:#f6e1ab;border-radius:8px}
+.codex-leaf-fallback{display:none;position:absolute;inset:24% 8% 23% 50%;background:linear-gradient(100deg,#a68a58,#e9d8ae 15%,#f3e7c9 82%,#c6ac7d);border:1px solid #b79862;box-shadow:0 3px 20px #0008;transform-origin:left center}
+.codex-fallback .codex-leaf-fallback{display:block;animation:codex-leaf 1.2s ease-in-out both}
+@keyframes codex-leaf{0%{transform:perspective(700px) rotateY(0)}80%{opacity:1}100%{transform:perspective(700px) rotateY(-180deg);opacity:0}}

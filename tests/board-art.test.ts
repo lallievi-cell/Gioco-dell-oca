@@ -36,3 +36,11 @@ test('the open book fold preserves route elevations and scenery and numbers sit 
  }
  assert.equal(parchmentWeight(260,210),0);assert.equal(parchmentWeight(530,210),1);
 });
+
+import {turningLeaf} from '../src/ui/board-art.ts';
+test('page curl keeps its hinge and preserves leaf arc length',()=>{
+ const width=6.5;assert.ok(Math.hypot(...turningLeaf(0,.5,width))<1e-8);
+ assert.ok(Math.abs(turningLeaf(1,0,width)[0]-width)<1e-8);
+ assert.ok(Math.abs(turningLeaf(1,1,width)[0]+width)<1e-8);
+ for(const p of [0,.25,.5,.75,1]){let length=0,a=turningLeaf(0,p,width);for(let i=1;i<=128;i++){const b=turningLeaf(i/128,p,width);length+=Math.hypot(b[0]-a[0],b[1]-a[1]);a=b;}assert.ok(Math.abs(length-width)<.001);}
+});

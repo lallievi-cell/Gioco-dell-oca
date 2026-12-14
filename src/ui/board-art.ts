@@ -126,3 +126,12 @@ export function numberPlaques(points:readonly {x:number;y:number}[]):NumberPlaqu
  }
  return result;
 }
+
+/** A leaf curling from the right page to the left, with its hinge fixed.
+ * Integrate the tangent along the sheet instead of stretching its width. */
+export function turningLeaf(u:number,progress:number,width:number):readonly [number,number]{
+ const p=Math.max(0,Math.min(1,progress)),s=Math.max(0,Math.min(1,u)),w=Math.max(0,width);
+ const angle=Math.PI*p,bend=.86*Math.sin(Math.PI*p);
+ if(Math.abs(bend)<1e-7)return [w*s*Math.cos(angle),w*s*Math.sin(angle)];
+ return [w*(Math.sin(angle)-Math.sin(angle-bend*s))/bend,w*(Math.cos(angle-bend*s)-Math.cos(angle))/bend];
+}

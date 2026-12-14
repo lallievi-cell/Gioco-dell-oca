@@ -78,3 +78,6 @@ Replaced the rectangular board plinth with leather covers, two layered page stac
 
 ## Alpha 0.40.8 — Codex binding continuity
 Closed the perimeter of the contoured parchment with a matching side mesh meeting the page blocks, preventing floating paper or gaps in oblique cameras. Normalized zero contour values for strict invariant tests. Same geometry and gameplay coordinate contract.
+
+## Alpha 0.40.9 — Turning the codex
+A real curved Three.js leaf with engraved artwork reveals the next chapter after the merchant's Next action, using the existing board renderer. Temporary overhead camera, paper rustle/chime on opt-in audio, chapter title, skip and bounded fallback if 3D is unavailable. The new run is persisted before animation, encounter dialog appears afterward, and reduced motion bypasses it. No old chapter scene is retained; the reveal covers the new board with a single turning leaf. Unit test checks hinge/arc length and browser test checks saved round advances once. Device visual and performance review pending.

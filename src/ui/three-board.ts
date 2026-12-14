@@ -3,7 +3,7 @@ import {cameraFrame,orbitPreset,dragOrbit,zoomOrbit,orbitOffset} from './camera-
 import type {CameraMode,OrbitState} from './camera-layout.ts';
 import type {Cue} from './cinematic.ts';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {artForRound,terrainElevation,scenicSites,scenicHeight,roadStones,terrainTone,biomeForRound,atmosphereForRound,pageContour,parchmentWeight,numberPlaques} from './board-art.ts';
+import {artForRound,terrainElevation,scenicSites,scenicHeight,roadStones,terrainTone,biomeForRound,atmosphereForRound,pageContour,parchmentWeight,numberPlaques,turningLeaf} from './board-art.ts';
 import type {BoardArt,ScenicSite,Biome,AtmosphereArt} from './board-art.ts';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -16,6 +16,7 @@ let environment:T.WebGLRenderTarget|null=null,ambientRaf=0,ambient:T.Points|null
 const imageCache=new Map<string,HTMLImageElement>(),sceneTextures=new Map<string,T.Texture>();
 let cameraMode:CameraMode='overview',cameraX=260,cameraY=210,cameraRaf=0,cameraMoving=false;
 let orbit:OrbitState=orbitPreset('overview'),orbitRaf=0,dragged=false,ignoreClickUntil=0;
+let leafCancel:(()=>void)|null=null,leafTurning=false;
 const touches=new Map<number,{x:number;y:number;startX:number;startY:number}>();
 let waterShaders:T.ShaderMaterial[]=[],pawnBody:T.Group|null=null,pawnHeading=0;let reducedMotion=false;
 let pawnLegs:T.Group[]=[],pawnWings:T.Group[]=[],pawnArms:T.Group[]=[],stride=0,glowMeshes:T.Mesh[]=[],destinationGlow:T.MeshBasicMaterial|null=null,arrivalGlow:T.MeshBasicMaterial|null=null;
@@ -432,6 +433,40 @@ function presentation(root:T.Group,art:BoardArt,brass:T.Material,wood:T.Material
  const bookmark=box(book,ribbon,.24,.032,.66,.26,-.37,H/2+.47);bookmark.rotation.x=-.48;
  root.add(compact(book));
 }
+/** Ink, gold rules and bookplate etched onto the leaf; no extra WebGL context. */
+function leafArtwork(round:number){
+ const c=document.createElement('canvas');c.width=512;c.height=768;const x=c.getContext('2d')!;
+ const grad=x.createLinearGradient(0,0,512,768);grad.addColorStop(0,'#a78d60');grad.addColorStop(.12,'#e6d3a6');grad.addColorStop(.55,'#f5e8c9');grad.addColorStop(1,'#c7ab77');x.fillStyle=grad;x.fillRect(0,0,512,768);
+ let seed=round*713;for(let i=0;i<3800;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;x.fillStyle=i%2?'#654a2511':'#ffffff21';x.fillRect(seed%512,(seed>>>12)%768,1+(i%3),1);}
+ x.strokeStyle='#896b3e';x.lineWidth=3;x.strokeRect(25,27,462,714);x.lineWidth=1;x.strokeRect(33,35,446,698);
+ x.save();x.translate(256,364);for(let i=0;i<4;i++){x.rotate(Math.PI/2);x.beginPath();x.moveTo(-145,-145);x.quadraticCurveTo(-85,-157,-95,-100);x.quadraticCurveTo(-145,-85,-145,-145);x.stroke();}
+ x.beginPath();x.arc(0,0,120,0,Math.PI*2);x.stroke();x.beginPath();x.arc(0,0,110,0,Math.PI*2);x.stroke();
+ x.beginPath();for(let i=0;i<=200;i++){const t=i/200,a=t*Math.PI*5,r=96*(1-t)+5;const xx=Math.cos(a)*r,yy=Math.sin(a)*r;i?x.lineTo(xx,yy):x.moveTo(xx,yy);}x.lineWidth=4;x.stroke();x.restore();
+ x.fillStyle='#59482d';x.textAlign='center';x.font='22px Georgia';x.fillText('SPIRALE LXIII',256,135);x.font='18px Georgia';x.fillText('✦  '+round+'  ✦',256,652);
+ const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex;
+}
+/** Animate one physical leaf over the new chapter. The game has already saved the next round.
+ * Cancellation restores the chosen camera and releases every temporary resource. */
+export function turnPage(round:number,onDone:()=>void):(()=>void)|null{
+ if(!scene||!camera||!host||reducedMotion||leafTurning)return null;
+ const owner=scene,wrap=host,mode=cameraMode,oldOrbit=orbit,px=cameraX,py=cameraY,stamp=revision;
+ const geometry=new T.PlaneGeometry(W/2+.24,H+.44,28,12),positions=geometry.attributes.position;
+ const tex=leafArtwork(round),material=new T.MeshStandardMaterial({map:tex,color:0xffffff,roughness:.89,side:T.DoubleSide,transparent:true,opacity:1,depthWrite:true});
+ const page=mesh(geometry,material);page.castShadow=false;page.receiveShadow=false;page.frustumCulled=false;owner.add(page);leafTurning=true;wrap.dataset.pageTurn='active';
+ let frame=0,finished=false;
+ const finish=(notify=true)=>{if(finished)return;finished=true;cancelAnimationFrame(frame);leafCancel=null;leafTurning=false;owner.remove(page);geometry.dispose();material.dispose();tex.dispose();if(stamp===revision&&host===wrap){wrap.dataset.pageTurn='complete';cameraMode=mode;focus=mode!=='overview';orbit=oldOrbit;cameraX=px;cameraY=py;publishOrbit();try{updateCamera();}catch{}}
+ if(notify)onDone();};
+ leafCancel=()=>finish(false);
+ const start=performance.now(),duration=1450;
+ const update=(p:number)=>{
+  const t=p*p*(3-2*p);
+  for(let j=0;j<=12;j++)for(let i=0;i<=28;i++){const k=j*29+i,[xx,yy]=turningLeaf(i/28,t,W/2+.24);positions.setXYZ(k,xx,1.08+yy,(j/12-.5)*(H+.44));}
+  positions.needsUpdate=true;geometry.computeVertexNormals();material.opacity=p>.83?Math.max(0,1-(p-.83)/.17):1;
+ };
+ try{cameraMode='overview';focus=false;orbit=orbitPreset('overview');update(0);updateCamera();}catch{finish(false);return null;}
+ const tick=(now:number)=>{if(stamp!==revision||!wrap.isConnected){finish(false);return;}const p=Math.min(1,(now-start)/duration);try{update(p);draw();if(p<1)frame=requestAnimationFrame(tick);else finish();}catch{finish();}};
+ frame=requestAnimationFrame(tick);return ()=>finish();
+}
 function updateNumbers(){
  if(!camera)return;
  for(const item of cellNumbers){
@@ -461,7 +496,7 @@ function atmosphere(root:T.Group,art:BoardArt,weather:AtmosphereArt){
  let last=0,elapsed=0;
  const tick=(now:number)=>{
   if(!host?.isConnected||!ambient)return;ambientRaf=requestAnimationFrame(tick);
-  if(document.hidden||animating||cameraMoving||touches.size||document.querySelector('.modal')){last=now;return;}
+  if(document.hidden||animating||leafTurning||cameraMoving||touches.size||document.querySelector('.modal')){last=now;return;}
   if(now-lastAmbient<80)return;lastAmbient=now;const dt=last?Math.min(.16,(now-last)/1000):0;last=now;elapsed+=dt;
   const t=elapsed*weather.speed;
   for(let i=0;i<weather.count;i++){
@@ -487,7 +522,7 @@ function disposeScene(){
  scene?.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.Sprite||o instanceof T.Points){if(o instanceof T.Mesh||o instanceof T.Points)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);for(const key of ['map','bumpMap','roughnessMap'] as const){const tex=(m as T.MeshStandardMaterial)[key];if(tex instanceof T.Texture)textures.add(tex);}}}});
  cellNumbers=[];sceneTextures.clear();textures.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());geometries.forEach(x=>x.dispose());scene=null;pawn=null;pawnBody=null;camera=null;fx=null;ambient=null;waterShaders=[];celebration=null;celebrationRing=null;celebrationSparks=null;pawnLegs=[];pawnWings=[];pawnArms=[];glowMeshes=[];destinationGlow=null;arrivalGlow=null;picks=[];
 }
-export function detach(){revision++;cancelAnimationFrame(orbitRaf);orbitRaf=0;touches.clear();dragged=false;cancelAnimationFrame(raf);cancelAnimationFrame(ambientRaf);cancelAnimationFrame(cameraRaf);cameraMoving=false;animating=false;observer?.disconnect();observer=null;host?.classList.remove('three-ready');if(host?.dataset.renderer==='three-webgl')host.dataset.renderer='svg';renderer?.domElement.remove();disposeScene();host=null;source=null;}
+export function detach(){leafCancel?.();revision++;cancelAnimationFrame(orbitRaf);orbitRaf=0;touches.clear();dragged=false;cancelAnimationFrame(raf);cancelAnimationFrame(ambientRaf);cancelAnimationFrame(cameraRaf);cameraMoving=false;animating=false;observer?.disconnect();observer=null;host?.classList.remove('three-ready');if(host?.dataset.renderer==='three-webgl')host.dataset.renderer='svg';renderer?.domElement.remove();disposeScene();host=null;source=null;}
 function targetCamera(){
  if(!host||!renderer||!camera)return null;
  const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight),shell=host.closest('.immersive-shell'),rect=host.getBoundingClientRect();
@@ -511,7 +546,7 @@ function size(){if(!host||!renderer||!camera)return;renderer.setSize(Math.max(1,
 export function setCamera(mode:CameraMode,x:number,y:number,smooth=false){if(mode!==cameraMode||smooth)orbit=orbitPreset(mode);cameraMode=mode;focus=mode!=='overview';cameraX=x;cameraY=y;publishOrbit();updateCamera(smooth);}
 export function setFocus(enabled:boolean,x:number,y:number){setCamera(enabled?'focus':'overview',x,y);}
 function publishOrbit(){if(!host)return;host.dataset.camera=cameraMode;host.dataset.orbitYaw=orbit.yaw.toFixed(4);host.dataset.orbitPitch=orbit.pitch.toFixed(4);host.dataset.orbitZoom=orbit.zoom.toFixed(4);}
-function orbitAllowed(){return !!host?.isConnected&&!!camera&&!animating&&!host.querySelector('.motion-stage')&&!document.querySelector('.modal');}
+function orbitAllowed(){return !!host?.isConnected&&!!camera&&!animating&&!leafTurning&&!host.querySelector('.motion-stage')&&!document.querySelector('.modal');}
 function beginOrbit(){if(cameraMode==='overview'){cameraMode='focus';focus=true;orbit=orbitPreset('focus');host?.dispatchEvent(new CustomEvent('atlas-orbit-focus',{bubbles:true}));}stopCamera();}
 function queueOrbit(){publishOrbit();if(!orbitRaf)orbitRaf=requestAnimationFrame(()=>{orbitRaf=0;if(orbitAllowed())updateCamera();});}
 function bindOrbit(canvas:HTMLCanvasElement){
@@ -546,7 +581,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
    renderer.domElement.className='three-board-canvas';bindOrbit(renderer.domElement);
    renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();detach();environment?.dispose();environment=null;renderer?.dispose();renderer=null;});
    renderer.domElement.addEventListener('click',e=>{
-    if(performance.now()<ignoreClickUntil||cameraMoving||!host||!camera||!source||host.querySelector('.motion-stage')||document.querySelector('.modal'))return;
+    if(leafTurning||performance.now()<ignoreClickUntil||cameraMoving||!host||!camera||!source||host.querySelector('.motion-stage')||document.querySelector('.modal'))return;
     const r=renderer!.domElement.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1),camera);
     const hits=ray.intersectObjects(picks,false).filter(h=>h.object.visible);const hit=hits[0];if(hit)source.querySelector('[data-position="'+hit.object.userData.position+'"]')?.dispatchEvent(new MouseEvent('click',{bubbles:true}));
    });

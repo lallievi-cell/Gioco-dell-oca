@@ -1,6 +1,6 @@
 import {THEMES,barNotes,hz} from './music.ts';
 import type {Theme} from './music.ts';
-export type Sound='tap'|'dice'|'step'|'goose'|'bounce'|'portal'|'coin'|'forge'|'talisman'|'score'|'combo'|'clear'|'victory'|'loss'|'boss'|'blow';
+export type Sound='tap'|'dice'|'step'|'goose'|'bounce'|'portal'|'coin'|'forge'|'talisman'|'score'|'combo'|'clear'|'victory'|'loss'|'boss'|'blow'|'page';
 export type AudioPrefs=Readonly<{enabled:boolean;music:number;effects:number}>;
 export const AUDIO_KEY='spirale63.audio.v1';
 export const DEFAULT_AUDIO:AudioPrefs={enabled:false,music:35,effects:65};
@@ -123,6 +123,7 @@ export class Soundscape{
    case 'forge':this.texture(t,.12,2100,.34);n(52,0,.28,'bell');n(76,.09,.26,'bell',.21);break;
    case 'talisman':for(const [i,p] of [69,74,77,81].entries())n(p,i*.07,.3,'bell',.24);break;
    case 'blow':this.texture(t,.32,1150,.16);break;
+   case 'page':this.texture(t,.32,820,.13);this.texture(t+.24,.43,1480,.09);n(57,.32,.45,'bell',.13);n(69,.55,.49,'bell',.12);break;
    case 'score':n(72,0,.13,'pluck',.2);break;
    case 'combo':for(const [i,p] of [62,65,69,74,81].entries())n(p,i*.065,.29,'bell',.3);break;
    case 'clear':for(const [i,p] of [62,69,74,77,81,86].entries())n(p,i*.085,.44,'bell',.29);break;

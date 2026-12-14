@@ -389,6 +389,16 @@ try{
   await page.locator('[data-action="board-focus"]').click();await page.locator('[data-action^="die:"]').first().click();await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-renderer')==='three-webgl');const beforeRollRevision=await page.locator('.playable-board').getAttribute('data-scene-revision');await page.locator('.three-board-canvas').evaluate(c=>c.dataset.rollBoard='original');await page.locator('[data-action="roll"]').click();assert.equal(await page.locator('.playable-board').getAttribute('data-scene-revision'),beforeRollRevision);await page.locator('[data-action="accessible-throw"]').click();assert.equal(await page.locator('.playable-board').getAttribute('data-renderer'),'three-webgl');assert.equal(await page.locator('.three-board-canvas').getAttribute('data-roll-board'),'original');assert.equal(await page.locator('.playable-board').getAttribute('data-scene-revision'),beforeRollRevision);await page.waitForFunction(()=>document.querySelector('.dice-stage')?.getAttribute('data-dice-settled')==='true',{},{timeout:20000});assert.equal(await page.locator('.dice-stage').getAttribute('data-physics-pending'),null);await page.locator('[data-action="confirm"]').click();await page.waitForFunction(()=>!document.querySelector('.motion-stage'));
   for(let i=0;i<8;i++){const choice=page.locator('[data-action^="choice:"]').first();if(!await choice.count())break;await choice.click();await page.waitForFunction(()=>!document.querySelector('.motion-stage'));}
   await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-renderer')==='three-webgl');
+  // A real saved shop advances to the next chapter exactly once, with a skippable leaf.
+  await page.evaluate(async()=>{const {newRun}=await import('./src/engine/run.js');const {stock}=await import('./src/engine/shop.js');const {save}=await import('./src/persist/save.js');const r=newRun('codex-turn'),x=stock(r.rng.shop,[],[]);save(localStorage,{...r,phase:'roundWon',position:63,score:r.target,completed:[r.target],shop:x.shop});});
+  await page.reload();await page.locator('[data-action="resume"]').click();await page.locator('[data-action="next"]').click();
+  await page.locator('.codex-transition').waitFor({state:'visible'});
+  await page.waitForFunction(()=>document.querySelector('.codex-transition')?.classList.contains('codex-live')||document.querySelector('.codex-transition')?.classList.contains('codex-fallback'));
+  await page.screenshot({path:'reports/screenshots/codex-turn.png'});
+  const skip=page.locator('[data-action="skip-chapter"]');if(await skip.count())await skip.click().catch(()=>{});
+  await page.waitForFunction(()=>!document.querySelector('.codex-transition'));
+  const roundAfter=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');return load(localStorage).round;});assert.equal(roundAfter,2);
+  await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-renderer')==='three-webgl');
   assert.deepEqual(errors,[]);await page.close();
  }
 }finally{await browser?.close();server.kill();}
