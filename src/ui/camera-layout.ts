@@ -155,3 +155,12 @@ export function plaqueVisibility(distance:number,mode:CameraMode,zoom:number,hig
  const fade=1-smooth01((distance-radius*.62)/(radius*.38));
  return {visible:distance<radius,opacity:.88*fade};
 }
+
+/** Pull a pawn view slightly into the book at its outer edges, rather than
+ * centering a large empty tabletop beyond the page. Preserve manual orbit. */
+export function pawnComposition(x:number,y:number,mode:CameraMode,zoom=1){
+ if(mode!=='focus'||!Number.isFinite(x)||!Number.isFinite(y))return {x,y};
+ const dx=260-x,dy=210-y,d=Math.hypot(dx,dy),weight=Math.max(0,Math.min(1,(d-85)/140));
+ const offset=Math.min(d*.24,46)*weight/Math.max(1,Number.isFinite(zoom)?zoom:1);
+ return {x:x+(d?dx/d*offset:0),y:y+(d?dy/d*offset:0)};
+}

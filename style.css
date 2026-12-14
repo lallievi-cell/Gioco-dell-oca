@@ -1077,3 +1077,23 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
  .royal-hud[data-hud-finish] .royal-stat small{letter-spacing:0}
  .royal-hud[data-hud-finish] .selected-label{font-size:10px}
 }
+
+/* Player-first HUD: reduce the ornamental noise and give camera controls their own row. */
+.royal-hud[data-hud-layout=player-first-v1] .hud-titlebar .iconbtn{box-shadow:0 1px 3px #0005;border-color:#a88c5977;background:linear-gradient(145deg,#30493b,#182c23);border-radius:8px}
+.game-shell.royal-hud[data-hud-layout=player-first-v1]:not(.tutorial-shell) .royal-stat{border:1px solid #b69a6355;border-radius:8px;box-shadow:none;padding:4px 8px}
+.royal-hud[data-hud-layout] .hud-resources{flex-wrap:wrap;gap:4px 6px;min-height:26px}
+.royal-hud[data-hud-layout] .hud-last-turn{flex:1;min-width:0;max-width:none;min-height:28px;padding:3px 7px;text-align:right;font:600 10px/1.2 system-ui;background:#14291fd6;border:1px solid #a68b5455;border-radius:7px;box-shadow:none;color:#f1dfb8}
+.royal-hud[data-hud-layout] .hud-last-turn strong{color:#ffe0a2}.royal-hud[data-hud-layout] .hud-last-turn .last-arrival{font-size:10px;display:inline;margin-left:4px;color:#d9c9a6}
+.royal-hud[data-hud-layout] .hud-objective{flex:1;min-width:0;text-align:right;color:#e5d6b3;font-size:10px}
+.royal-hud[data-hud-layout] .hud-bottom .turn-summary{display:flex;flex-wrap:nowrap;gap:5px}
+.royal-hud[data-hud-layout] .hud-camera-dock{flex:1;min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:9px;padding:3px;border-color:#b69a6355;box-shadow:none;background:#14281fec}
+.royal-hud[data-hud-layout] .hud-camera-dock .camera-option{min-height:32px;padding:3px 4px;gap:3px;font-size:11px;border-radius:6px}
+.royal-hud[data-hud-layout] .hud-camera-dock .hud-button-label{overflow:visible;text-overflow:clip}
+.royal-hud[data-hud-layout] .turn-summary>.map-open{min-height:34px;border-radius:7px;padding-inline:9px;box-shadow:none}
+.royal-hud[data-hud-layout]:not(.map-only) .hud-orbit-hint{display:none}
+.game-shell.royal-hud[data-hud-layout]:not(.tutorial-shell) .tray{border-radius:10px;border-color:#b69a6355;box-shadow:none;padding:4px;background:linear-gradient(160deg,#20392df2,#10221be8)}
+.game-shell.royal-hud[data-hud-layout]:not(.tutorial-shell) .die{border-radius:7px;border-color:#b69a6366;box-shadow:none}
+.game-shell.royal-hud[data-hud-layout]:not(.tutorial-shell) .die.selected{border-color:#ffe3a2;box-shadow:inset 0 0 0 1px #e8bb6c,0 0 5px #d9b67040}
+.royal-hud[data-hud-layout] .rollbar button{border-radius:9px;box-shadow:none}.royal-hud[data-hud-layout] .rollbar .primary:not(:disabled){box-shadow:0 2px 6px #0006}
+@media(max-width:365px){.royal-hud[data-hud-layout] .hud-camera-dock .camera-option{font-size:10px;padding-inline:2px}.royal-hud[data-hud-layout] .hud-last-turn .last-arrival{font-size:9px}}
+@media(orientation:landscape) and (max-height:500px){.royal-hud[data-hud-layout] .hud-bottom .turn-summary{flex-wrap:wrap}.royal-hud[data-hud-layout] .hud-camera-dock{flex-basis:100%;order:0}.royal-hud[data-hud-layout] .hud-camera-dock .camera-option{font-size:9px;gap:2px}}

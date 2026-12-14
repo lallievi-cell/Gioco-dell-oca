@@ -106,3 +106,8 @@ test('number plaques preserve important cells and fade peripheral labels at high
  assert.ok(plaqueVisibility(70,'focus',1,false).opacity>plaqueVisibility(70,'focus',1.7,false).opacity);
  assert.equal(plaqueVisibility(200,'cinema',1,false).visible,false);
 });
+
+import {pawnComposition} from '../src/ui/camera-layout.ts';
+test('focus framing biases outer cells into the book without displacing the pawn far from the aim',()=>{
+ for(const [x,y] of [[0,0],[520,420],[260,0],[260,210],[120,300]]){const p=pawnComposition(x,y,'focus');assert.ok(Math.hypot(p.x-x,p.y-y)<=46+1e-8);assert.ok(Math.hypot(p.x-260,p.y-210)<=Math.hypot(x-260,y-210)+1e-8);assert.deepEqual(pawnComposition(x,y,'cinema'),{x,y});assert.deepEqual(pawnComposition(x,y,'overview'),{x,y});assert.ok(Math.hypot(pawnComposition(x,y,'focus',2).x-x,pawnComposition(x,y,'focus',2).y-y)<=23+1e-8);}
+});
