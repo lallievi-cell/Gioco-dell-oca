@@ -231,7 +231,17 @@ function reliefMesh(points:readonly {x:number;y:number}[],art:BoardArt,material:
  const geo=new T.PlaneGeometry(W+.44,H+.44,80,60);geo.rotateX(-Math.PI/2);
  const a=geo.attributes.position,colors=new Float32Array(a.count*3),grass=new T.Color(art.ground),paper=new T.Color(0xf1dfb5),worn=new T.Color(0xd5bc8a),color=new T.Color();
  for(let i=0;i<a.count;i++){const x=a.getX(i)*40+260,y=a.getZ(i)*40+210,height=scenicHeight(x,y,points,art.relief,sites),tone=terrainTone(x,y,points,height),margin=parchmentWeight(x,y),gutter=Math.exp(-Math.pow((x-260)/7,2));a.setY(i,height+.034+pageContour(x,y,points,sites));color.copy(grass).lerp(worn,tone.wear*.27).lerp(paper,margin).multiplyScalar(tone.shade*(1-.18*gutter)).toArray(colors,i*3);}a.needsUpdate=true;geo.setAttribute('color',new T.BufferAttribute(colors,3));geo.computeVertexNormals();
- material.vertexColors=true;return mesh(geo,material);
+ material.vertexColors=true;
+ // Close the parchment perimeter down to the leaf block, including its curved corners.
+ const group=new T.Group();group.add(mesh(geo,material));
+ const perimeter:number[]=[];for(let i=0;i<=80;i++)perimeter.push(i);
+ for(let j=1;j<=60;j++)perimeter.push(j*81+80);
+ for(let i=79;i>=0;i--)perimeter.push(60*81+i);
+ for(let j=59;j>=0;j--)perimeter.push(j*81);
+ const sides:number[]=[];
+ for(let i=0;i<perimeter.length-1;i++){const u=perimeter[i],v=perimeter[i+1],x=a.getX(u),y=a.getY(u),z=a.getZ(u),xx=a.getX(v),yy=a.getY(v),zz=a.getZ(v);sides.push(x,y,z,xx,yy,zz,xx,-.16,zz,x,y,z,xx,-.16,zz,x,-.16,z);}
+ const skirt=new T.BufferGeometry();skirt.setAttribute('position',new T.Float32BufferAttribute(sides,3));skirt.computeVertexNormals();
+ const edgeMaterial=mat(0xe0c99c,0,.92);edgeMaterial.side=T.DoubleSide;group.add(mesh(skirt,edgeMaterial));return group;
 }
 function artwork(url:string,stamp:number,onReady:()=>void){
  const cached=sceneTextures.get(url);if(cached)return cached;

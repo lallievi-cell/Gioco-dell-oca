@@ -99,7 +99,7 @@ export function pageContour(x:number,y:number,route:readonly {x:number;y:number}
  const t=Math.max(0,Math.min(1,(clearance-20)/16)),fade=t*t*(3-2*t);
  const gutter=Math.exp(-Math.pow((x-260)/9,2));
  const edge=Math.max(0,Math.min(1,(Math.max(Math.abs(x-260)/270,Math.abs(y-210)/220)-.92)/.08));
- return -.085*gutter*fade-.055*edge*edge*fade;
+ return fade===0?0:-.085*gutter*fade-.055*edge*edge*fade;
 }
 export function parchmentWeight(x:number,y:number){
  const e=Math.max(Math.abs(x-260)/270,Math.abs(y-210)/220);

@@ -75,3 +75,6 @@ Default Three view is now Viandante instead of the full atlas. One-finger/mouse 
 
 ## Alpha 0.40.7 — Open codex foundation and unobstructed cell art
 Replaced the rectangular board plinth with leather covers, two layered page stacks, rounded spine, gilded trim and ribbon bookmark. The terrain is the top parchment surface, with a central crease and cream margins; contour fades to zero near the route and scenic clearings. Atlas camera reserves the larger book silhouette. Number plaques are now small, flat, depth-tested, and offset along the local spiral normal using clearance scoring. Nearby numbers and active destinations retain emphasis; distant numbers are hidden in close views but all remain in Atlas. No route, RNG, dice, save or renderer allocation changes. Tests check all 63 offsets and preserved contour at route/site centres; browser checks book and label revision. Physical device visual review pending.
+
+## Alpha 0.40.8 — Codex binding continuity
+Closed the perimeter of the contoured parchment with a matching side mesh meeting the page blocks, preventing floating paper or gaps in oblique cameras. Normalized zero contour values for strict invariant tests. Same geometry and gameplay coordinate contract.
