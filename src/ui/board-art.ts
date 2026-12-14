@@ -41,3 +41,22 @@ export function scenicHeight(x:number,y:number,route:readonly {x:number;y:number
  for(const p of sites){const d=Math.hypot(p.x-x,p.y-y);const t=Math.max(0,Math.min(1,(d-p.radius-3)/12));multiplier=Math.min(multiplier,t*t*(3-2*t));}
  return base*multiplier;
 }
+
+export type RoadStone=Readonly<{x:number;y:number;angle:number;length:number;variation:number}>;
+/** Equal-distance paving along the exact smooth game route, not one block per sample. */
+export function roadStones(route:readonly {x:number;y:number}[],spacing=11):RoadStone[]{
+ if(route.length<2||!Number.isFinite(spacing)||spacing<=0)return [];
+ const distances=[0];for(let i=1;i<route.length;i++)distances.push(distances[i-1]+Math.hypot(route[i].x-route[i-1].x,route[i].y-route[i-1].y));
+ const total=distances.at(-1)!;if(total<=0)return [];
+ const count=Math.max(1,Math.ceil(total/spacing)),step=total/count;let cursor=1;
+ const at=(d:number)=>{while(cursor<distances.length-1&&distances[cursor]<d)cursor++;const i=cursor-1,span=distances[cursor]-distances[i],t=span?(d-distances[i])/span:0;return {x:route[i].x+(route[cursor].x-route[i].x)*t,y:route[i].y+(route[cursor].y-route[i].y)*t};};
+ const out:RoadStone[]=[];let a=at(0);
+ for(let i=0;i<count;i++){const b=at((i+1)*step);out.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,angle:Math.atan2(b.y-a.y,b.x-a.x),length:Math.hypot(b.x-a.x,b.y-a.y),variation:(Math.sin(i*12.9898+7.13)*43758.5453)%1});a=b;}
+ return out;
+}
+export function terrainTone(x:number,y:number,route:readonly {x:number;y:number}[],height:number){
+ const nearest=Math.min(...route.map(p=>Math.hypot(p.x-x,p.y-y)));
+ const wear=Math.max(0,1-Math.abs(nearest-9)/15);
+ const noise=.5+.24*Math.sin(x*.061+y*.042)+.17*Math.cos(x*.113-y*.081)+.09*Math.sin(x*.23+y*.17);
+ return {wear,shade:Math.max(.66,Math.min(1.16,.83+noise*.22+height*.18))};
+}

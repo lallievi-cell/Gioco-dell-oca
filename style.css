@@ -467,3 +467,6 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 /* Very restrained cinematic edge falloff; the HUD and interaction map remain untouched. */
 .immersive-shell>.three-ready::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:3;background:radial-gradient(ellipse at 50% 49%,transparent 42%,#08131326 76%,#07111170 100%)}
 .immersive-shell .camera-option:focus-visible{outline:2px solid #e8c77d;outline-offset:1px}
+
+.immersive-shell .camera-controls{isolation:isolate}.immersive-shell .camera-controls .chosen{position:relative}.immersive-shell .camera-controls .chosen::after{content:'';position:absolute;bottom:2px;left:25%;right:25%;height:1px;background:#6c4a28a0;pointer-events:none}
+.immersive-shell .hud-bottom .primary:active{transform:translateY(1px);filter:brightness(.93)}
