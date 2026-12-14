@@ -210,3 +210,6 @@ Subtle rooted tree and understory wind, eight authored profiles, one animated sc
 
 ## Alpha 0.45.2 — Living Worlds IV
 Eight layered atmosphere profiles with deterministic off-route anchors, individualized alpha fades and coherent vertical motion. Snow and ember motifs use the existing single point texture. No additional particles, render pass or loop; reduced motion static. Tests check clearance, bounds and recycling fade. Native visual and mobile acceptance pending.
+
+## Alpha 0.45.3 — Living Worlds V
+Chapter-specific focal clearing order, lower foreground vegetation and restrained groups of taller silhouettes; subtle pigment wash under scenic sites in existing folio texture. Route, clearing locations, vegetation count and materials preserved, footprint only shrinks. Tests and browser markers; native visual and perf acceptance pending.

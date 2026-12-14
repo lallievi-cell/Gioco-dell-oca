@@ -206,3 +206,21 @@ test('eight atmospheric layers keep particle drift clear of route and number pla
 test('falling and rising particles fade out before recycling height',()=>{
  for(const layer of ATMOSPHERE_LAYERS.filter(p=>p.flow!=='float')){const a={x:260,y:210,phase:0},first=atmosphereParticle(layer,a,0),last=atmosphereParticle(layer,a,layer.period-1e-6);assert.equal(first.alpha,0);assert.ok(last.alpha<1e-10);assert.ok(atmosphereParticle(layer,a,layer.period/2).alpha>.7);}
 });
+
+import {CHAPTER_COMPOSITIONS,compositionForRound,composeScenicSites,compositionWeight,composePlanting} from '../src/ui/board-art.ts';
+test('eight compositions preserve actual clearings and every route coordinate while lowering foreground silhouettes',()=>{
+ assert.equal(CHAPTER_COMPOSITIONS.length,8);assert.equal(new Set(CHAPTER_COMPOSITIONS.map(p=>p.name)).size,8);
+ for(const mirror of [false,true])for(let round=1;round<=8;round++){
+  const points=routePoints(mirror),route=routeSamples(points),labels=numberPlaques(points),raw=scenicSites(route,round),sites=composeScenicSites(raw,round),profile=compositionForRound(round);
+  assert.equal(sites.length,raw.length);for(const s of raw)assert.ok(sites.includes(s));assert.deepEqual(sites,composeScenicSites(raw,round));
+  const extent=Math.max(...vistaForRound(round).parts.map(vistaFootprint))*sites[0].radius;
+  assert.ok(route.every(p=>Math.hypot(p.x-sites[0].x,p.y-sites[0].y)>=extent+25));
+  assert.ok(labels.every(p=>Math.hypot(p.x-sites[0].x,p.y-sites[0].y)>=extent+3));
+  const base=vegetationLayout(route,sites,biomeForRound(round),labels),composed=composePlanting(base,sites,round);
+  assert.equal(composed.trees.length,base.trees.length);assert.equal(composed.understory.length,base.understory.length);
+  for(const key of ['trees','understory'] as const)composed[key].forEach((p,i)=>{const b=base[key][i];assert.equal(p.x,b.x);assert.equal(p.y,b.y);assert.equal(p.angle,b.angle);assert.ok(p.radius<=b.radius&&p.scale<=b.scale&&p.scale>=b.scale*.68-1e-10);});
+  assert.ok(compositionWeight(sites[0].x,sites[0].y,profile,sites[0])>=.68);
+  assert.ok(composed.trees.some((p,i)=>p.scale<base.trees[i].scale));
+ }
+ assert.equal(compositionForRound(NaN),CHAPTER_COMPOSITIONS[0]);assert.equal(compositionForRound(999),CHAPTER_COMPOSITIONS[7]);
+});

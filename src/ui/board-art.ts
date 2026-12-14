@@ -435,3 +435,39 @@ export function atmosphereParticle(layer:AtmosphereLayer,anchor:AtmosphereAnchor
  const height=layer.flow==='fall'?1-p:layer.flow==='rise'?p:.5+.5*Math.sin(angle+offset);
  return {x:(anchor.x-260)/40+dx,y:layer.low+(layer.high-layer.low)*height,z:(anchor.y-210)/40+dz,alpha:layer.opacity*(layer.flow==='float'?.55+.45*fade:fade)};
 }
+
+/** Art-directed composition, constrained to the already verified clearings.
+ * Preferred anchors are map coordinates; the route itself never moves.
+ * The view corridor opens from the chosen vista toward the fore edge. */
+export type ChapterComposition=Readonly<{name:string;anchor:readonly [number,number];axis:number;spread:number;foreground:number;cluster:number;tint:string}>;
+export const CHAPTER_COMPOSITIONS:readonly ChapterComposition[]=[
+ {name:'golden-triads',anchor:[170,140],axis:.35,spread:62,foreground:.23,cluster:.13,tint:'#f8e2a8'},
+ {name:'formal-garden',anchor:[350,145],axis:0,spread:55,foreground:.21,cluster:.19,tint:'#d0e7ba'},
+ {name:'silver-shoreline',anchor:[176,275],axis:-.42,spread:72,foreground:.26,cluster:.17,tint:'#cfe5ea'},
+ {name:'amber-groves',anchor:[345,150],axis:.65,spread:58,foreground:.24,cluster:.23,tint:'#efca9b'},
+ {name:'mountain-opening',anchor:[175,135],axis:-.60,spread:78,foreground:.28,cluster:.16,tint:'#e2e8e4'},
+ {name:'cinder-clearing',anchor:[345,270],axis:.18,spread:70,foreground:.25,cluster:.22,tint:'#eac0a0'},
+ {name:'lunar-court',anchor:[165,150],axis:0,spread:60,foreground:.22,cluster:.18,tint:'#d6d8ec'},
+ {name:'stellar-axis',anchor:[345,135],axis:-.22,spread:66,foreground:.24,cluster:.16,tint:'#f4e3b5'}
+];
+export function compositionForRound(round:number){return CHAPTER_COMPOSITIONS[Math.max(0,Math.min(7,Math.floor(Number.isFinite(round)?round:1)-1))];}
+export function composeScenicSites(sites:readonly ScenicSite[],round:number){
+ const p=compositionForRound(round),score=(s:ScenicSite)=>Math.hypot(s.x-p.anchor[0],s.y-p.anchor[1])*.20-s.radius*2.6;
+ return [...sites].sort((a,b)=>score(a)-score(b)||a.x-b.x||a.y-b.y);
+}
+export function compositionWeight(x:number,y:number,profile:ChapterComposition,focus:ScenicSite|undefined){
+ if(!focus)return 1;
+ const dx=x-focus.x,dy=y-focus.y,along=dx*Math.sin(profile.axis)+dy*Math.cos(profile.axis),across=dx*Math.cos(profile.axis)-dy*Math.sin(profile.axis);
+ // Leave a low, open foreground and group taller silhouettes in bands to either side.
+ const corridor=Math.exp(-Math.pow(across/profile.spread,2))*Math.max(0,Math.min(1,(along+20)/90));
+ const bands=.5+.5*Math.cos(across*.043+along*.014);
+ const near=Math.exp(-Math.pow((Math.hypot(dx,dy)-focus.radius)/45,2));
+ return Math.max(.68,Math.min(1,1-profile.foreground*corridor-profile.cluster*(1-bands)*(.45+.55*near)));
+}
+export function composePlanting(layout:ReturnType<typeof vegetationLayout>,sites:readonly ScenicSite[],round:number){
+ const profile=compositionForRound(round),focus=sites[0];
+ const shape=(p:Planting,small:boolean)=>{const weight=compositionWeight(p.x,p.y,profile,focus),s=small?.86+.14*weight:weight;
+  return {...p,scale:p.scale*s,radius:p.radius*s};
+ };
+ return {trees:layout.trees.map(p=>shape(p,false)),understory:layout.understory.map(p=>shape(p,true))};
+}
