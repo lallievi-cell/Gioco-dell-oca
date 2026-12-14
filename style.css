@@ -470,3 +470,75 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 
 .immersive-shell .camera-controls{isolation:isolate}.immersive-shell .camera-controls .chosen{position:relative}.immersive-shell .camera-controls .chosen::after{content:'';position:absolute;bottom:2px;left:25%;right:25%;height:1px;background:#6c4a28a0;pointer-events:none}
 .immersive-shell .hud-bottom .primary:active{transform:translateY(1px);filter:brightness(.93)}
+
+/* The travelling merchant: a painted, full-screen inn, with compact artisan panels.
+   Existing original raster artwork supplies the backdrop and the item portraits. */
+.shell.market-shell{isolation:isolate;color:#f2dfb6;background:#1c2522 url('./assets/landscapes/R01.webp') center 43%/cover no-repeat;padding-inline:clamp(8px,2.4vw,16px);gap:5px}
+.market-shell::before{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1;background:linear-gradient(180deg,#131b19f2 0%,#1d2822d9 28%,#19221fe6 67%,#101817fa 100%)}
+.market-shell>header{border-color:#bca16c4a;padding:0 0 4px}
+.market-shell .brand{color:#f5e1b4;font-size:clamp(19px,5vw,25px)}
+.market-shell .eyebrow{color:#c3a773}
+.market-shell>.pawn-run-label{display:none}
+.market-shell>.stats{grid-template-columns:1.55fr .85fr 1fr}
+.market-shell>.stats .stat{background:linear-gradient(145deg,#34483ee8,#1c2924ed);border:1px solid #b59c6480;box-shadow:inset 0 0 0 2px #17251c,0 2px 6px #0005;border-radius:4px;padding:4px 7px}
+.market-shell>.stats .stat strong{color:#fff1cf}.market-shell>.stats .stat small,.market-shell>.stats .mini{color:#ccb994}
+.market-shell .progress{height:3px;background:#a591674b}.market-shell .progress span{background:linear-gradient(90deg,#ac8250,#f6d48c)}
+.market-shell .market{gap:5px}
+.market-heading{position:relative;isolation:isolate;overflow:hidden;border:1px solid #c1a06b90;border-radius:5px;background:#263a30 url('./assets/tiles/inn.webp') right 40%/auto 135% no-repeat;padding:6px 7px;min-height:53px}
+.market-heading::before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#15241fec 0%,#1a2c25ce 52%,#1d2b24a3 100%)}
+.market-title{min-width:0}.market-heading .eyebrow{color:#ddc18d;font-size:8px;letter-spacing:1px}.market-heading h2{color:#fff0cd;font-size:clamp(17px,4.7vw,23px);text-shadow:0 2px 6px #000;margin:3px 0}
+.market-shell :is(.iconbtn,.shop-next-rule,.forge-mode,.shop-tab,.market-footer>button:first-child){background:linear-gradient(#34473d,#202c27);color:#e9d3a6;border:1px solid #a68b57;box-shadow:inset 0 1px 0 #f0d7a11c}
+.market-shell .shop-next-rule{border-color:#b69c6777;max-width:45%;background:#17251fe0}.market-shell .shop-next-rule small{color:#c8a978}.market-shell .shop-next-rule .upcoming-art{border:1px solid #bca06e55;border-radius:2px}
+.market-shell .shop-tabs{gap:4px}
+.market-shell .shop-tab{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:3px;min-height:39px;padding:3px 4px;font:600 10px system-ui;border-radius:4px;text-align:left}
+.market-shell .shop-tab-emblem{font:15px Georgia;color:#d9b879}.market-shell .shop-tab small{font:9px system-ui;color:#d6bd8b;background:#101b1666;border-radius:3px;padding:2px 3px}
+.market-shell .shop-tab.current,.market-shell .forge-mode.current{background:linear-gradient(#e9ca8d,#b38e55);color:#29231b;border-color:#ffe0a2;box-shadow:inset 0 0 0 2px #9f7a43,inset 0 0 0 3px #f4dca3aa}
+.market-shell .shop-tab.current .shop-tab-emblem,.market-shell .shop-tab.current small{color:#4b331f}.market-shell .shop-tab.current small{background:#ffefc550}
+.market-shell .market-offers{gap:6px}
+.market-shell .market-offers .relic-card{background:linear-gradient(180deg,#354138,#1d2b25);border:1px solid var(--relic-edge,#ab925e);border-radius:5px;box-shadow:inset 0 0 0 2px #16221d,0 3px 10px #0004;padding:5px}
+.market-shell .market-offers .relic-art-button{border:1px solid var(--relic-edge,#ab925e);border-radius:3px;min-height:64px;background:#18231e}
+.market-shell .market-offers .relic-art{object-fit:cover}
+.market-shell .market-offers .rarity{color:#d8b77c;letter-spacing:1.1px;font-size:9px}
+.market-shell .market-offers .relic-card strong{color:#f9e9c9;font:600 14px/1.15 Georgia;min-height:2.1em}
+.market-shell .market-offers .offer-description{color:#e9d9b7;font:11px/1.3 system-ui;min-height:62px;gap:3px}
+.market-shell .market-offers .offer-more{color:#deb87a;font-size:10px;text-decoration:none}
+.market-shell .market-offers .primary,.market-shell .forge-editor .primary,.market-shell .market-footer>.primary{background:linear-gradient(110deg,#c59b5b,#f2d89e 48%,#b58a4d);color:#292119;border:1px solid #f3d9a1;box-shadow:inset 0 0 0 2px #ab8149,inset 0 0 0 3px #ffe4a866,0 2px 6px #0006;text-shadow:none}
+.market-shell .market-offers .shop-feature{border:1px solid #ac925e;background:linear-gradient(135deg,#32443a,#1c2a23);box-shadow:inset 0 0 0 2px #15211d,0 3px 10px #0004;border-radius:5px;color:#f4e3bf;padding:6px}
+.market-shell .market-offers .shop-feature p{color:#e4d3b4}
+.market-shell .market-offers .shop-feature :is(.seal-card-art,.talisman-card-art){border:1px solid #bb9d6770;border-radius:4px;background:#15241f}
+.market-shell .shop-equipped{background:#14231ed9;border:1px solid #a68c594d;border-radius:4px;padding:4px}
+.market-shell .market .mini{color:#cfbc98;font-size:10px}
+.market-shell .equipped-empty{color:#aa946c;background:#27382e;border:1px dashed #8b7752}
+.market-shell .shop-empty{background:#15231fd9;color:#ead6af;border:1px dashed #ae955d;border-radius:5px}
+.market-shell .talisman-owned{background:#24352b;color:#ead6af;border:1px solid #a68c5966}
+.market-shell .story-teaser{background:#27382ce8;color:#e3c991;border-color:#9c8457}
+.market-shell .market-footer{gap:6px}.market-shell .market-footer button{min-height:44px}
+.market-shell .forge-workbench{padding:5px;border:1px solid #a9915d80;border-radius:5px;background:linear-gradient(140deg,#2c3b32e6,#17251fe8)}
+.market-shell .forge-heading{padding:2px 3px 4px;border-bottom:1px solid #aa8d5944}
+.market-shell .forge-workshop-title{display:grid;gap:2px}.market-shell .forge-workshop-title>span{font:8px system-ui;letter-spacing:1.6px;color:#c5a774}
+.market-shell .forge-heading strong{color:#ffebc1;font:600 17px Georgia}
+.market-shell .forge-heading>span{color:#dac59e}
+.market-shell .forge-mode{min-height:35px;font-size:10px}
+.market-shell .forge-editor select{background:#192a23;color:#f6e5c4;border-color:#a68a58;color-scheme:dark;min-height:37px}
+.market-shell .forge-editor .forge-label,.market-shell .forge-fields label{color:#d8c29a}
+.market-shell .forge-preview{background:#182921;border-color:#967c4e;border-radius:5px;grid-template-columns:84px minmax(0,1fr);gap:8px;padding:3px}
+.forge-3d-stage{height:76px;width:84px;position:relative;overflow:hidden;border:1px solid #b299655e;border-radius:4px;background:radial-gradient(ellipse,#476054,#1b2c26);display:grid;place-items:center}
+.forge-3d-stage .forge-die-art{width:72px;height:72px;object-fit:contain}
+.forge-3d-stage.forge-rendered .forge-die-art{display:none}
+.forge-3d-stage .dice-3d-canvas{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain}
+.forge-preview-kicker{font:8px system-ui;letter-spacing:.9px;color:#d5b67e;margin-bottom:3px}
+.market-shell .forge-preview strong{color:#f7e6bf;font-size:12px}
+.market-shell .forge-face-chip{background:#293c31;color:#f1ddba;border-color:#997e51;box-shadow:none}
+.market-shell .forge-face-chip.current{background:#d9b579;color:#30251a;border-color:#f5d6a0}
+.market-shell .forge-change{color:#f3d28e;font:600 15px Georgia}
+.market-shell .material-explanation{color:#e2d0ad;font-size:11px}
+.market-shell .forge-buy-grid article{background:#25382d;color:#f4e1b9;border-color:#a78c58;border-radius:4px}
+.market-shell .forge-buy-grid small{color:#d8c59d}
+.market-shell .forge-editor .danger{background:#51322b;color:#ffddbb;border-color:#b97758}
+.market-shell .forge-blocked{color:#ffbfa2}
+.market-shell .modal{z-index:10}
+.market-shell .panel .mini{color:#675541}
+.encounter-panel{position:relative;border-radius:6px;background:radial-gradient(ellipse at 50% 25%,#3b3426,#17231e 83%);box-shadow:inset 0 0 0 3px #17231e,inset 0 0 0 4px #a88753,0 16px 55px #000b}
+.encounter-panel .encounter-artwork{border:1px solid #c1a2688c;border-radius:3px;box-shadow:0 4px 16px #0007}
+.encounter-panel .encounter-continue{background:linear-gradient(110deg,#c09856,#efd39b 48%,#b78d51);color:#292119;border-color:#f4d69e;text-shadow:none;box-shadow:inset 0 0 0 2px #a88048,inset 0 0 0 3px #ffe6af66}
+@media(max-height:700px){.shell.market-shell{gap:3px}.market-heading{min-height:44px;padding:3px 6px}.market-heading h2{font-size:17px}.market-shell .market{gap:3px}.market-shell .shop-tab{min-height:36px;font-size:9px;gap:2px}.market-shell .shop-tab-emblem{font-size:12px}.market-shell .shop-tab small{font-size:8px}.market-shell .market-offers .relic-art-button{min-height:48px}.market-shell .market-offers .relic-card strong{font-size:12px}.market-shell .market-offers .offer-description{min-height:56px;font-size:11px}.market-shell .forge-preview{grid-template-columns:72px minmax(0,1fr);gap:6px}.forge-3d-stage{width:72px;height:62px}.forge-3d-stage .forge-die-art{width:58px;height:58px}.market-shell .forge-editor select{min-height:34px}.market-shell .forge-workbench{padding:3px;gap:3px}}

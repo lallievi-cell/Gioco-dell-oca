@@ -171,6 +171,7 @@ try{
   await page.locator('[data-action="resume"]').click();
   assert.equal(await page.locator('.relic-card').count(),2);
   assert.equal(await page.locator('.shop-tab').count(),4);
+  assert.ok(await page.locator('.market-shell').isVisible());assert.equal(await page.locator('.shop-tab.current').getAttribute('aria-pressed'),'true');
   const footer=await page.locator('.shopfooter').boundingBox();
   assert.ok(footer&&footer.y+footer.height<=height+1,'shop footer clipped');
   await page.locator('[data-action="shop-tab:seals"]').click();
@@ -181,6 +182,8 @@ try{
   assert.ok(await page.locator('#forge-die').isVisible());
   await page.locator('[data-action="forge-index:2"]').click();
   assert.equal(await page.locator('#forge-index').inputValue(),'2');
+  await page.waitForFunction(()=>document.querySelector('.forge-3d-stage')?.getAttribute('data-dice-settled')==='true',{},{timeout:20000});
+  assert.equal(await page.locator('.forge-3d-stage').getAttribute('data-top-indices'),'2');
   await page.locator('[data-action="forge-mode:material"]').click();
   assert.ok(await page.locator('#forge-material').isVisible());
   assert.ok((await page.locator('.material-explanation').textContent()).length>15);
