@@ -563,3 +563,67 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 .throw-pad{margin:3px 0 5px;border-radius:8px;flex-shrink:0}.panel:has(.throw-pad) h2,.panel:has(.dice-stage) h2{margin-bottom:10px;line-height:1.2}.panel:has(.throw-pad) .throw-instruction{margin:8px 0 4px}.throw-actions{margin-top:7px}
 
 .throw-pad.aiming{border-color:#f1d392;box-shadow:inset 0 0 0 2px #3a2a19,0 6px 16px #0005,0 0 8px #d9b67035}
+
+/* Alpha 0.40.5 — floating atlas HUD. The board remains the full viewport.
+   Keep the upper and lower bands small; cameraFrame measures their real sizes. */
+.game-shell.atlas-hud-v2{width:100%;height:100dvh;max-width:none;padding:0;overflow:hidden}
+.atlas-hud-v2 .hud-top,.atlas-hud-v2 .hud-bottom{gap:4px;padding-left:max(9px,env(safe-area-inset-left));padding-right:max(9px,env(safe-area-inset-right))}
+.atlas-hud-v2 .hud-top{padding-top:max(6px,env(safe-area-inset-top));padding-bottom:5px;background:linear-gradient(180deg,#0e1a19f2 0%,#142722bb 70%,transparent)}
+.atlas-hud-v2 .hud-bottom{padding-bottom:max(7px,env(safe-area-inset-bottom));padding-top:7px;background:linear-gradient(0deg,#101d1bf5 0%,#142822cc 76%,transparent)}
+.atlas-hud-v2 .hud-titlebar{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:32px}
+.atlas-hud-v2 .hud-identity{min-width:0;flex:1}
+.atlas-hud-v2 .hud-identity .eyebrow{font:650 9px/1.1 system-ui;letter-spacing:1px;color:#d4be89;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.atlas-hud-v2 .hud-identity .brand{font:650 clamp(15px,4.7vw,21px)/1.15 Georgia,serif;letter-spacing:1.6px}
+.atlas-hud-v2 .hud-identity .pawn-run-label{display:none}
+.atlas-hud-v2 .hud-titlebar .row{flex-wrap:nowrap;gap:3px;flex-shrink:0}
+.atlas-hud-v2 .hud-titlebar .iconbtn{min-height:34px;min-width:32px;padding:4px 7px;border-radius:7px;font:650 10px system-ui}
+.atlas-hud-v2 .hud-titlebar .hud-explore{font-size:20px;line-height:1;color:#ffe5a7}
+.atlas-hud-v2 .stats{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,1fr) minmax(0,1fr);gap:4px}
+.game-shell.atlas-hud-v2:not(.tutorial-shell) .stat{min-height:37px;padding:4px 7px;border-radius:8px;border-color:#bba16c76;background:linear-gradient(145deg,#243d35eb,#13241fee);box-shadow:inset 0 1px 0 #f3deaa24,0 2px 6px #0005}
+.game-shell.atlas-hud-v2:not(.tutorial-shell) .stat strong{font:650 clamp(16px,4.8vw,22px)/1.1 Georgia,serif;color:#fff0cd}
+.atlas-hud-v2 .stat small{font:600 9px/1.15 system-ui;letter-spacing:.35px}
+.atlas-hud-v2 .progress{height:3px;margin-top:3px}
+.atlas-hud-v2 .hud-resources{display:flex;gap:5px;align-items:center;min-height:29px;position:relative}
+.atlas-hud-v2 .hud-inventory{position:relative;flex:0 0 auto;z-index:5}
+.atlas-hud-v2 .hud-inventory summary{display:flex;align-items:center;gap:5px;list-style:none;padding:5px 8px;min-height:30px;border:1px solid #aa8e55aa;border-radius:7px;background:#1a302bed;color:#f2deb0;font:650 11px/1.1 system-ui;cursor:pointer}
+.atlas-hud-v2 .hud-inventory summary::-webkit-details-marker{display:none}
+.atlas-hud-v2 .hud-inventory summary::after{content:'⌄';font-size:12px}
+.atlas-hud-v2 .hud-inventory[open] summary::after{content:'⌃'}
+.atlas-hud-v2 .hud-inventory .inventory-rack{position:absolute;top:calc(100% + 5px);left:0;width:min(340px,calc(100vw - 24px));padding:7px;background:#142b25f7;border:1px solid #c7a969;border-radius:9px;box-shadow:0 6px 18px #0008}
+.atlas-hud-v2 .hud-resources .rule-strip{min-width:0;flex:1;justify-content:flex-end;min-height:29px;gap:4px}
+.atlas-hud-v2 .hud-resources .rule-open,.atlas-hud-v2 .hud-resources .contract-button{min-height:29px;padding:3px 6px;font-size:10px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.atlas-hud-v2 .hud-resources .rule-thumb{width:20px;height:20px}
+.atlas-hud-v2 .hud-bottom .action-summary{background:transparent;padding:0}
+.atlas-hud-v2 .hud-bottom .turn-summary{gap:4px}
+.atlas-hud-v2 .hud-bottom .turn-summary .last-turn-button{max-width:none;flex:1;font-size:10px;min-height:29px;padding:3px 6px}
+.atlas-hud-v2 .hud-bottom .turn-summary>.mini{max-width:none;flex:1;font-size:10px;line-height:1.1}
+.atlas-hud-v2 .hud-camera-dock{border-radius:8px;border-color:#b99a6080;background:#112722e8;padding:2px;box-shadow:0 2px 9px #0004}
+.atlas-hud-v2 .hud-camera-dock .camera-option{min-height:29px;padding:3px 6px;font-size:10px;border-radius:5px}
+.atlas-hud-v2 .preview-summary{min-height:26px;gap:4px}
+.atlas-hud-v2 .preview-summary .selected-label{font:10px/1.2 system-ui}
+.game-shell.atlas-hud-v2:not(.tutorial-shell) .tray{padding:3px;gap:4px;border-radius:9px;border-color:#b99a6060;background:#0d201bd4;box-shadow:0 3px 10px #0005}
+.game-shell.atlas-hud-v2:not(.tutorial-shell) .die{min-height:57px;padding:3px;gap:2px;border-radius:7px;border-color:#a88b58;background:linear-gradient(150deg,#2c4137,#162b25);box-shadow:inset 0 1px 0 #e9c88b32}
+.game-shell.atlas-hud-v2:not(.tutorial-shell) .die.selected{outline:2px solid #f5d68c;outline-offset:-2px;background:linear-gradient(145deg,#4a644a,#263d2d);box-shadow:inset 0 0 0 3px #f4d18a30,0 0 9px #e6bb6d45}
+.atlas-hud-v2 .die-check{right:3px;top:3px;border-color:#ad925a;background:#132720;color:#e3c991}
+.atlas-hud-v2 .die.selected .die-check{background:#e8c57e;color:#292014;border-color:#ffebbb}
+.atlas-hud-v2 .die-illustration{max-width:39px}
+.atlas-hud-v2 .rollbar button{min-height:44px;border-radius:8px}
+.atlas-hud-v2 .rollbar .primary{font:700 17px/1 Georgia,serif;letter-spacing:.4px}
+.atlas-hud-v2 .action-hint{margin:0;font:10px/1.15 system-ui}
+.atlas-hud-v2.map-only .hud-top{background:none;align-items:flex-end}
+.atlas-hud-v2.map-only .hud-top>*:not(.hud-titlebar),.atlas-hud-v2.map-only .hud-identity,.atlas-hud-v2.map-only .hud-titlebar .row>button:not(.hud-explore){display:none}
+.atlas-hud-v2.map-only .hud-titlebar .hud-explore{font:650 12px system-ui;min-height:40px;padding:6px 12px;background:#152b25ed}
+.atlas-hud-v2.map-only .hud-bottom{background:none;align-items:center}
+.atlas-hud-v2.map-only .hud-bottom>*:not(.action-summary),.atlas-hud-v2.map-only .action-summary>.preview-summary,.atlas-hud-v2.map-only .turn-summary>*:not(.camera-controls){display:none}
+.atlas-hud-v2.map-only .hud-camera-dock .camera-option{min-height:38px;padding-inline:12px;font-size:12px}
+.atlas-hud-v2.map-only>.three-ready::after{opacity:.5}
+@media(min-width:700px){.atlas-hud-v2 .hud-top,.atlas-hud-v2 .hud-bottom{max-width:560px}}
+@media(max-height:700px) and (orientation:portrait){.atlas-hud-v2 .hud-top,.atlas-hud-v2 .hud-bottom{gap:3px}.game-shell.atlas-hud-v2:not(.tutorial-shell) .stat{min-height:33px;padding:3px 6px}.game-shell.atlas-hud-v2:not(.tutorial-shell) .die{min-height:50px}.atlas-hud-v2 .rollbar button{min-height:40px}.atlas-hud-v2 .die-illustration{max-width:32px}}
+@media(orientation:landscape) and (max-height:500px){
+ .atlas-hud-v2 .hud-top,.atlas-hud-v2 .hud-bottom{width:29%;max-height:100%;padding:5px;background:#13251fd9}
+ .atlas-hud-v2 .hud-titlebar{flex-wrap:wrap;gap:3px}.atlas-hud-v2 .hud-titlebar .row{margin-left:auto}
+ .atlas-hud-v2 .hud-resources{flex-wrap:wrap}.atlas-hud-v2 .hud-resources .rule-strip{justify-content:flex-start}
+ .atlas-hud-v2 .hud-bottom .turn-summary{flex-wrap:wrap}.atlas-hud-v2 .hud-camera-dock{order:2}
+ .atlas-hud-v2.map-only .hud-top,.atlas-hud-v2.map-only .hud-bottom{width:auto;background:none}
+ .atlas-hud-v2.map-only .hud-bottom{left:50%;right:auto;transform:translateX(-50%);bottom:0}
+}

@@ -66,3 +66,6 @@ Chapter-specific grove silhouettes, density, seeded placement and foliage tints:
 
 ## Alpha 0.40.4 — Chapter atmosphere pass
 Eight particle motifs (pollen, fireflies, ground mist, falling leaves, snow, rising sparks, lunar dust, star motes), individual movement, tint, texture, density and opacity. Same single point batch and 64px map, 24–36 particles, existing idle rendering limit; motion suspends for dialogs, inactive tabs, camera and pawn animation, and honors reduced motion. Surface shader has chapter-specific ripple speed and glint. No additional render contexts or postprocessing. Tests cover profile bounds and first-chapter marker; native visual and performance verification remains pending.
+
+## Alpha 0.40.5 — Floating atlas HUD
+Full viewport board retained. Compact translucent upper status and lower action overlay, chapter title, expandable feather inventory and visible rules. Refined selected dice, segmented camera control and primary action. Explore toggle hides gameplay commands but keeps cameras and restore control; it changes layout without remounting the Three scene and preserves the run. Camera projection continues to use measured HUD dimensions. Browser test checks inventory, explore visibility, restore and stable scene revision. No engine/physics/save changes. Native visual review outstanding.
