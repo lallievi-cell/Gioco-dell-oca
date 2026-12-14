@@ -54,3 +54,6 @@ User reported that the game no longer loaded. The previous CI build/deployment p
 
 ## Alpha 0.40.0 — Atlas material and signage pass
 Reauthored 256px procedural surface maps with layered mineral weathering, wood grain, organic terrain patches and separate neutral relief maps. Refined numbered brass-edged plaques with stronger contrast and engraved details; richer road variation and restrained lighting. Same mesh counts, physics, RNG, startup recovery and renderer allocation as 0.39.4. No new external or generated raster assets; actual phone visual evaluation pending. Browser regression checks the surface-art revision.
+
+## Alpha 0.40.1 — Collector's landmarks
+Rebuilt all eight miniature types: sculpted goose with layered feathers, masonry bridge, timber inn with glowing-tone brass window insets, stone well and pulley, hedge maze with central marker, crenellated prison, skeletal memorial and garden gateway with faceted finial. Existing chapter materials reused and static meshes compacted by material. Refined six pawns' shared collectible plinth. No added lights, particles, render contexts, game rules or dice physics. Landmarks have more geometry than before; performance and artistic appearance still require device verification. Regression checks landmark count and art revision.

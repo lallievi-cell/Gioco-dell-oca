@@ -36,72 +36,108 @@ function arch(g:T.Group,m:T.Material,r:number,thickness:number,y:number,z=0){g.a
 function roofGable(g:T.Group,m:T.Material,w:number,d:number,y:number){
  for(const sign of [-1,1]){const r=box(g,m,w*.64,.045,d,sign*w*.25,y,0);r.rotation.z=-sign*.47;}
 }
+/** Collectible miniatures: material-batched geometry; bounded silhouette, no extra render passes. */
 function monument(kind:string,stone:T.Material,brass:T.Material,wood:T.Material,roof:T.Material,leaf:T.Material,dark:T.Material){
  const g=new T.Group();
+ const dais=(r=.22,hostile=false)=>{cylinder(g,hostile?dark:stone,r,.035,0,.273,0);torus(g,brass,r*.88,.009,0,.294,0);};
+ const column=(x:number,z:number,y:number,h:number,r:number)=>{cylinder(g,stone,r,h,x,y,z,r*.82);cylinder(g,brass,r*1.27,.022,x,y-h/2+.011,z);cylinder(g,stone,r*1.30,.025,x,y+h/2,z);};
+ const gem=(x:number,y:number,z:number,r=.045)=>{const a=mesh(new T.OctahedronGeometry(r,0),brass,x,y,z);a.scale.y=1.5;g.add(a);};
  switch(kind){
  case 'goose':{
-  sphere(g,stone,.135,-.045,.30,0,1.35,.76,.82);
-  tube(g,stone,[[.045,.31,0],[.12,.39,0],[.10,.51,0],[.14,.57,0]],.045);
-  sphere(g,stone,.063,.17,.57,0,1.1,.85,.85);sphere(g,brass,.045,.238,.55,0,1.4,.42,.67);
-  for(const z of [-.08,.08]){const wing=sphere(g,stone,.11,-.065,.33,z,1.32,.45,.43);wing.rotation.z=.24;sphere(g,dark,.009,.18,.584,z*.61);}
-  for(const x of [-.07,.04]){cylinder(g,brass,.016,.095,x,.22,0);box(g,brass,.065,.018,.055,x+.025,.18,0);}
+  dais(.214);
+  sphere(g,stone,.141,-.048,.445,0,1.27,.73,.84);
+  const tail=sphere(g,stone,.078,-.196,.465,0,1.12,.47,.68);tail.rotation.z=.40;
+  tube(g,stone,[[.045,.445,0],[.124,.51,0],[.117,.60,0],[.086,.66,0],[.125,.72,0]],.045);
+  sphere(g,stone,.064,.163,.725,0,1.08,.82,.82);sphere(g,brass,.045,.230,.708,0,1.45,.32,.58);
+  for(const z of [-.079,.079]){
+   const wing=sphere(g,stone,.105,-.063,.465,z,1.32,.40,.48);wing.rotation.z=.23;
+   for(let j=0;j<3;j++){const plume=sphere(g,stone,.064,-.09-j*.028,.455+j*.023,z*1.22,1.08,.26,.38);plume.rotation.z=.27+j*.12;}
+   sphere(g,dark,.009,.176,.74,z*.61);
+  }
+  for(const x of [-.075,.045]){cylinder(g,brass,.014,.086,x,.355,0);box(g,brass,.065,.018,.05,x+.024,.314,0);}
   break;
  }
  case 'bridge':{
-  for(const z of [-.105,.105]){arch(g,stone,.17,.046,.265,z);for(const x of [-.195,.195])box(g,stone,.085,.23,.06,x,.22,z);}
-  for(let i=0;i<7;i++){const x=(i-3)*.064;box(g,stone,.069,.055,.27,x,.34+.06*Math.cos(x*7),0);}
-  for(const z of [-.13,.13]){for(const x of [-.20,-.10,.10,.20])box(g,stone,.035,.10,.04,x,.42,z);tube(g,brass,[[-.22,.44,z],[0,.49,z],[.22,.44,z]],.015);}
+  for(const z of [-.107,.107]){
+   arch(g,stone,.165,.045,.350,z);arch(g,brass,.165,.009,.350,z*1.30);
+   for(const x of [-.195,.195]){box(g,stone,.072,.16,.065,x,.33,z);box(g,brass,.085,.025,.077,x,.423,z);}
+  }
+  for(let i=0;i<7;i++){const x=(i-3)*.061;box(g,stone,.065,.055,.25,x,.42+.065*Math.cos(x*7),0);}
+  for(const z of [-.124,.124]){
+   for(const x of [-.20,-.10,.10,.20]){box(g,stone,.034,.09,.037,x,.526,z);box(g,brass,.042,.018,.045,x,.575,z);}
+   tube(g,brass,[[-.215,.562,z],[-.10,.596,z],[0,.607,z],[.10,.596,z],[.215,.562,z]],.011);
+  }
   break;
  }
  case 'inn':{
-  box(g,stone,.34,.33,.31,0,.32,0);box(g,wood,.37,.045,.33,0,.49,0);roofGable(g,roof,.42,.38,.59);
-  for(const x of [-.15,0,.15])box(g,wood,.023,.31,.014,x,.32,.161);
-  for(const y of [.23,.39])box(g,wood,.34,.023,.013,0,y,.163);
-  box(g,dark,.095,.15,.019,-.05,.23,.174);arch(g,wood,.048,.013,.30,.18);
-  for(const x of [-.106,.102]){box(g,brass,.066,.070,.022,x,.41,.178);box(g,dark,.008,.072,.025,x,.41,.191);}
-  box(g,stone,.07,.19,.075,.11,.62,-.09);box(g,roof,.086,.025,.089,.11,.73,-.09);
-  box(g,brass,.025,.025,.10,.20,.43,.06);box(g,wood,.085,.10,.018,.24,.35,.10);
-  break;
+  dais(.224);box(g,stone,.325,.28,.28,0,.441,0);box(g,wood,.352,.04,.30,0,.59,0);
+  roofGable(g,roof,.42,.35,.675);box(g,brass,.028,.029,.358,0,.756,0);
+  for(const x of [-.15,0,.15])box(g,wood,.021,.267,.014,x,.442,.148);
+  for(const y of [.34,.52])box(g,wood,.326,.022,.014,0,y,.150);
+  for(const sign of [-1,1]){const beam=box(g,wood,.023,.20,.014,sign*.074,.455,.153);beam.rotation.z=sign*.63;}
+  box(g,dark,.084,.14,.02,0,.389,.166);arch(g,wood,.043,.012,.455,.176);
+  for(const x of [-.104,.104]){
+   box(g,dark,.077,.082,.021,x,.483,.166);box(g,brass,.057,.061,.023,x,.483,.182);
+   box(g,wood,.008,.066,.025,x,.483,.195);box(g,wood,.062,.008,.025,x,.483,.195);
+  }
+  box(g,stone,.062,.16,.07,.104,.70,-.09);box(g,roof,.078,.024,.084,.104,.79,-.09);
+  box(g,brass,.024,.023,.085,.184,.546,.08);box(g,wood,.066,.080,.016,.205,.486,.105);
+  gem(.205,.487,.117,.020);break;
  }
  case 'well':{
-  cylinder(g,stone,.19,.19,0,.25,0);cylinder(g,dark,.142,.014,0,.35,0);torus(g,stone,.168,.034,0,.36,0);
-  for(let row=0;row<2;row++)for(let i=0;i<10;i++){const a=(i+row*.5)*Math.PI/5;const brick=box(g,stone,.105,.069,.049,Math.cos(a)*.176,.22+row*.07,Math.sin(a)*.176);brick.rotation.y=-a+Math.PI/2;}
-  for(const x of [-.185,.185])box(g,wood,.038,.34,.04,x,.47,0);
-  box(g,wood,.41,.039,.045,0,.63,0);roofGable(g,roof,.43,.25,.68);cylinder(g,wood,.053,.08,0,.42,0);tube(g,brass,[[0,.44,0],[0,.60,0]],.009);break;
+  dais(.226);cylinder(g,stone,.183,.16,0,.38,0);cylinder(g,dark,.139,.014,0,.463,0);
+  for(let row=0;row<2;row++)for(let i=0;i<9;i++){const a=(i+row*.5)*Math.PI*2/9;const brick=box(g,stone,.107,.063,.041,Math.cos(a)*.172,.347+row*.066,Math.sin(a)*.172);brick.rotation.y=-a+Math.PI/2;}
+  torus(g,stone,.165,.027,0,.468,0);torus(g,brass,.138,.007,0,.47,0);
+  for(const x of [-.18,.18]){box(g,wood,.034,.25,.038,x,.574,0);const brace=box(g,wood,.026,.10,.029,x*.80,.643,0);brace.rotation.z=x>0?-.64:.64;}
+  box(g,wood,.404,.031,.04,0,.704,0);roofGable(g,roof,.413,.255,.747);box(g,brass,.019,.019,.262,0,.835,0);
+  const axle=cylinder(g,wood,.026,.29,0,.64,0);axle.rotation.z=Math.PI/2;torus(g,brass,.046,.009,.19,.64,0).rotation.y=Math.PI/2;
+  tube(g,brass,[[0,.64,0],[0,.55,0]],.007);cylinder(g,wood,.037,.048,0,.527,0,.044);torus(g,brass,.043,.008,0,.551,0);break;
  }
  case 'maze':{
-  for(const [x,z,w,d] of [[-.17,0,.055,.37],[.02,-.17,.34,.055],[.17,.02,.055,.30],[-.015,.075,.055,.18],[.055,.17,.22,.055]]){
-   box(g,leaf,w,.13,d,x,.23,z);const count=Math.ceil(Math.max(w,d)/.06);
-   for(let i=0;i<count;i++){const k=(i+.5)/count-.5;sphere(g,leaf,.044,x+(w>d?k*w:0),.31,z+(d>w?k*d:0),1,.8,1);}
-  }sphere(g,brass,.045,.045,.24,-.02);break;
+  dais(.245);
+  for(const [x,z,w,d] of [[-.17,0,.057,.35],[.01,-.17,.35,.057],[.17,-.045,.057,.25],[.03,.17,.27,.057],[-.054,.035,.057,.18],[.055,-.05,.17,.057],[.105,.045,.057,.13]]){
+   box(g,stone,w+.012,.025,d+.012,x,.312,z);box(g,leaf,w,.105,d,x,.375,z);
+   const count=Math.ceil(Math.max(w,d)/.073);for(let i=0;i<count;i++){const k=(i+.5)/count-.5;sphere(g,leaf,.038,x+(w>d?k*w:0),.429,z+(d>w?k*d:0),1,.8,1);}
+  }
+  cylinder(g,stone,.045,.06,.008,.34,.075);gem(.008,.404,.075,.039);break;
  }
  case 'prison':{
-  box(g,stone,.31,.40,.29,0,.36,0);box(g,stone,.36,.065,.34,0,.57,0);
-  for(const x of [-.145,0,.145])for(const z of [-.13,.13])box(g,stone,.066,.09,.07,x,.64,z);
-  for(const z of [-.12,.12])box(g,stone,.37,.045,.03,0,.20,z);
-  box(g,dark,.128,.21,.012,0,.29,.151);arch(g,dark,.064,.03,.38,.152);
-  for(const x of [-.048,0,.048])box(g,brass,.014,.23,.024,x,.30,.165);box(g,brass,.13,.017,.024,0,.32,.175);
-  box(g,dark,.055,.08,.012,.09,.46,.151);break;
+  dais(.226,true);box(g,stone,.298,.36,.28,0,.47,0);box(g,stone,.355,.053,.337,0,.661,0);
+  for(const x of [-.14,.14])for(const z of [-.128,.128]){
+   box(g,stone,.074,.39,.069,x,.482,z);box(g,stone,.083,.086,.080,x,.719,z);
+  }
+  for(const z of [-.135,.135]){box(g,dark,.30,.027,.02,0,.638,z);box(g,stone,.065,.07,.04,0,.712,z);}
+  box(g,dark,.119,.196,.018,0,.414,.150);arch(g,stone,.06,.022,.505,.161);
+  for(const x of [-.039,0,.039])box(g,brass,.012,.195,.024,x,.427,.167);
+  for(const y of [.382,.473])box(g,brass,.115,.013,.024,0,y,.181);
+  box(g,dark,.041,.067,.015,.076,.577,.15);box(g,brass,.011,.061,.018,.076,.577,.164);break;
  }
  case 'skeleton':{
-  cylinder(g,stone,.18,.075,0,.20,0);cylinder(g,stone,.026,.29,0,.42,0);
-  for(let i=0;i<4;i++){const rib=mesh(new T.TorusGeometry(.074-i*.009,.012,6,16),stone,0,.36+i*.048,0);rib.rotation.x=Math.PI/2;g.add(rib);}
-  sphere(g,stone,.096,0,.62,0,1,.95,.89);box(g,stone,.11,.051,.07,0,.54,.055);
-  for(const x of [-.035,.035])sphere(g,dark,.025,x,.64,.078);sphere(g,dark,.011,0,.603,.092);
-  for(const x of [-1,1])tube(g,stone,[[x*.06,.48,0],[x*.11,.38,0],[x*.145,.29,.04]],.016);
+  dais(.218,true);cylinder(g,stone,.024,.263,0,.477,0);
+  for(let i=0;i<5;i++){const rib=mesh(new T.TorusGeometry(.070-i*.006,.009,6,16),stone,0,.413+i*.036,0);rib.rotation.x=Math.PI/2;rib.scale.y=.74;g.add(rib);}
+  sphere(g,stone,.091,0,.687,0,1,.95,.89);box(g,stone,.103,.042,.063,0,.616,.048);
+  for(const x of [-.034,.034])sphere(g,dark,.024,x,.70,.074);sphere(g,dark,.011,0,.668,.086);
+  for(const x of [-1,1]){tube(g,stone,[[x*.054,.56,0],[x*.104,.49,.01],[x*.146,.37,.045]],.014);sphere(g,stone,.020,x*.146,.366,.045);}
+  for(const x of [-.095,.095]){const bone=box(g,stone,.072,.018,.027,x,.316,.105);bone.rotation.y=x*8;}
   break;
  }
  case 'garden':{
-  cylinder(g,stone,.28,.10,0,.18,0);cylinder(g,stone,.245,.065,0,.26,0);
-  for(const x of [-.17,.17]){cylinder(g,stone,.061,.32,x,.46,0,.046);cylinder(g,brass,.075,.035,x,.315,0);cylinder(g,stone,.072,.035,x,.62,0);sphere(g,leaf,.08,x,.68,0);}
-  arch(g,stone,.17,.047,.61);arch(g,brass,.17,.017,.61,.039);
-  for(let i=0;i<7;i++){const a=i*Math.PI/6;const block=box(g,stone,.05,.058,.07,Math.cos(a)*.20,.61+Math.sin(a)*.20,0);block.rotation.z=a;}
-  sphere(g,brass,.048,0,.86,0);cylinder(g,brass,.065,.085,0,.32,.035);sphere(g,leaf,.12,-.2,.33,.17,.65,1,.7);sphere(g,leaf,.12,.2,.33,.17,.65,1,.7);
+  dais(.249);cylinder(g,stone,.205,.052,0,.326,0);cylinder(g,stone,.183,.037,0,.368,0);
+  for(const x of [-.166,.166]){
+   column(x,0,.534,.30,.046);column(x,-.10,.477,.22,.031);
+   sphere(g,leaf,.077,x,.36,.13,.8,.83,.8);
+   cylinder(g,brass,.033,.036,x,.704,0);gem(x,.744,0,.032);
+  }
+  arch(g,stone,.166,.035,.68);arch(g,brass,.168,.012,.68,.039);
+  for(let i=0;i<7;i++){const a=i*Math.PI/6;const block=box(g,stone,.040,.045,.058,Math.cos(a)*.198,.68+Math.sin(a)*.198,0);block.rotation.z=a;}
+  gem(0,.902,0,.049);
+  cylinder(g,brass,.072,.039,0,.407,.07);cylinder(g,stone,.047,.09,0,.46,.07);gem(0,.552,.07,.053);
   break;
  }
  }
  return compact(g);
 }
+
 // Seeded material plates: coarse mineral structure, micrograin and weathering.
 // The same 256px maps and mesh counts are retained on mobile.
 function surfaceTexture(kind:'stone'|'wood'|'terrain',ground='#62725a',relief=false){
@@ -405,13 +441,13 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   const signMats:Record<string,T.Material>={grain:mat(0xc3a05b),water:mat(0x447e85),fire:mat(0xa55c42),stone:mat(0x87908a)};
   const ringMat=mat(art.accent,.55,.3),sealMat=mat(0x6daaa0,.4,.25),dangerMat=mat(0xe17759,.15,.4);
   const glowTex=auraTexture();destinationGlow=new T.MeshBasicMaterial({map:glowTex,color:art.accent,transparent:true,opacity:.65,depthWrite:false,blending:T.AdditiveBlending});arrivalGlow=new T.MeshBasicMaterial({map:glowTex,color:0xffe6aa,transparent:true,opacity:.78,depthWrite:false,blending:T.AdditiveBlending});
-  let artCount=0;const loaded=new Set<string>();const onArt=(url:string)=>{loaded.add(url);if(host)host.dataset.artTextures=String(loaded.size);if(host?.classList.contains('three-ready'))draw();};
+  let artCount=0,landmarkCount=0;const landmarkTypes=new Set<string>(),loaded=new Set<string>();const onArt=(url:string)=>{loaded.add(url);if(host)host.dataset.artTextures=String(loaded.size);if(host?.classList.contains('three-ready'))draw();};
   for(const el of svg.querySelectorAll('.atlas-cell')){
    const n=Number(el.getAttribute('data-position')),glyph=el.getAttribute('data-glyph')??'stone',tile=el.querySelector('.tile')!,p=points[n],g=new T.Group(),special=el.classList.contains('landmark');
    g.position.copy(world(p.x,p.y));root.add(g);const isActive=tile.classList.contains('active'),possible=tile.classList.contains('possible'),danger=tile.classList.contains('threatened'),sealed=tile.classList.contains('sealed');
    const r=special?.29:.235,base=cylinder(g,brass,r,.13,0,.14,0);base.userData.position=n;picks.push(base);
    const top=cylinder(g,special?stone:(signMats[glyph]??stone),r*.88,.055,0,.23,0);top.userData.position=n;picks.push(top);
-   if(special){const m=monument(glyph,stone,brass,wood,roof,leaf,dark);m.position.z=-.055;g.add(m);m.traverse(o=>{if(o instanceof T.Mesh){o.userData.position=n;picks.push(o);}});}
+   if(special){landmarkCount++;landmarkTypes.add(glyph);const m=monument(glyph,stone,brass,wood,roof,leaf,dark);m.position.z=-.055;g.add(m);m.traverse(o=>{if(o instanceof T.Mesh){o.userData.position=n;picks.push(o);}});}
    else{const url=el.querySelector('.tile-art')?.getAttribute('href');if(url){artCount++;const disc=artDisc(g,url,r*.83,0,.262,0,stamp,()=>onArt(url));disc.userData.position=n;picks.push(disc);}const accent=torus(g,brass,.115,.014,0,.271,0);accent.userData.position=n;picks.push(accent);const icon=new T.Group();
     if(glyph==='grain'){for(const k of [-1,0,1]){const stalk=box(icon,brass,.012,.075,.018,k*.045,.32,0);stalk.rotation.z=k*-.2;for(let j=0;j<2;j++)sphere(icon,brass,.024,k*.045,.34+j*.025,0,.75,1,.65);}}
     else if(glyph==='water'){sphere(icon,stone,.066,0,.32,0,.75,1.1,.75);}
@@ -424,12 +460,12 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   }
   const start=points[0],entry=new T.Group();entry.position.copy(world(start.x,start.y));cylinder(entry,brass,.19,.12,0,.15,0);root.add(entry);
   pawn=new T.Group();const portrait=svg.querySelector('.pawn-art')?.getAttribute('href')??'',id=Number(portrait.match(/P0([1-6])/)?.[1]??1);
-  cylinder(pawn,dark,.235,.085,0,.205,0);torus(pawn,ringMat,.22,.026,0,.255,0);compact(pawn);pawnBody=characterBody(id,stone,brass,dark);pawn.add(pawnBody);pawnHeading=0;
+  cylinder(pawn,dark,.235,.085,0,.205,0,.222);cylinder(pawn,brass,.220,.018,0,.17,0);cylinder(pawn,stone,.203,.021,0,.256,0);torus(pawn,ringMat,.217,.015,0,.251,0);compact(pawn);pawnBody=characterBody(id,stone,brass,dark);pawn.add(pawnBody);pawnHeading=0;
   if(portrait){const cameo=artDisc(pawn,portrait,.074,0,.256,.14,stamp,()=>onArt(portrait));artCount++;}root.add(pawn);
   const p=points[current]??points[0];pawn.position.copy(world(p.x,p.y));if(!current)groundAura(root,arrivalGlow,p.x,p.y,.45);stride=0;
   if(!glowMeshes.some(m=>m.material===destinationGlow))destinationGlow.dispose();if(!glowMeshes.some(m=>m.material===arrivalGlow))arrivalGlow.dispose();if(!glowMeshes.length)glowTex.dispose();
   fx=mesh(new T.TorusGeometry(.32,.021,8,28),new T.MeshBasicMaterial({color:0xffe6a1,transparent:true,opacity:.85}));fx.rotation.x=-Math.PI/2;fx.visible=false;root.add(fx);createCelebration(root);
-  wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';wrap.dataset.meshCells=String(svg.querySelectorAll('.atlas-cell').length);wrap.dataset.decorations=String(decorationCount);wrap.dataset.artTheme=art.name;wrap.dataset.presentation='engraved';wrap.dataset.surfaceArt='atlas-materials-v2';wrap.dataset.pavingStones=String(roadCount);wrap.dataset.articulatedParts=String(pawnLegs.length+pawnWings.length);wrap.dataset.destinationLights=String(glowMeshes.length);wrap.dataset.scenicSites=String(sites.length);wrap.dataset.scenicKind=sites[0]?.kind??'none';wrap.dataset.pawnModel='P0'+id;wrap.dataset.sceneRevision=String(stamp);wrap.dataset.artSurfaces=String(artCount);wrap.dataset.artTextures=String(loaded.size);atmosphere(root,art);renderer.shadowMap.needsUpdate=true;
+  wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';wrap.dataset.meshCells=String(svg.querySelectorAll('.atlas-cell').length);wrap.dataset.decorations=String(decorationCount);wrap.dataset.artTheme=art.name;wrap.dataset.presentation='engraved';wrap.dataset.surfaceArt='atlas-materials-v2';wrap.dataset.landmarkArt='collector-v1';wrap.dataset.landmarkCount=String(landmarkCount);wrap.dataset.landmarkTypes=String(landmarkTypes.size);wrap.dataset.pavingStones=String(roadCount);wrap.dataset.articulatedParts=String(pawnLegs.length+pawnWings.length);wrap.dataset.destinationLights=String(glowMeshes.length);wrap.dataset.scenicSites=String(sites.length);wrap.dataset.scenicKind=sites[0]?.kind??'none';wrap.dataset.pawnModel='P0'+id;wrap.dataset.sceneRevision=String(stamp);wrap.dataset.artSurfaces=String(artCount);wrap.dataset.artTextures=String(loaded.size);atmosphere(root,art);renderer.shadowMap.needsUpdate=true;
   cameraMode=wrap.dataset.camera==='cinema'?'cinema':wrap.dataset.camera==='focus'?'focus':'overview';cameraX=p.x;cameraY=p.y;focus=cameraMode!=='overview';observer=new ResizeObserver(size);observer.observe(wrap);const shell=wrap.closest('.immersive-shell');for(const el of shell?.querySelectorAll('.hud-top,.hud-bottom')??[])observer.observe(el);size();
  }catch(e){console.warn('Three board fallback',e);detach();wrap.dataset.renderer='svg';}
 }
