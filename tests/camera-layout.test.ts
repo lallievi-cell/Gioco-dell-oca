@@ -47,3 +47,16 @@ test('manual atlas zoom cannot crop the full-book view; character modes retain c
  const o=orbitPreset('overview');assert.equal(cameraZoom(o,2,'overview').zoom,1);assert.equal(cameraZoom(o,.5,'overview').zoom,.65);assert.equal(cameraZoom(orbitPreset('focus'),2,'focus').zoom,2);
  assert.equal(gestureScale(390,844),gestureScale(844,390));assert.ok(gestureScale(320,640)>gestureScale(768,1024));assert.ok(cameraLookHeight('cinema')>cameraLookHeight('focus'));
 });
+
+import {ENCOUNTER_SHOTS,encounterShot,encounterAngle} from '../src/ui/camera-layout.ts';
+test('all fourteen cues have bounded authored shots and preserve manual heading',()=>{
+ assert.equal(Object.keys(ENCOUNTER_SHOTS).length,14);assert.equal(new Set(Object.values(ENCOUNTER_SHOTS).map(x=>x.name)).size,14);
+ const o=orbitPreset('cinema');for(const p of Object.values(ENCOUNTER_SHOTS)){assert.ok(p.zoom>=.85&&p.zoom<=1.15);assert.ok(Math.abs(p.pitch)<=.16);assert.ok(p.height>=0&&p.height<=.22);const a=encounterAngle(o,p.pitch);assert.equal(a.yaw,o.yaw);assert.equal(a.zoom,o.zoom);}
+});
+test('encounter shots ease in and out only during the existing reading window',()=>{
+ const beat={x:100,y:100,special:true,settled:true,cue:'seal' as const,holdMs:400,remainingMs:400};
+ assert.ok(encounterShot(beat,'cinema').zoom>1.1);assert.ok(encounterShot(beat,'focus').zoom<encounterShot(beat,'cinema').zoom);assert.ok(encounterShot(beat,'cinema',2.4).zoom<1.07);
+ for(const b of [{...beat,holdMs:0},{...beat,remainingMs:0},{...beat,settled:false}])assert.equal(encounterShot(b,'cinema').zoom,1);
+ assert.equal(encounterShot(beat,'overview').zoom,1);assert.equal(encounterShot(beat,'cinema',1,true).pitch,0);
+ const maze={...beat,cue:'maze' as const};assert.ok(encounterShot(maze,'cinema').zoom<1);assert.ok(encounterShot(maze,'cinema').pitch>0);
+});

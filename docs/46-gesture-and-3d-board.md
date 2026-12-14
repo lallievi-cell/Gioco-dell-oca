@@ -168,3 +168,6 @@ Correct orthographic HUD alignment at arbitrary zoom, add ground-based dead zone
 
 ## Alpha 0.43.8 — Camera Director II
 Manual atlas rotation no longer jumps to Viandante. Conservative projected book dimensions account for yaw, pitch and HUD safe areas. Atlas zoom stays within full-book framing; choose Viandante or Cinema to zoom closer. Pawn views use tighter widths and higher look targets, drag sensitivity adapts to viewport, and resize uses the ground anchor rather than SVG sprite offset. No new render passes or engine changes. Browser and unit coverage extended; device visual validation pending.
+
+## Alpha 0.43.9 — Camera Director III
+Distinct shot profiles for all cues, including wider danger/maze/bridge/bounce and close seal/goose/inn; the garden uses a wider lower hero view. Existing player yaw is preserved. Arrival-only smooth envelopes respect the existing turn timeline, with restrained strength in Viandante and at high zoom; overview and reduced-motion remain neutral. Correct ground anchor at start/resurrection rather than apply a universal sprite offset. No extra light, renderer pass, rules or event durations. Unit tests and browser marker added. Visual and complete mobile validation still pending.

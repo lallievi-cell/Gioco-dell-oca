@@ -1,3 +1,4 @@
+import type {Cue} from './cinematic.ts';
 export type CameraMode='overview'|'focus'|'cinema';
 export const CAMERA_MODES:readonly CameraMode[]=['overview','focus','cinema'];
 export const CAMERA_NAMES={overview:'Atlante',focus:'Viandante',cinema:'Cinema'} as const;
@@ -42,7 +43,7 @@ export function zoomedProjection(frame:Pick<ReturnType<typeof cameraFrame>,'left
  return {left:frame.left+dx,right:frame.right+dx,top:frame.top+dy,bottom:frame.bottom+dy};
 }
 export type DirectorState=Readonly<{x:number;y:number;zoom:number}>;
-export type DirectorBeat=Readonly<{x:number;y:number;special:boolean;settled:boolean;jump?:boolean}>;
+export type DirectorBeat=Readonly<{x:number;y:number;special:boolean;settled:boolean;jump?:boolean;cue?:Cue;holdMs?:number;remainingMs?:number}>;
 /** Track ground coordinates only. Bounded lookahead, no spin or elastic overshoot.
  * Zoom out before long relocations, then settle on the destination during the reading hold. */
 export function directJourney(state:DirectorState,x:number,y:number,beat:DirectorBeat|undefined,dt:number,mode:CameraMode,manualZoom=1,reduced=false):DirectorState{
@@ -57,9 +58,10 @@ export function directJourney(state:DirectorState,x:number,y:number,beat:Directo
  // A portal's invisible relocation may cut; never sweep the camera across the whole book.
  const cut=!!beat?.jump&&Math.hypot(x-state.x,y-state.y)>94&&d<16;
  const blend=1-Math.exp(-ms/(settled?100:mode==='cinema'?155:180));
- const desired=settled&&beat?.special?1.06:beat?.jump&&!settled?clamp(1-d/440,.72,1):1;
+ const shot=encounterShot(beat,mode,manualZoom,reduced);
+ const desired=settled&&beat?.special?shot.zoom:beat?.jump&&!settled?clamp(1-d/440,.72,1):1;
  const z=state.zoom+(desired-state.zoom)*(1-Math.exp(-ms/210));
- return {x:cut?x:state.x+ex*gain*blend,y:cut?y:state.y+ey*gain*blend,zoom:clamp(z,.72,1.06)};
+ return {x:cut?x:state.x+ex*gain*blend,y:cut?y:state.y+ey*gain*blend,zoom:clamp(z,.72,1.16)};
 }
 
 /** Conservative projected book bounds, including binding and upright landmarks.
@@ -75,3 +77,31 @@ export function cameraZoom(o:OrbitState,ratio:number,mode:CameraMode):OrbitState
 }
 export function gestureScale(width:number,height:number){return clamp(390/Math.max(1,Math.min(width,height)),.72,1.35);}
 export function cameraLookHeight(mode:CameraMode){return mode==='cinema'?.55:mode==='focus'?.42:0;}
+
+/** Each encounter is staged in the existing player-facing direction: no automatic yaw or roll. */
+export const ENCOUNTER_SHOTS={
+ step:{name:'travel',zoom:1,pitch:0,height:0},
+ goose:{name:'feather-reveal',zoom:1.10,pitch:-.055,height:.10},
+ bounce:{name:'reverse-route',zoom:.88,pitch:.10,height:0},
+ portal:{name:'portal-reveal',zoom:1.02,pitch:-.045,height:.07},
+ resurrection:{name:'return-to-origin',zoom:.90,pitch:.08,height:.04},
+ garden:{name:'garden-finale',zoom:.92,pitch:-.13,height:.22},
+ seal:{name:'seal-detail',zoom:1.14,pitch:-.07,height:.10},
+ danger:{name:'threat-wide',zoom:.86,pitch:.09,height:.06},
+ bridge:{name:'bridge-context',zoom:.91,pitch:.055,height:.05},
+ inn:{name:'inn-welcome',zoom:1.08,pitch:-.08,height:.13},
+ well:{name:'well-reveal',zoom:1.04,pitch:.10,height:.03},
+ maze:{name:'maze-overlook',zoom:.87,pitch:.16,height:0},
+ prison:{name:'prison-gate',zoom:.94,pitch:-.09,height:.13},
+ skeleton:{name:'skeleton-reveal',zoom:.92,pitch:-.06,height:.15}
+} as const satisfies Record<Cue,{name:string;zoom:number;pitch:number;height:number}>;
+const smooth01=(x:number)=>{const u=clamp(x,0,1);return u*u*(3-2*u);};
+export function encounterShot(beat:DirectorBeat|undefined,mode:CameraMode,manualZoom=1,reduced=false){
+ const neutral={name:'travel',zoom:1,pitch:0,height:0};
+ if(reduced||mode==='overview'||!beat?.settled||!beat.special)return neutral;
+ if(!beat.cue)return {...neutral,zoom:1.06};
+ const p=ENCOUNTER_SHOTS[beat.cue],attack=smooth01((beat.holdMs??300)/300),release=smooth01((beat.remainingMs??300)/260);
+ const weight=attack*release*(mode==='cinema'?1:.68)/Math.max(1,manualZoom);
+ return {name:p.name,zoom:1+(p.zoom-1)*weight,pitch:p.pitch*weight,height:p.height*weight};
+}
+export function encounterAngle(o:OrbitState,pitch:number):OrbitState{return {...o,pitch:clamp(o.pitch+pitch,Math.PI/9,Math.PI*78/180)};}
