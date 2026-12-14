@@ -81,3 +81,11 @@ test('codex awakening holds the closed hinge then opens before growing the board
  assert.ok(Math.abs(c.hinge)<1e-8);assert.equal(c.growth,1);
  let prev=a;for(let i=1;i<=100;i++){const p=codexAwakening(i/100);assert.ok(p.hinge>=prev.hinge&&p.growth>=prev.growth);prev=p;}
 });
+
+import {popupRise,popupTimeline} from '../src/ui/board-art.ts';
+test('pop-up orchestration reveals route in order and restores exact endpoints',()=>{
+ assert.equal(popupTimeline(0).road,0);assert.equal(popupTimeline(1).road,1);assert.equal(popupTimeline(1).pawn,1);
+ for(let n=0;n<63;n++){assert.equal(popupRise(0,n,63,.19,.48,.24),0);assert.equal(popupRise(1,n,63,.19,.48,.24),1);for(let i=0;i<=100;i++){const r=popupRise(i/100,n,63,.19,.48,.24);assert.ok(r>=0&&r<=1.05);}}
+ assert.ok(popupRise(.37,0,63,.12,.48,.19)>popupRise(.37,62,63,.12,.48,.19));
+ assert.equal(popupTimeline(.7).pawn,0);
+});

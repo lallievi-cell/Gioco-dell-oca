@@ -200,3 +200,16 @@ export function codexAwakening(progress:number){
  const open=ease((p-.07)/.52),growth=ease((p-.59)/.35);
  return {hinge:-Math.PI*(1-open),growth,opened:p>=.59};
 }
+
+/** A staggered pop-up envelope, independent of engine state and frame rate. */
+export function popupRise(progress:number,index:number,count:number,start:number,spread:number,duration:number){
+ const p=Math.max(0,Math.min(1,Number.isFinite(progress)?progress:0));
+ const order=Math.max(0,Math.min(1,index/Math.max(1,count-1)));
+ const t=Math.max(0,Math.min(1,(p-start-spread*order)/Math.max(.001,duration)));
+ if(t<=0)return 0;if(t>=1-1e-9)return 1;
+ return 1-Math.pow(1-t,3)+.10*Math.sin(Math.PI*t)*t;
+}
+export function popupTimeline(progress:number){
+ const p=Math.max(0,Math.min(1,Number.isFinite(progress)?progress:0));
+ return {road:Math.max(0,Math.min(1,(p-.015)/.42)),plants:Math.max(0,Math.min(1,(p-.22)/.63)),pawn:popupRise(p,0,1,.76,0,.24)};
+}

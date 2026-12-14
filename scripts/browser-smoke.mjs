@@ -350,7 +350,7 @@ try{
   assert.ok(await page.locator('.three-board-canvas').evaluate(c=>!!c.getContext('webgl2')));
   await page.screenshot({path:'reports/screenshots/three-board-'+width+'x'+height+'.png'});
   const sceneRevision=await page.locator('.playable-board').getAttribute('data-scene-revision');
-  assert.equal(await page.locator('.playable-board').getAttribute('data-presentation'),'open-codex-v1');assert.equal(await page.locator('.playable-board').getAttribute('data-folio-art'),'illuminated-v1');assert.equal(await page.locator('.playable-board').getAttribute('data-number-layout'),'edge-plaques');assert.equal(await page.locator('.playable-board').getAttribute('data-number-plaques'),'63');assert.equal(await page.locator('.playable-board').getAttribute('data-surface-art'),'atlas-materials-v2');assert.equal(await page.locator('.playable-board').getAttribute('data-landmark-art'),'collector-v1');assert.equal(await page.locator('.playable-board').getAttribute('data-landmark-count'),String(await page.locator('.playable-board .atlas-cell.landmark').count()));assert.ok(Number(await page.locator('.playable-board').getAttribute('data-landmark-types'))>=6);
+  assert.equal(await page.locator('.playable-board').getAttribute('data-presentation'),'open-codex-v1');assert.equal(await page.locator('.playable-board').getAttribute('data-popup-art'),'staggered-v1');assert.equal(await page.locator('.playable-board').getAttribute('data-folio-art'),'illuminated-v1');assert.equal(await page.locator('.playable-board').getAttribute('data-number-layout'),'edge-plaques');assert.equal(await page.locator('.playable-board').getAttribute('data-number-plaques'),'63');assert.equal(await page.locator('.playable-board').getAttribute('data-surface-art'),'atlas-materials-v2');assert.equal(await page.locator('.playable-board').getAttribute('data-landmark-art'),'collector-v1');assert.equal(await page.locator('.playable-board').getAttribute('data-landmark-count'),String(await page.locator('.playable-board .atlas-cell.landmark').count()));assert.ok(Number(await page.locator('.playable-board').getAttribute('data-landmark-types'))>=6);
   assert.ok(Number(await page.locator('.playable-board').getAttribute('data-scenic-sites'))>=2);
   assert.equal(await page.locator('.playable-board').getAttribute('data-scenic-kind'),'water');
   assert.equal(await page.locator('.playable-board').getAttribute('data-pawn-model'),'P01');
@@ -410,6 +410,7 @@ try{
   const openingSave=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');const r=load(localStorage);return {round:r.round,position:r.position,phase:r.phase};});
   assert.deepEqual(openingSave,{round:1,position:0,phase:'prep'});
   await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-renderer')==='three-webgl');
+  if(await page.locator('#app').getAttribute('data-codex-mode')==='three'){const board=page.locator('.playable-board');assert.equal(await board.getAttribute('data-popup-state'),'complete');assert.equal(await board.getAttribute('data-popup-cells'),'63');assert.ok(Number(await board.getAttribute('data-popup-batches'))<=7);}
   assert.deepEqual(errors,[]);await page.close();
  }
 }finally{await browser?.close();server.kill();}
