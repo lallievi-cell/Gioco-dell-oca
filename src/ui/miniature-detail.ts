@@ -80,3 +80,15 @@ export const DETAIL_DESIGNS=[
  ]}
 ] as const;
 export function miniatureDesign(id:number){return DETAIL_DESIGNS[Math.max(0,Math.min(5,Math.floor(Number.isFinite(id)?id:1)-1))];}
+
+
+/** Individually mixed hand-painted finishes; use existing material batches. */
+export const MINIATURE_FINISHES=[
+ {name:'porcelain-and-teal',cloak:0x32666b,cloth:0xf2e5c7,leather:0x674430,steel:0x7d8988,roughness:.48,metalness:.08},
+ {name:'oxblood-velvet',cloak:0x994b45,cloth:0xe9d2a7,leather:0x543529,steel:0x758080,roughness:.72,metalness:.02},
+ {name:'worn-slate',cloak:0x696780,cloth:0xd9ccb0,leather:0x584336,steel:0x8c9999,roughness:.84,metalness:.04},
+ {name:'olive-and-oak',cloak:0x7f8751,cloth:0xe1c79b,leather:0x765034,steel:0x84908c,roughness:.76,metalness:.03},
+ {name:'ash-and-amber',cloak:0x55595e,cloth:0xd6c6a9,leather:0x46372e,steel:0x87908d,roughness:.81,metalness:.02},
+ {name:'saffron-and-jade',cloak:0xb48043,cloth:0xf0d6a5,leather:0x664630,steel:0x768783,roughness:.63,metalness:.04}
+] as const;
+export function miniatureFinish(id:number){return MINIATURE_FINISHES[Math.max(0,Math.min(5,Math.floor(Number.isFinite(id)?id:1)-1))];}

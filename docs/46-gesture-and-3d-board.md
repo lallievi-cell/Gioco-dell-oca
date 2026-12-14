@@ -159,3 +159,6 @@ Code-level HUD audit: repair CSS specificity that hid the original leather raste
 
 ## Alpha 0.43.5 — Masterpiece Miniatures I
 First pass of the Living Codex cycle, recorded in docs/47-living-codex-roadmap.md. Six original, character-specific 3D detail designs add local sculpted details to existing material batches before articulation: ivory feathers and beak details, rogue insignia and die markings, prisoner iron fittings, guild apron/hammer trim, gravedigger lantern/hood, and alchemist vial/satchel details. No new rendering pass, texture, game rules, movement or camera edits. Unit test caps added detail primitives and estimated triangles; browser verifies the actual model marker. Geometry is still procedural, not externally sculpted character art. Native visual and complete mobile validation pending.
+
+## Alpha 0.43.6 — Masterpiece Miniatures II
+Six individual material recipes replace the shared character cloth/leather/steel values, with porcelain-like plumage for the Goose, oxblood velvet for Baro, worn slate and iron for Galeotto, olive and oak for Mastro, ash and amber for Becchino and saffron/jade for Alchimista. Existing lantern and vial receive restrained emissive material; no new light, geometry or renderer pass. New unit and browser assertions cover material selection. Visual review and mobile smoke remain required.
