@@ -8,6 +8,7 @@ import type {Motif,EncounterArt} from './encounter-fx.ts';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {artForRound,terrainElevation,scenicSites,scenicHeight,roadStones,terrainTone,biomeForRound,atmosphereForRound,pageContour,parchmentWeight,numberPlaques,turningLeaf,vegetationLayout,lightingForRound,folioUV,finishForRound,codexAwakening,popupRise,popupTimeline,livingPose} from './board-art.ts';
 import type {BoardArt,ScenicSite,Biome,AtmosphereArt,ChapterLighting,MaterialFinish,LivingPart} from './board-art.ts';
+import {wandererPose,wandererProfile} from './wanderer-pose.ts';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {routePoints,routeSamples,BOARD_WIDTH,BOARD_HEIGHT} from './board-layout.ts';
@@ -26,6 +27,7 @@ type LivingRig={cell:number;x:number;y:number;kind:LivingPart;part:T.Group;sign:
 let livingRigs:LivingRig[]=[],lastLiving=0;
 const touches=new Map<number,{x:number;y:number;startX:number;startY:number}>();
 let waterShaders:T.ShaderMaterial[]=[],pawnBody:T.Group|null=null,pawnHeading=0;let reducedMotion=false;
+let pawnId=1,pawnMoving=false,pawnHop=0,pawnAlpha=1,pawnReaction:Cue|null=null,pawnReactionAt=-1,pawnLandingAt=-1;
 let pawnLegs:T.Group[]=[],pawnWings:T.Group[]=[],pawnArms:T.Group[]=[],stride=0,glowMeshes:T.Mesh[]=[],destinationGlow:T.MeshBasicMaterial|null=null,arrivalGlow:T.MeshBasicMaterial|null=null;
 type EncounterSlot={group:T.Group;rings:T.Mesh<T.TorusGeometry,T.MeshBasicMaterial>[];particles:T.InstancedMesh<T.PlaneGeometry,T.MeshBasicMaterial>;start:number;art:EncounterArt};
 let encounterSlots:EncounterSlot[]=[],encounterTextures=new Map<Motif,T.Texture>(),encounterCursor=0;
@@ -278,7 +280,18 @@ function terrainTexture(){
  for(let i=0;i<12000;i++){x.fillStyle=['#7b80682b','#283f363b','#9e9a6f24'][i%3];x.fillRect(rnd()*256,rnd()*256,1+rnd()*4,1+rnd()*3);}
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(5,4);return tex;
 }
-function draw(){if(renderer&&scene&&camera){updateLivingMiniatures();updateNumbers();updateCelebration();const time=reducedMotion?0:performance.now()*.001;for(const m of waterShaders){m.uniforms.time.value=time;camera.getWorldDirection(m.uniforms.viewDir.value).negate();}renderer.render(scene,camera);}}
+function draw(){if(renderer&&scene&&camera){updateWanderer();updateLivingMiniatures();updateNumbers();updateCelebration();const time=reducedMotion?0:performance.now()*.001;for(const m of waterShaders){m.uniforms.time.value=time;camera.getWorldDirection(m.uniforms.viewDir.value).negate();}renderer.render(scene,camera);}}
+/** Existing articulated groups only: the base, position and heading are unchanged. */
+function updateWanderer(){
+ if(!pawnBody||!host||leafTurning||document.hidden||document.querySelector('.modal'))return;
+ const now=performance.now(),p=wandererPose({id:pawnId,time:now*.001,stride,moving:pawnMoving&&animating,hop:pawnHop,alpha:pawnAlpha,reaction:pawnReaction,reactionAge:pawnReactionAt<0?-1:(now-pawnReactionAt)*.001,landingAge:pawnLandingAt<0?-1:(now-pawnLandingAt)*.001,reduced:reducedMotion});
+ pawnBody.rotation.x=p.bodyX;pawnBody.rotation.z=p.bodyZ;pawnBody.position.y=p.bodyY;
+ for(let i=0;i<pawnLegs.length;i++){const leg=pawnLegs[i];leg.rotation.x=pawnId===1?0:p.leg*(i?1:-1);leg.rotation.z=pawnId===1?p.leg*(i?1:-1):0;}
+ for(let i=0;i<pawnWings.length;i++)pawnWings[i].rotation.x=(i?1:-1)*p.wing;
+ for(let i=0;i<pawnArms.length;i++){pawnArms[i].rotation.x=i?p.armRight:p.armLeft;pawnArms[i].rotation.z=(i?1:-1)*p.spread;}
+ if(host.dataset.wandererPose!==p.mode)host.dataset.wandererPose=p.mode;
+}
+function resetWanderer(){pawnMoving=false;pawnHop=0;pawnAlpha=1;pawnReaction=null;pawnReactionAt=-1;pawnLandingAt=-1;}
 /** Reuse the existing draw/atmosphere loop. Limit updates to nearby miniatures
  * (or an explicitly triggered reaction), with no separate animation scheduler. */
 function updateLivingMiniatures(){
@@ -344,7 +357,7 @@ function updateCelebration(){
  }
 }
 export function celebrate(x:number,y:number,cue:Cue,cell=0){
- reactLiving(cell,cue);if(reducedMotion||!encounterSlots.length||cue==='step')return;
+ reactLiving(cell,cue);if(cue!=='step'&&!reducedMotion){pawnReaction=cue;pawnReactionAt=performance.now();pawnMoving=false;}if(reducedMotion||!encounterSlots.length||cue==='step')return;
  const slot=encounterSlots[encounterCursor++%encounterSlots.length],art=ENCOUNTER_ART[cue];slot.art=art;
  let tex=encounterTextures.get(art.motif);if(!tex){tex=encounterStamp(art.motif);encounterTextures.set(art.motif,tex);}
  slot.particles.material.map=tex;slot.particles.material.needsUpdate=true;slot.particles.count=art.count;
@@ -824,7 +837,6 @@ function atmosphere(root:T.Group,art:BoardArt,weather:AtmosphereArt){
    positions.setXYZ(i,x+dx,Math.max(.09,y+dy),z+dz);
   }
   positions.needsUpdate=true;
-  if(pawnBody)pawnBody.position.y=.008*Math.sin(now*.003);
   if(destinationGlow)destinationGlow.opacity=.52+.17*Math.sin(now*.003);
   if(arrivalGlow)arrivalGlow.opacity=.64+.14*Math.sin(now*.002);
   material.opacity=weather.opacity*(.86+.14*Math.sin(t*2.2));
@@ -835,7 +847,7 @@ function atmosphere(root:T.Group,art:BoardArt,weather:AtmosphereArt){
 function disposeScene(){
  const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(),textures=new Set<T.Texture>();
  scene?.traverse(o=>{if(o instanceof T.DirectionalLight)o.shadow.dispose();if(o instanceof T.InstancedMesh)o.dispose();if(o instanceof T.Mesh||o instanceof T.Sprite||o instanceof T.Points){if(o instanceof T.Mesh||o instanceof T.Points)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);for(const key of ['map','bumpMap','roughnessMap'] as const){const tex=(m as T.MeshStandardMaterial)[key];if(tex instanceof T.Texture)textures.add(tex);}}}});
- journeyZoom=1;journeyLast=0;journeyShadow=0;bookStage=null;worldStage=null;cellNumbers=[];livingRigs=[];lastLiving=0;sceneTextures.clear();textures.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());geometries.forEach(x=>x.dispose());scene=null;pawn=null;pawnBody=null;camera=null;fx=null;ambient=null;waterShaders=[];encounterSlots=[];encounterCursor=0;encounterTextures.forEach(t=>{if(!textures.has(t))t.dispose();});encounterTextures.clear();pawnLegs=[];pawnWings=[];pawnArms=[];glowMeshes=[];destinationGlow=null;arrivalGlow=null;picks=[];
+ resetWanderer();journeyZoom=1;journeyLast=0;journeyShadow=0;bookStage=null;worldStage=null;cellNumbers=[];livingRigs=[];lastLiving=0;sceneTextures.clear();textures.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());geometries.forEach(x=>x.dispose());scene=null;pawn=null;pawnBody=null;camera=null;fx=null;ambient=null;waterShaders=[];encounterSlots=[];encounterCursor=0;encounterTextures.forEach(t=>{if(!textures.has(t))t.dispose();});encounterTextures.clear();pawnLegs=[];pawnWings=[];pawnArms=[];glowMeshes=[];destinationGlow=null;arrivalGlow=null;picks=[];
 }
 export function detach(){leafCancel?.();revision++;cancelAnimationFrame(orbitRaf);orbitRaf=0;touches.clear();dragged=false;cancelAnimationFrame(raf);cancelAnimationFrame(ambientRaf);cancelAnimationFrame(cameraRaf);cameraMoving=false;animating=false;observer?.disconnect();observer=null;host?.classList.remove('three-ready');if(host?.dataset.renderer==='three-webgl')host.dataset.renderer='svg';renderer?.domElement.remove();disposeScene();host=null;source=null;}
 function targetCamera(){
@@ -953,12 +965,12 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   const usedPalette=new Set<T.Material>();for(const prototype of landmarkPrototypes.values())prototype.traverse(o=>{if(o instanceof T.Mesh&&!Array.isArray(o.material))usedPalette.add(o.material);});for(const material of Object.values(palette))if(!usedPalette.has(material))material.dispose();
   const start=points[0],entry=new T.Group();entry.userData.popKind='entry';entry.position.copy(world(start.x,start.y));cylinder(entry,brass,.19,.12,0,.15,0);root.add(entry);
   pawn=new T.Group();const portrait=svg.querySelector('.pawn-art')?.getAttribute('href')??'',id=Number(portrait.match(/P0([1-6])/)?.[1]??1);
-  cylinder(pawn,dark,.235,.085,0,.205,0,.222);cylinder(pawn,brass,.220,.018,0,.17,0);cylinder(pawn,stone,.203,.021,0,.256,0);torus(pawn,ringMat,.217,.015,0,.251,0);compact(pawn);pawnBody=characterBody(id,stone,brass,dark);pawn.add(pawnBody);pawnHeading=0;
+  cylinder(pawn,dark,.235,.085,0,.205,0,.222);cylinder(pawn,brass,.220,.018,0,.17,0);cylinder(pawn,stone,.203,.021,0,.256,0);torus(pawn,ringMat,.217,.015,0,.251,0);compact(pawn);pawnId=id;resetWanderer();pawnBody=characterBody(id,stone,brass,dark);pawn.add(pawnBody);pawnHeading=0;
   if(portrait){const cameo=artDisc(pawn,portrait,.074,0,.256,.14,stamp,()=>onArt(portrait));artCount++;}pawn.userData.popKind='pawn';root.add(pawn);
   const p=points[current]??points[0];pawn.position.copy(world(p.x,p.y));if(!current)groundAura(root,arrivalGlow,p.x,p.y,.45);stride=0;
   if(!glowMeshes.some(m=>m.material===destinationGlow))destinationGlow.dispose();if(!glowMeshes.some(m=>m.material===arrivalGlow))arrivalGlow.dispose();if(!glowMeshes.length)glowTex.dispose();
   fx=mesh(new T.TorusGeometry(.32,.021,8,28),new T.MeshBasicMaterial({color:0xffe6a1,transparent:true,opacity:.85}));fx.rotation.x=-Math.PI/2;fx.visible=false;root.add(fx);createCelebration(root);
-  wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';wrap.dataset.meshCells=String(svg.querySelectorAll('.atlas-cell').length);wrap.dataset.decorations=String(decorationCount.trees);wrap.dataset.understory=String(decorationCount.understory);wrap.dataset.vegetationBatches=String(decorationCount.batches);wrap.dataset.vegetationArt='sculpted-grove-v1';wrap.dataset.artTheme=art.name;wrap.dataset.lighting=lighting.name;wrap.dataset.shadowMaps='1';wrap.dataset.contactShading='baked-folio';wrap.dataset.materialArt='atelier-pbr-v1';wrap.dataset.waterArt='analytic-fresnel-v1';wrap.dataset.biome=biome.id;wrap.dataset.grove=biome.grove;wrap.dataset.scenicFeature=biome.feature;wrap.dataset.atmosphere=weather.motif;wrap.dataset.atmosphereParticles=String(weather.count);wrap.dataset.presentation='open-codex-v1';wrap.dataset.popupArt='staggered-v1';wrap.dataset.folioArt='illuminated-v1';wrap.dataset.numberLayout='edge-plaques';wrap.dataset.numberPlaques=String(cellNumbers.length);wrap.dataset.surfaceArt='atlas-materials-v2';wrap.dataset.illustrationArt='painted-inlays-v1';wrap.dataset.landmarkArt='collector-v2';wrap.dataset.landmarkPrototypes=String(landmarkPrototypes.size);wrap.dataset.landmarkFinish='polychrome';wrap.dataset.livingArt='articulated-v1';wrap.dataset.encounterArt='magical-v1';wrap.dataset.encounterSlots=String(encounterSlots.length);wrap.dataset.livingParts=String(livingRigs.length);wrap.dataset.livingKinds=String(new Set(livingRigs.map(r=>r.kind)).size);wrap.dataset.landmarkCount=String(landmarkCount);wrap.dataset.landmarkTypes=String(landmarkTypes.size);wrap.dataset.pavingStones=String(roadCount);wrap.dataset.articulatedParts=String(pawnLegs.length+pawnWings.length+pawnArms.length);wrap.dataset.pawnArt='travellers-v2';wrap.dataset.destinationLights=String(glowMeshes.length);wrap.dataset.scenicSites=String(sites.length);wrap.dataset.scenicKind=sites[0]?.kind??'none';wrap.dataset.pawnModel='P0'+id;wrap.dataset.sceneRevision=String(stamp);wrap.dataset.artSurfaces=String(artCount);wrap.dataset.artTextures=String(loaded.size);atmosphere(root,art,weather);renderer.shadowMap.needsUpdate=true;
+  wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';wrap.dataset.meshCells=String(svg.querySelectorAll('.atlas-cell').length);wrap.dataset.decorations=String(decorationCount.trees);wrap.dataset.understory=String(decorationCount.understory);wrap.dataset.vegetationBatches=String(decorationCount.batches);wrap.dataset.vegetationArt='sculpted-grove-v1';wrap.dataset.artTheme=art.name;wrap.dataset.lighting=lighting.name;wrap.dataset.shadowMaps='1';wrap.dataset.contactShading='baked-folio';wrap.dataset.materialArt='atelier-pbr-v1';wrap.dataset.waterArt='analytic-fresnel-v1';wrap.dataset.biome=biome.id;wrap.dataset.grove=biome.grove;wrap.dataset.scenicFeature=biome.feature;wrap.dataset.atmosphere=weather.motif;wrap.dataset.atmosphereParticles=String(weather.count);wrap.dataset.presentation='open-codex-v1';wrap.dataset.popupArt='staggered-v1';wrap.dataset.folioArt='illuminated-v1';wrap.dataset.numberLayout='edge-plaques';wrap.dataset.numberPlaques=String(cellNumbers.length);wrap.dataset.surfaceArt='atlas-materials-v2';wrap.dataset.illustrationArt='painted-inlays-v1';wrap.dataset.landmarkArt='collector-v2';wrap.dataset.landmarkPrototypes=String(landmarkPrototypes.size);wrap.dataset.landmarkFinish='polychrome';wrap.dataset.livingArt='articulated-v1';wrap.dataset.encounterArt='magical-v1';wrap.dataset.encounterSlots=String(encounterSlots.length);wrap.dataset.livingParts=String(livingRigs.length);wrap.dataset.livingKinds=String(new Set(livingRigs.map(r=>r.kind)).size);wrap.dataset.landmarkCount=String(landmarkCount);wrap.dataset.landmarkTypes=String(landmarkTypes.size);wrap.dataset.pavingStones=String(roadCount);wrap.dataset.articulatedParts=String(pawnLegs.length+pawnWings.length+pawnArms.length);wrap.dataset.pawnArt='travellers-v2';wrap.dataset.wandererArt='living-v1';wrap.dataset.wandererProfile=wandererProfile(id).name;wrap.dataset.destinationLights=String(glowMeshes.length);wrap.dataset.scenicSites=String(sites.length);wrap.dataset.scenicKind=sites[0]?.kind??'none';wrap.dataset.pawnModel='P0'+id;wrap.dataset.sceneRevision=String(stamp);wrap.dataset.artSurfaces=String(artCount);wrap.dataset.artTextures=String(loaded.size);atmosphere(root,art,weather);renderer.shadowMap.needsUpdate=true;
   const nextMode=wrap.dataset.camera==='cinema'?'cinema':wrap.dataset.camera==='focus'?'focus':'overview';if(nextMode!==cameraMode)orbit=orbitPreset(nextMode);cameraMode=nextMode;cameraX=p.x;cameraY=p.y;focus=cameraMode!=='overview';publishOrbit();observer=new ResizeObserver(size);observer.observe(wrap);const shell=wrap.closest('.immersive-shell');for(const el of shell?.querySelectorAll('.hud-top,.hud-bottom')??[])observer.observe(el);size();
  }catch(e){console.warn('Three board fallback',e);detach();wrap.dataset.renderer='svg';wrap.dataset.rendererFailure=e instanceof Error?e.message:'setup-error';}
 }
@@ -975,11 +987,11 @@ export function move(x:number,y:number,alpha:number,hop:number,burst:boolean,jou
   const dx=p.x-pawn.position.x,dz=p.z-pawn.position.z,travel=Math.hypot(dx,dz),moving=travel>.003;
   if(moving){const heading=Math.atan2(dx,dz),delta=Math.atan2(Math.sin(heading-pawnHeading),Math.cos(heading-pawnHeading));pawnHeading+=delta*(1-Math.exp(-dt/85));if(alpha>.45)stride+=Math.min(travel,.16)*19;}
   pawnBody.rotation.y=pawnHeading-idOffset();
-  const gait=reducedMotion||!moving?0:Math.sin(stride)*.26;
-  for(let i=0;i<pawnLegs.length;i++){pawnLegs[i].rotation.x=0;pawnLegs[i].rotation.z=0;if(idOffset())pawnLegs[i].rotation.z=gait*(i?1:-1);else pawnLegs[i].rotation.x=gait*(i?1:-1);}
-  for(let i=0;i<pawnWings.length;i++)pawnWings[i].rotation.x=(i?1:-1)*Math.min(.5,hop*.035)*(reducedMotion?0:1);
-  for(let i=0;i<pawnArms.length;i++){pawnArms[i].rotation.x=-gait*(i?1:-1)*.52;pawnArms[i].rotation.z=(i?1:-1)*(.23+Math.min(.11,hop*.007)*(reducedMotion?0:1));}
-  pawnBody.position.y=reducedMotion||!moving?0:Math.abs(Math.sin(stride))*.012;
+  const grounded=journey?.settled??!moving;
+  if(pawnHop>.15&&hop<.15&&alpha>.9)pawnLandingAt=now;
+  pawnMoving=moving&&!grounded&&alpha>.45;pawnHop=hop;pawnAlpha=alpha;
+  if(pawnMoving&&pawnReaction!==null){pawnReaction=null;pawnReactionAt=-1;}
+
  }
  pawn.position.copy(p);pawn.scale.setScalar(Math.max(.12,alpha));
  if(fx){fx.position.copy(p);fx.position.y=.28;fx.visible=!!journey?.special&&journey.settled;}
@@ -994,8 +1006,8 @@ export function move(x:number,y:number,alpha:number,hop:number,burst:boolean,jou
 }
 /** The UI owns the turn clock. Losing the GPU must not cancel the turn. */
 export function beginJourney(){
- const stamp=revision;cancelAnimationFrame(raf);stopCamera();animating=true;journeyLast=0;journeyShadow=0;
- return ()=>{if(stamp!==revision)return;animating=false;journeyZoom=1;journeyLast=0;};
+ const stamp=revision;cancelAnimationFrame(raf);stopCamera();resetWanderer();animating=true;journeyLast=0;journeyShadow=0;
+ return ()=>{if(stamp!==revision)return;animating=false;resetWanderer();journeyZoom=1;journeyLast=0;};
 }
 export function animate(duration:number,update:(p:number)=>void){
  cancelAnimationFrame(raf);animating=true;journeyLast=0;journeyShadow=0;let previous=performance.now(),elapsed=0,stopped=false;const tick=(now:number)=>{if(stopped)return;elapsed+=document.hidden?0:journeyDelta(now-previous);previous=now;const p=Math.min(1,elapsed/Math.max(1,duration));update(p);if(p<1&&!stopped)raf=requestAnimationFrame(tick);else animating=false;};raf=requestAnimationFrame(tick);return ()=>{stopped=true;animating=false;journeyZoom=1;journeyLast=0;cancelAnimationFrame(raf);};
