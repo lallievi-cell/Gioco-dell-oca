@@ -5,3 +5,10 @@ test('HUD-aware camera fits the whole atlas in the unobstructed area',()=>{for(c
 test('cinema lowers the camera and focus frames a smaller area',()=>{const a=CAMERA_MODES.map(m=>cameraFrame(390,844,140,170,m));assert.ok(a[0].right>a[1].right&&a[1].right>a[2].right);assert.ok(a[2].angle<a[1].angle);});
 
 test('landscape camera reserves both HUD side bands',()=>{const f=cameraFrame(844,390,0,0,'overview',240,180);assert.equal(f.safeW,424);assert.ok((f.right-f.left)*f.safeW/844>=14.3-1e-8);assert.ok(Math.abs((f.left+f.right)/(f.right-f.left)-(180-240)/844)<1e-8);});
+
+import {orbitPreset,dragOrbit,zoomOrbit,orbitOffset} from '../src/ui/camera-layout.ts';
+test('semi-free pawn orbit clamps pitch and zoom and keeps a fixed radius',()=>{
+ const o=orbitPreset('focus'),r=dragOrbit(o,450,9000);assert.ok(r.pitch<=78*Math.PI/180);assert.notEqual(r.yaw,o.yaw);
+ assert.ok(dragOrbit(o,0,-9000).pitch>=Math.PI/9);assert.equal(zoomOrbit(o,99).zoom,2.4);assert.equal(zoomOrbit(o,.001).zoom,.65);assert.equal(zoomOrbit(o,0),o);
+ assert.ok(Math.abs(Math.hypot(...orbitOffset(r,14))-14)<1e-8);
+});

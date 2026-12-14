@@ -627,3 +627,14 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
  .atlas-hud-v2.map-only .hud-top,.atlas-hud-v2.map-only .hud-bottom{width:auto;background:none}
  .atlas-hud-v2.map-only .hud-bottom{left:50%;right:auto;transform:translateX(-50%);bottom:0}
 }
+
+/* 0.40.6 — pawn-centred touch orbit and cleaner dice faces */
+.atlas-hud-v2 .three-board-canvas{touch-action:none;cursor:grab}
+.atlas-hud-v2 .three-board-canvas:active{cursor:grabbing}
+.atlas-hud-v2 .three-board-canvas:focus-visible{outline:2px solid #e8c77d;outline-offset:-3px}
+.atlas-hud-v2 .hud-orbit-hint{align-self:center;pointer-events:none!important;font:600 9px/1.15 system-ui;letter-spacing:.25px;color:#eddfb3;text-shadow:0 1px 3px #000;background:#14251eaa;border-radius:20px;padding:3px 8px}
+.atlas-hud-v2 .die-check{top:auto;bottom:2px;right:5px;width:13px;height:13px;line-height:11px;font-size:10px;display:none}
+.atlas-hud-v2 .die.selected .die-check{display:block}
+.atlas-hud-v2 .die .material{padding-inline:13px}
+.atlas-hud-v2.map-only .hud-bottom>.hud-orbit-hint{display:block}
+@media(orientation:landscape) and (max-height:500px){.atlas-hud-v2 .hud-orbit-hint{display:none}.atlas-hud-v2.map-only .hud-bottom>.hud-orbit-hint{display:block}}

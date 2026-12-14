@@ -1,6 +1,6 @@
 import * as T from 'three';
-import {cameraFrame} from './camera-layout.ts';
-import type {CameraMode} from './camera-layout.ts';
+import {cameraFrame,orbitPreset,dragOrbit,zoomOrbit,orbitOffset} from './camera-layout.ts';
+import type {CameraMode,OrbitState} from './camera-layout.ts';
 import type {Cue} from './cinematic.ts';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {artForRound,terrainElevation,scenicSites,scenicHeight,roadStones,terrainTone,biomeForRound,atmosphereForRound} from './board-art.ts';
@@ -14,6 +14,8 @@ let picks:T.Object3D[]=[],observer:ResizeObserver|null=null,focus=false,fx:T.Mes
 let environment:T.WebGLRenderTarget|null=null,ambientRaf=0,ambient:T.Points|null=null,lastAmbient=0,animating=false;
 const imageCache=new Map<string,HTMLImageElement>(),sceneTextures=new Map<string,T.Texture>();
 let cameraMode:CameraMode='overview',cameraX=260,cameraY=210,cameraRaf=0,cameraMoving=false;
+let orbit:OrbitState=orbitPreset('overview'),orbitRaf=0,dragged=false,ignoreClickUntil=0;
+const touches=new Map<number,{x:number;y:number;startX:number;startY:number}>();
 let waterShaders:T.ShaderMaterial[]=[],pawnBody:T.Group|null=null,pawnHeading=0;let reducedMotion=false;
 let pawnLegs:T.Group[]=[],pawnWings:T.Group[]=[],pawnArms:T.Group[]=[],stride=0,glowMeshes:T.Mesh[]=[],destinationGlow:T.MeshBasicMaterial|null=null,arrivalGlow:T.MeshBasicMaterial|null=null;
 let celebration:T.Group|null=null,celebrationRing:T.Mesh|null=null,celebrationSparks:T.InstancedMesh|null=null,celebrationStart=-1,celebrationColor=0xffdb94;
@@ -426,7 +428,7 @@ function atmosphere(root:T.Group,art:BoardArt,weather:AtmosphereArt){
  let last=0,elapsed=0;
  const tick=(now:number)=>{
   if(!host?.isConnected||!ambient)return;ambientRaf=requestAnimationFrame(tick);
-  if(document.hidden||animating||cameraMoving||document.querySelector('.modal')){last=now;return;}
+  if(document.hidden||animating||cameraMoving||touches.size||document.querySelector('.modal')){last=now;return;}
   if(now-lastAmbient<80)return;lastAmbient=now;const dt=last?Math.min(.16,(now-last)/1000):0;last=now;elapsed+=dt;
   const t=elapsed*weather.speed;
   for(let i=0;i<weather.count;i++){
@@ -452,15 +454,16 @@ function disposeScene(){
  scene?.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.Sprite||o instanceof T.Points){if(o instanceof T.Mesh||o instanceof T.Points)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);for(const key of ['map','bumpMap','roughnessMap'] as const){const tex=(m as T.MeshStandardMaterial)[key];if(tex instanceof T.Texture)textures.add(tex);}}}});
  sceneTextures.clear();textures.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());geometries.forEach(x=>x.dispose());scene=null;pawn=null;pawnBody=null;camera=null;fx=null;ambient=null;waterShaders=[];celebration=null;celebrationRing=null;celebrationSparks=null;pawnLegs=[];pawnWings=[];pawnArms=[];glowMeshes=[];destinationGlow=null;arrivalGlow=null;picks=[];
 }
-export function detach(){revision++;cancelAnimationFrame(raf);cancelAnimationFrame(ambientRaf);cancelAnimationFrame(cameraRaf);cameraMoving=false;animating=false;observer?.disconnect();observer=null;host?.classList.remove('three-ready');if(host?.dataset.renderer==='three-webgl')host.dataset.renderer='svg';renderer?.domElement.remove();disposeScene();host=null;source=null;}
+export function detach(){revision++;cancelAnimationFrame(orbitRaf);orbitRaf=0;touches.clear();dragged=false;cancelAnimationFrame(raf);cancelAnimationFrame(ambientRaf);cancelAnimationFrame(cameraRaf);cameraMoving=false;animating=false;observer?.disconnect();observer=null;host?.classList.remove('three-ready');if(host?.dataset.renderer==='three-webgl')host.dataset.renderer='svg';renderer?.domElement.remove();disposeScene();host=null;source=null;}
 function targetCamera(){
  if(!host||!renderer||!camera)return null;
  const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight),shell=host.closest('.immersive-shell'),rect=host.getBoundingClientRect();
  const top=shell?.querySelector('.hud-top')?.getBoundingClientRect(),bottom=shell?.querySelector('.hud-bottom')?.getBoundingClientRect(),side=!!top&&!!bottom&&top.right<bottom.left;
  const frame=cameraFrame(w,h,top&&!side?Math.max(0,top.bottom-rect.top+9):0,bottom&&!side?Math.max(0,rect.bottom-bottom.top+9):0,cameraMode,side?top!.right-rect.left+6:0,side?rect.right-bottom!.left+6:0);
  const p=world(cameraX,cameraY),cx=cameraMode==='overview'?0:p.x,cz=cameraMode==='overview'?0:p.z;
- const target=camera.clone();Object.assign(target,{left:frame.left,right:frame.right,top:frame.top,bottom:frame.bottom,zoom:1});
- target.position.set(cx,frame.angle,cz+frame.depth);target.lookAt(cx,cameraMode==='cinema'?.35:0,cz);return target;
+ const target=camera.clone();Object.assign(target,{left:frame.left,right:frame.right,top:frame.top,bottom:frame.bottom,zoom:cameraMode==='overview'?1:orbit.zoom});
+ const offset=orbitOffset(orbit,Math.hypot(frame.angle,frame.depth)),lookY=cameraMode==='cinema'?.35:cameraMode==='focus'?.23:0;
+ target.position.set(cx+offset[0],lookY+offset[1],cz+offset[2]);target.lookAt(cx,lookY,cz);return target;
 }
 function stopCamera(){cancelAnimationFrame(cameraRaf);cameraMoving=false;if(host)host.dataset.cameraMoving='false';}
 function updateCamera(smooth=false){
@@ -472,8 +475,26 @@ function updateCamera(smooth=false){
  cameraMoving=true;if(host)host.dataset.cameraMoving='true';const started=performance.now(),tick=(now:number)=>{if(!cameraMoving)return;const p=Math.max(0,Math.min(1,(now-started)/520));apply(p*p*(3-2*p));if(p<1)cameraRaf=requestAnimationFrame(tick);else stopCamera();};cameraRaf=requestAnimationFrame(tick);
 }
 function size(){if(!host||!renderer||!camera)return;renderer.setSize(Math.max(1,host.clientWidth),Math.max(1,host.clientHeight),false);updateCamera();}
-export function setCamera(mode:CameraMode,x:number,y:number,smooth=false){cameraMode=mode;focus=mode!=='overview';cameraX=x;cameraY=y;if(host)host.dataset.camera=mode;updateCamera(smooth);}
+export function setCamera(mode:CameraMode,x:number,y:number,smooth=false){if(mode!==cameraMode||smooth)orbit=orbitPreset(mode);cameraMode=mode;focus=mode!=='overview';cameraX=x;cameraY=y;publishOrbit();updateCamera(smooth);}
 export function setFocus(enabled:boolean,x:number,y:number){setCamera(enabled?'focus':'overview',x,y);}
+function publishOrbit(){if(!host)return;host.dataset.camera=cameraMode;host.dataset.orbitYaw=orbit.yaw.toFixed(4);host.dataset.orbitPitch=orbit.pitch.toFixed(4);host.dataset.orbitZoom=orbit.zoom.toFixed(4);}
+function orbitAllowed(){return !!host?.isConnected&&!!camera&&!animating&&!host.querySelector('.motion-stage')&&!document.querySelector('.modal');}
+function beginOrbit(){if(cameraMode==='overview'){cameraMode='focus';focus=true;orbit=orbitPreset('focus');host?.dispatchEvent(new CustomEvent('atlas-orbit-focus',{bubbles:true}));}stopCamera();}
+function queueOrbit(){publishOrbit();if(!orbitRaf)orbitRaf=requestAnimationFrame(()=>{orbitRaf=0;if(orbitAllowed())updateCamera();});}
+function bindOrbit(canvas:HTMLCanvasElement){
+ canvas.tabIndex=0;canvas.setAttribute('aria-label','Plancia tridimensionale: trascina per ruotare, pizzica per zoom, frecce e tasti più o meno per la telecamera');
+ const distance=()=>{const p=[...touches.values()];return p.length>=2?Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y):0;};
+ canvas.addEventListener('pointerdown',e=>{if(!orbitAllowed()||e.button!==0||touches.size>=2)return;if(!touches.size)dragged=false;touches.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY});try{canvas.setPointerCapture(e.pointerId);}catch{}if(touches.size===2){dragged=true;beginOrbit();}});
+ canvas.addEventListener('pointermove',e=>{const p=touches.get(e.pointerId);if(!p||!orbitAllowed())return;const oldDist=distance(),dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+  if(touches.size===2){const next=distance();if(oldDist>6&&next>6){beginOrbit();orbit=zoomOrbit(orbit,next/oldDist);queueOrbit();}return;}
+  if(!dragged&&Math.hypot(p.x-p.startX,p.y-p.startY)<6)return;
+  if(!dragged){dragged=true;beginOrbit();orbit=dragOrbit(orbit,p.x-p.startX,p.y-p.startY);}else{beginOrbit();orbit=dragOrbit(orbit,dx,dy);}queueOrbit();
+ });
+ const release=(e:PointerEvent)=>{if(!touches.delete(e.pointerId))return;if(dragged)ignoreClickUntil=performance.now()+350;if(touches.size===1){const p=[...touches.values()][0];p.startX=p.x;p.startY=p.y;}if(!touches.size)dragged=false;};
+ canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);canvas.addEventListener('lostpointercapture',release);
+ canvas.addEventListener('wheel',e=>{if(!orbitAllowed())return;e.preventDefault();beginOrbit();orbit=zoomOrbit(orbit,Math.exp(-Math.max(-120,Math.min(120,e.deltaY))*.003));queueOrbit();},{passive:false});
+ canvas.addEventListener('keydown',e=>{if(!orbitAllowed())return;const move:Record<string,[number,number]>={ArrowLeft:[18,0],ArrowRight:[-18,0],ArrowUp:[0,18],ArrowDown:[0,-18]};if(!move[e.key]&&!['+','=','-','Home'].includes(e.key))return;e.preventDefault();beginOrbit();if(move[e.key])orbit=dragOrbit(orbit,...move[e.key]);else if(e.key==='Home')orbit=orbitPreset(cameraMode);else orbit=zoomOrbit(orbit,e.key==='-'?1/1.15:1.15);queueOrbit();});
+}
 /** Keep the same board scene/canvas behind the dice modal. Its state is refreshed after confirmation. */
 export function reattachForModal(wrap:HTMLElement,svg:SVGSVGElement){
  if(!host||!source||!renderer||!scene||!camera||renderer.getContext().isContextLost())return false;
@@ -489,10 +510,10 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   if(!renderer){
    renderer=new T.WebGLRenderer({antialias:true,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(1.7,devicePixelRatio||1));renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.22;
    const pmrem=new T.PMREMGenerator(renderer),room=new RoomEnvironment();environment=pmrem.fromScene(room,.05);room.dispose();pmrem.dispose();
-   renderer.domElement.className='three-board-canvas';renderer.domElement.setAttribute('aria-label','Plancia tridimensionale');
+   renderer.domElement.className='three-board-canvas';bindOrbit(renderer.domElement);
    renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();detach();environment?.dispose();environment=null;renderer?.dispose();renderer=null;});
    renderer.domElement.addEventListener('click',e=>{
-    if(cameraMoving||!host||!camera||!source||host.querySelector('.motion-stage')||document.querySelector('.modal'))return;
+    if(performance.now()<ignoreClickUntil||cameraMoving||!host||!camera||!source||host.querySelector('.motion-stage')||document.querySelector('.modal'))return;
     const r=renderer!.domElement.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1),camera);
     const hits=ray.intersectObjects(picks,false);const hit=hits.find(h=>h.object instanceof T.Sprite)??hits[0];if(hit)source.querySelector('[data-position="'+hit.object.userData.position+'"]')?.dispatchEvent(new MouseEvent('click',{bubbles:true}));
    });
@@ -541,7 +562,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   if(!glowMeshes.some(m=>m.material===destinationGlow))destinationGlow.dispose();if(!glowMeshes.some(m=>m.material===arrivalGlow))arrivalGlow.dispose();if(!glowMeshes.length)glowTex.dispose();
   fx=mesh(new T.TorusGeometry(.32,.021,8,28),new T.MeshBasicMaterial({color:0xffe6a1,transparent:true,opacity:.85}));fx.rotation.x=-Math.PI/2;fx.visible=false;root.add(fx);createCelebration(root);
   wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';wrap.dataset.meshCells=String(svg.querySelectorAll('.atlas-cell').length);wrap.dataset.decorations=String(decorationCount);wrap.dataset.artTheme=art.name;wrap.dataset.biome=biome.id;wrap.dataset.grove=biome.grove;wrap.dataset.scenicFeature=biome.feature;wrap.dataset.atmosphere=weather.motif;wrap.dataset.atmosphereParticles=String(weather.count);wrap.dataset.presentation='engraved';wrap.dataset.surfaceArt='atlas-materials-v2';wrap.dataset.landmarkArt='collector-v1';wrap.dataset.landmarkCount=String(landmarkCount);wrap.dataset.landmarkTypes=String(landmarkTypes.size);wrap.dataset.pavingStones=String(roadCount);wrap.dataset.articulatedParts=String(pawnLegs.length+pawnWings.length+pawnArms.length);wrap.dataset.pawnArt='travellers-v2';wrap.dataset.destinationLights=String(glowMeshes.length);wrap.dataset.scenicSites=String(sites.length);wrap.dataset.scenicKind=sites[0]?.kind??'none';wrap.dataset.pawnModel='P0'+id;wrap.dataset.sceneRevision=String(stamp);wrap.dataset.artSurfaces=String(artCount);wrap.dataset.artTextures=String(loaded.size);atmosphere(root,art,weather);renderer.shadowMap.needsUpdate=true;
-  cameraMode=wrap.dataset.camera==='cinema'?'cinema':wrap.dataset.camera==='focus'?'focus':'overview';cameraX=p.x;cameraY=p.y;focus=cameraMode!=='overview';observer=new ResizeObserver(size);observer.observe(wrap);const shell=wrap.closest('.immersive-shell');for(const el of shell?.querySelectorAll('.hud-top,.hud-bottom')??[])observer.observe(el);size();
+  const nextMode=wrap.dataset.camera==='cinema'?'cinema':wrap.dataset.camera==='focus'?'focus':'overview';if(nextMode!==cameraMode)orbit=orbitPreset(nextMode);cameraMode=nextMode;cameraX=p.x;cameraY=p.y;focus=cameraMode!=='overview';publishOrbit();observer=new ResizeObserver(size);observer.observe(wrap);const shell=wrap.closest('.immersive-shell');for(const el of shell?.querySelectorAll('.hud-top,.hud-bottom')??[])observer.observe(el);size();
  }catch(e){console.warn('Three board fallback',e);detach();wrap.dataset.renderer='svg';}
 }
 export function active(svg:SVGSVGElement){return source===svg&&!!pawn&&host?.dataset.renderer==='three-webgl';}
