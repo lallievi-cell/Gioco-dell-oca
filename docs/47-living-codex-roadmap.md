@@ -1,0 +1,18 @@
+# The Living Codex — cycle IV
+Baseline: Alpha 0.43.4 (engine/web and deployment green; full mobile suite still open). Goal: improve whole-game identity, not merely add effects. AAA is an aspiration, not a certification.
+## Plan and gates
+| Phase | Deliverable | Acceptance gate |
+|---|---|---|
+| 1 Masterpiece Miniatures | Individual sculpted figures, accessories and material finish; 0.43.5 first pass | Six distinct models; articulation retained; bounded geometry; no missing map |
+| 2 Cinematic Lighting | Chapter-specific key/fill/rim, silhouette readability | Compare all eight chapters; no additional shadow maps unless benchmarked |
+| 3 Living Worlds | Unique scenic landmarks, local ambient life | Distinct chapter visuals; tile numbers and path unobstructed; no unbounded effects |
+| 4 Spectacular Encounters | Context-specific reactions and legible actual outcomes | All special cues; preserve reading windows and skip; no extra engine resolution |
+| 5 Souls of the Wanderers | Character-specific narrative, shop and chapter dialogue | Original writing; concise, skippable; no fabricated state or forced repetition |
+| 6 Strategic Depth | Existing rule/feather/die audit and seeded simulations | Establish baseline before balance edits; document strategy and difficulty distributions |
+| 7 Legacy of the Codex | Progression audit, unlock clarity and replay incentives | Compatible saves; meaningful goals; no pay-to-win; preserve modes |
+| 8 Sound & Music Mastering | Distinct environmental layers and musical transitions | Independent volume/mute; audio opt-in; no background audio; mobile budget |
+| 9 Release Quality | Visual audit, full mobile checks, performance and stability | Verify actual builds and device experience; report open regressions, no inflated score |
+## Non-negotiables
+Atomic versioned changes, preserve existing game and saves, no unrelated renderer changes, no claims of device verification without evidence. Baseline mobile recovery assertion was previously failing (watchdog rather than normal completion); 0.43.4 recovery adjustment needs full validation. Do not treat engine/deploy success as browser success. Prioritize a verified missing-map or gameplay blocker over new effects.
+## Phase 1 progress
+0.43.5 introduces authored local miniature detail specifications, merged into existing static/arm materials. Geometry budget <=20 primitives and <=3000 estimated added triangles per character. No new animation loop. Next step after review: inspect silhouettes/lighting of all six at gameplay scale and refine, then proceed to phase 2. 
