@@ -1,6 +1,6 @@
 import {BOARD,tileAt} from '../engine/board.ts';
-import {gestureFromSwipe,DEFAULT_THROW} from './throw-gesture.ts';
-import type {ThrowGesture} from './throw-gesture.ts';
+import {gestureFromSamples,normalizedHold,DEFAULT_THROW} from './throw-gesture.ts';
+import type {ThrowGesture,HoldInput,SwipeSample} from './throw-gesture.ts';
 import {FEATHER_COPY,RULE_COPY,PAWN_COPY,CHALLENGE_COPY,DIFFICULTY_COPY,MATERIAL_COPY,SPECIAL_FACE_COPY,CONTRACT_COPY,rollBlock,blowBlock,featherDescription,sealDescription,talismanDescription,featherProgress} from './player-copy.ts';
 import {BOARD_WIDTH,BOARD_HEIGHT,boardPoint,pawnPoint,routePoints,routePath,cameraPose,pavingJoints} from './board-layout.ts';
 import {Soundscape,readAudio,normalizeAudio,DEFAULT_AUDIO,AUDIO_KEY} from '../audio/sound.ts';
@@ -64,14 +64,15 @@ let diceScene:ReturnType<typeof import('./dice-scene.js').mountDice>|null=null,d
 function clearDiceScene(){++diceEpoch;clearTimeout(diceTimeout);diceScene?.dispose();diceScene=null;diceRolling=false;}
 function showDiceScene(){
  const active=tutorial?.run??run,host=app.querySelector<HTMLElement>('.dice-stage'),p=active?.pending;if(!host||!p||(!tutorial&&showHome)||active?.phase!=='adjust')return;
- const gesture=throwGesture;throwGesture=undefined;
+ let gesture=throwGesture;throwGesture=undefined;
+ if(gesture?.held){const ordered=p.input.roll.map(d=>gesture!.held!.find(x=>x.id===d.id));gesture={...gesture,held:ordered.every(Boolean)?ordered as NonNullable<ThrowGesture['held']>:undefined};}
  const stamp=diceEpoch,animate=revealRoll&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&new URLSearchParams(location.search).get('dice')!=='flat';
  const finish=()=>{if(stamp!==diceEpoch||!host.isConnected)return;clearTimeout(diceTimeout);diceRolling=false;host.closest('.panel')?.classList.remove('dice-is-rolling');const controls=host.parentElement?.querySelector<HTMLElement>('.choices');if(controls)controls.inert=false;host.parentElement?.querySelector('[data-action="skip-dice"]')?.remove();const status=host.parentElement?.querySelector('.dice-stage-status');if(status)status.textContent='Risultato del lancio · '+(host.dataset.diceRenderer==='three-webgl'?'3D':host.dataset.diceRenderer==='canvas-3d'?'3D compatibile':'modalità di emergenza');};
  diceRolling=animate;if(animate){host.closest('.panel')?.classList.add('dice-is-rolling');const controls=host.parentElement?.querySelector<HTMLElement>('.choices');if(controls)controls.inert=true;}
  const data=p.input.roll.map(x=>({id:x.id,faces:x.faces??active!.bag.dice[x.id].faces,index:x.index??(x.faces??active!.bag.dice[x.id].faces).indexOf(x.face),material:x.material}));
  if(new URLSearchParams(location.search).get('dice')==='flat'){host.dataset.diceRenderer='fallback';finish();return;}
  diceTimeout=window.setTimeout(()=>{if(stamp!==diceEpoch)return;host.dataset.diceError='Animation timeout';host.dataset.diceRenderer='fallback';diceScene?.dispose();diceScene=null;finish();},10000);
- void import('./dice-scene.js?v=0360').then(m=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback')return;diceScene=m.mountDice(host,data,animate,finish,()=>sound('step'),gesture);}).catch(e=>{host.dataset.diceError=String(e);console.warn('Dice import fallback',e);host.dataset.diceRenderer='fallback';finish();});
+ void import('./dice-scene.js?v=0382').then(m=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback')return;diceScene=m.mountDice(host,data,animate,finish,()=>sound('step'),gesture);}).catch(e=>{host.dataset.diceError=String(e);console.warn('Dice import fallback',e);host.dataset.diceRenderer='fallback';finish();});
 }
 let inspectCell:number|null=null,oddsOpen=false,nextRuleOpen=false,diceGuideOpen=false,contractOpen=false;
 try{const response=await fetch('./assets/art.json');if(response.ok){const art=await response.json();if(art.cover==='cover.webp'){coverPath='./assets/cover.webp';paintedCover=true;}if(Array.isArray(art.miniatures))miniatureArt=new Set(art.miniatures.filter((id:unknown)=>typeof id==='string'&&['goose','bridge','inn','well','maze','prison','skeleton','garden'].includes(id)));if(Array.isArray(art.landscapes))landscapeArt=new Set(art.landscapes.filter((id:unknown)=>typeof id==='string'&&/^R0[1-8]$/.test(id)));if(Array.isArray(art.tiles))tileArt=new Set(art.tiles.filter((id:unknown)=>typeof id==='string'&&tileKeys.includes(id)));if(Array.isArray(art.dice))diceArt=new Set(art.dice.filter((id:unknown)=>typeof id==='string'&&diceKeys.includes(id)));if(Array.isArray(art.feathers))featherArt=new Set(art.feathers.filter((id:unknown)=>typeof id==='string'&&/^F(?:00[1-9]|0[1-7][0-9]|080)$/.test(id)));if(Array.isArray(art.seals))sealArt=new Set(art.seals.filter((id:unknown)=>typeof id==='string'&&/^S(?:0[1-9]|1[0-2])$/.test(id)));if(Array.isArray(art.talismans))talismanArt=new Set(art.talismans.filter((id:unknown)=>typeof id==='string'&&/^T(?:0[1-9]|1[0-5])$/.test(id)));if(Array.isArray(art.rules))ruleArt=new Set(art.rules.filter((id:unknown)=>typeof id==='string'&&/^R(?:0[1-9]|1[0-9]|20)$/.test(id)));}}catch{}
@@ -326,7 +327,7 @@ function bindForgePreview(){
  const stamp=diceEpoch,index=forgeMode==='face'?forgeIndex:0,faces=[...die.faces];if(forgeMode==='face')faces[index]=run.shop.faceOffers[forgeOffer];
  const material=forgeMode==='material'?run.shop.materialOffers[forgeMat]:die.material;
  const data=[{id,faces,index,material}];
- void import('./dice-scene.js?v=0360').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
+ void import('./dice-scene.js?v=0382').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
 }
 function forgeView(r:Run){
  const s=r.shop!,available=Object.keys(r.bag.dice).filter(id=>!r.bag.destroyed.includes(id)&&!r.bag.dice[id].loan);
@@ -406,7 +407,7 @@ function tutorialView(){
 }
 function throwDialog(){
  const active=tutorial?.run??run,ids=tutorial?.selected??selected;if(!active||!ids.length)return '';
- return modal('Lancia i dadi','<p class="throw-instruction">Fai scorrere il dito sul vassoio e rilascialo. Direzione e velocità cambiano il lancio.</p><div class="throw-pad" role="img" aria-label="Vassoio: trascina e rilascia per lanciare"><div class="throw-preview"></div><div class="throw-arrow" aria-hidden="true"></div><div class="throw-label">TRASCINA E RILASCIA</div></div><div class="throw-actions">'+btn('Indietro','cancel-throw')+btn('Lancia senza gesto','accessible-throw',false,'primary')+'</div>');
+ return modal('Lancia i dadi','<p class="throw-instruction">Tieni il dito sul vassoio per raccogliere i dadi. Muovili, poi lanciali con uno swipe.</p><div class="throw-pad" role="img" aria-label="Vassoio: tieni premuto, muovi i dadi e rilascia per lanciare"><div class="throw-preview"></div><div class="throw-label">TIENI PREMUTO E LANCIA</div></div><div class="throw-actions">'+btn('Indietro','cancel-throw')+btn('Lancia senza gesto','accessible-throw',false,'primary')+'</div>');
 }
 function commitGesture(g:ThrowGesture){
  if(!throwOpen)return;throwOpen=false;throwGesture=g;
@@ -415,14 +416,21 @@ function commitGesture(g:ThrowGesture){
 }
 function bindThrowPad(){
  const pad=app.querySelector<HTMLElement>('.throw-pad'),host=pad?.querySelector<HTMLElement>('.throw-preview'),active=tutorial?.run??run,ids=tutorial?.selected??selected;if(!pad||!host||!active)return;
- const stamp=diceEpoch;const data=ids.map(id=>({id,faces:active.bag.dice[id].faces,index:0,material:active.bag.dice[id].material}));
- void import('./dice-scene.js?v=0360').then(m=>{if(stamp===diceEpoch&&host.isConnected)diceScene=m.mountDice(host,data,false,()=>{},()=>{});}).catch(()=>{});
- let pointer=-1,x=0,y=0,start=0;const arrow=pad.querySelector<HTMLElement>('.throw-arrow')!;
- pad.addEventListener('pointerdown',e=>{if(pointer!==-1||!e.isPrimary||e.button!==0)return;e.preventDefault();pointer=e.pointerId;x=e.clientX;y=e.clientY;start=performance.now();pad.setPointerCapture(pointer);pad.classList.add('aiming');});
- pad.addEventListener('pointermove',e=>{if(e.pointerId!==pointer)return;const dx=e.clientX-x,dy=e.clientY-y,rect=pad.getBoundingClientRect();arrow.style.left=(x-rect.left)+'px';arrow.style.top=(y-rect.top)+'px';arrow.style.width=Math.min(180,Math.hypot(dx,dy))+'px';arrow.style.transform='rotate('+Math.atan2(dy,dx)+'rad)';host.style.transform='translate('+Math.max(-18,Math.min(18,dx*.12))+'px,'+Math.max(-18,Math.min(18,dy*.12))+'px)';});
- const reset=()=>{pointer=-1;pad.classList.remove('aiming');host.style.transform='';arrow.style.width='0';};
- pad.addEventListener('pointercancel',reset);pad.addEventListener('lostpointercapture',reset);
- pad.addEventListener('pointerup',e=>{if(e.pointerId!==pointer)return;const g=gestureFromSwipe(e.clientX-x,e.clientY-y,performance.now()-start,pad.clientWidth);reset();if(g)commitGesture(g);});
+ const stamp=diceEpoch,data=ids.map(id=>({id,faces:active.bag.dice[id].faces,index:0,material:active.bag.dice[id].material}));
+ const label=pad.querySelector<HTMLElement>('.throw-label')!;
+ let pointer=-1,samples:SwipeSample[]=[],travel=0,held:HoldInput|null=null;
+ void import('./dice-scene.js?v=0382').then(m=>{if(stamp===diceEpoch&&host.isConnected){diceScene=m.mountDice(host,data,false,()=>{},()=>{},undefined,true);if(held)diceScene.hold(held);}}).catch(()=>{});
+ const update=(e:PointerEvent)=>{
+  const last=samples.at(-1),at=performance.now();if(last)travel+=Math.hypot(e.clientX-last.x,e.clientY-last.y);
+  samples.push({x:e.clientX,y:e.clientY,at});while(samples.length>2&&at-samples[0].at>280)samples.shift();
+  const r=pad.getBoundingClientRect();held=normalizedHold(e.clientX-r.left,e.clientY-r.top,r.width,r.height,travel);diceScene?.hold(held);
+ };
+ const reset=()=>{pointer=-1;held=null;samples=[];travel=0;pad.classList.remove('aiming');label.textContent='TIENI PREMUTO E LANCIA';diceScene?.hold(null);};
+ pad.addEventListener('pointerdown',e=>{if(pointer!==-1||!e.isPrimary||e.button!==0)return;e.preventDefault();pointer=e.pointerId;samples=[];travel=0;pad.setPointerCapture(pointer);pad.classList.add('aiming');label.textContent='MUOVI I DADI · RILASCIA PER LANCIARE';update(e);});
+ pad.addEventListener('pointermove',e=>{if(e.pointerId===pointer)update(e);});
+ pad.addEventListener('pointercancel',reset);pad.addEventListener('lostpointercapture',()=>{if(pointer!==-1)reset();});
+ pad.addEventListener('pointerup',e=>{if(e.pointerId!==pointer)return;update(e);const gesture=gestureFromSamples(samples,pad.clientWidth);if(!gesture){reset();return;}
+  const poses=diceScene?.snapshot();pointer=-1;pad.classList.remove('aiming');if(poses?.length===ids.length)commitGesture({...gesture,held:poses});else commitGesture(gesture);});
 }
 function immersiveHUD(){
  const shell=app.querySelector<HTMLElement>('.game-shell:not(.tutorial-shell)'),board=shell?.querySelector<HTMLElement>('.playable-board');if(!threeMode||!shell||!board)return;
@@ -433,10 +441,10 @@ function immersiveHUD(){
 function render(){
  clearDiceScene();soundscape.setTheme(audioTheme());
  if(tutorial||tutorialFinished){app.innerHTML=tutorialView();if(throwOpen)app.querySelector('.shell')?.insertAdjacentHTML('beforeend',throwDialog());syncBoard();showDiceScene();bindThrowPad();return;}
- let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.38.1</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
+ let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.38.2</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
  if(error)body+='<div class="error" role="alert">'+esc(error)+'</div>';
  if(showHome||!run){
-  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.38.1</span></footer></section>';
+  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.38.2</span></footer></section>';
  }else{
   const r=run;body+='<div class="mini pawn-run-label">'+(portraitIds.has(pawnOf(r))?portrait(pawnOf(r),'pawn-hud'):'')+esc(pawn(pawnOf(r)).name)+' · '+(r.mode==='daily'?'Giornaliera locale, non classificata':r.mode==='challenge'?'Sfida '+r.challengeId:r.mode==='endless'?'Endless':'Piumaggio '+levelOf(r))+'</div>'+stats(r)+feathers(r);
   if(r.phase==='roundWon')body+=shopView(r);

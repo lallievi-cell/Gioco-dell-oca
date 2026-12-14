@@ -1,6 +1,6 @@
-import {Quaternion,Vector3} from 'three';
+import {Quaternion,Vector3,Euler} from 'three';
 import {World,Body,Box,Vec3} from 'cannon-es';
-import type {ThrowGesture} from './throw-gesture.ts';
+import type {ThrowGesture,HoldInput,HeldPose} from './throw-gesture.ts';
 // The engine uses opposite(index) = 5-index. This is the permanent face layout.
 export const NORMALS=[[0,1,0],[1,0,0],[0,0,1],[0,0,-1],[-1,0,0],[0,-1,0]] as const;
 export type Pose={position:[number,number,number];quaternion:[number,number,number,number]};
@@ -35,10 +35,10 @@ function attempt(count:number,seed:number,gesture?:ThrowGesture){
  let state=seed>>>0;
  const rnd=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
  const bodies=Array.from({length:count},(_,i)=>{
-  const x=(i-(count-1)/2)*1.32;
+  const x=(i-(count-1)/2)*1.32,held=gesture?.held?.[i];
   const g=gesture,force=g?2.3+g.strength*3.4:0,spin=g?.spin??.5;
-  const body=new Body({mass:1,shape:new Box(new Vec3(.5,.5,.5)),position:new Vec3(x-(g?.x??0)*.65,1.45+i*.12,g?-.9*g.z:-1.2),velocity:g?new Vec3(g.x*force-x*.2+(rnd()-.5)*.4,.65+g.strength*1.6,g.z*force+(rnd()-.5)*.4):new Vec3(-x*.45+(rnd()-.5)*1.6,1.1+rnd(),3.4+rnd()*1.1),angularVelocity:g?new Vec3(g.z*(7+spin*9)+(rnd()-.5)*3,(rnd()-.5)*(7+spin*8),-g.x*(7+spin*9)+(rnd()-.5)*3):new Vec3(8+rnd()*6,3+rnd()*9,5+rnd()*7),linearDamping:.28,angularDamping:.30,allowSleep:true,sleepSpeedLimit:.18,sleepTimeLimit:.22});
-  body.quaternion.setFromEuler(rnd()*6.28,rnd()*6.28,rnd()*6.28);
+  const body=new Body({mass:1,shape:new Box(new Vec3(.5,.5,.5)),position:held?new Vec3(...held.position):new Vec3(x-(g?.x??0)*.65,1.45+i*.12,g?-.9*g.z:-1.2),velocity:g?new Vec3(g.x*force-x*.2+(rnd()-.5)*.4,.65+g.strength*1.6,g.z*force+(rnd()-.5)*.4):new Vec3(-x*.45+(rnd()-.5)*1.6,1.1+rnd(),3.4+rnd()*1.1),angularVelocity:g?new Vec3(g.z*(7+spin*9)+(rnd()-.5)*3,(rnd()-.5)*(7+spin*8),-g.x*(7+spin*9)+(rnd()-.5)*3):new Vec3(8+rnd()*6,3+rnd()*9,5+rnd()*7),linearDamping:.28,angularDamping:.30,allowSleep:true,sleepSpeedLimit:.18,sleepTimeLimit:.22});
+  if(held)body.quaternion.set(...held.quaternion);else body.quaternion.setFromEuler(rnd()*6.28,rnd()*6.28,rnd()*6.28);
   world.addBody(body);return body;
  });
  const frames:Pose[][]=[capture(bodies)];
@@ -63,3 +63,18 @@ export function restingQuaternion(index:number){return faceOffset(new Quaternion
 
 // RAF timestamps may be older than performance.now() during an expensive first frame.
 export function playbackFraction(now:number,start:number,duration:number){return Math.max(0,Math.min(1,(now-start)/duration));}
+
+export function heldPoses(ids:readonly string[],input:HoldInput|null):HeldPose[]{
+ const n=ids.length,spread=1.28,half=(n-1)*spread/2,cx=(input?.x??0)*Math.max(.35,2.88-half),cz=(input?.z??0)*1.35;
+ return ids.map((id,i)=>{const t=input?.twist??0,lift=input?.lift??0,phase=t+i*1.7;
+  const q=input?new Quaternion().setFromEuler(new Euler(.24+Math.sin(phase)*.7,.3+i*.63+t*.8,Math.cos(phase*.81)*.54)):new Quaternion().setFromAxisAngle(up,i*.25);
+  return {id,position:[cx+(i-(n-1)/2)*spread,.5+lift*(.72+.10*Math.sin(phase)),cz+lift*.07*Math.cos(phase)],quaternion:[q.x,q.y,q.z,q.w]};});
+}
+export function playbackPose(sim:Throw,die:number,fraction:number,held?:HeldPose){
+ const n=fraction*(sim.frames.length-1),i=Math.floor(n),t=n-i,a=sim.frames[i][die],b=sim.frames[Math.min(i+1,sim.frames.length-1)][die];
+ const position=new Vector3(...a.position).lerp(new Vector3(...b.position),t);
+ const quaternion=new Quaternion(...a.quaternion).slerp(new Quaternion(...b.quaternion),t).multiply(sim.offsets[die]);
+ // Cosmetic release bridge to the committed result's fixed cube symmetry.
+ if(held&&fraction<.10){const p=fraction/.10,e=p*p*(3-2*p);position.lerp(new Vector3(...held.position),1-e);quaternion.slerp(new Quaternion(...held.quaternion),1-e);}
+ return {position,quaternion};
+}

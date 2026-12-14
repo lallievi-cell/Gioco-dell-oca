@@ -17,3 +17,8 @@ test('first animation frame can predate the playback start without a negative in
 
 import {gestureFromSwipe} from '../src/ui/throw-gesture.ts';
 test('short taps do not throw; swipe direction and speed determine impulse',()=>{assert.equal(gestureFromSwipe(2,3,200,300),null);const fast=gestureFromSwipe(110,-40,100,300)!,slow=gestureFromSwipe(110,-40,700,300)!;assert.ok(fast.x>0&&fast.z<0&&fast.strength>slow.strength);assert.ok(Math.abs(Math.hypot(fast.x,fast.z)-1)<1e-10);const sim=simulateThrow([2],9137,fast);assert.ok(sim);assert.deepEqual(sim.topIndices,[2]);});
+
+import {gestureFromSamples,normalizedHold} from '../src/ui/throw-gesture.ts';
+import {heldPoses,playbackPose} from '../src/ui/dice-physics.ts';
+test('last swipe reverses previous shake and stationary release cancels',()=>{const samples=[{x:0,y:0,at:0},{x:120,y:0,at:250},{x:60,y:0,at:330}];assert.ok(gestureFromSamples(samples,300)!.x<0);assert.equal(gestureFromSamples([...samples,{x:60,y:0,at:700}],300),null);});
+test('held cube centers move within tray and release starts from held pose',()=>{const ids=['a','b','c'];for(const x of [0,150,300]){const poses=heldPoses(ids,normalizedHold(x,0,300,200,75));assert.ok(poses.every(p=>Math.abs(p.position[0])<=2.89&&Math.abs(p.position[2])<=1.43&&p.position[1]>1));}const held=heldPoses(['a'],normalizedHold(180,100,300,200,100));const gesture={x:1,z:0,strength:.6,spin:.5,held};const sim=simulateThrow([3],9137,gesture)??simulateThrow([3],9137);assert.ok(sim);const first=playbackPose(sim,0,0,held[0]);assert.deepEqual(first.position.toArray(),held[0].position);assert.ok(Math.abs(first.quaternion.dot(new Quaternion(...held[0].quaternion)))>0.99999);assert.equal(topIndex(playbackPose(sim,0,1,held[0]).quaternion),3);});

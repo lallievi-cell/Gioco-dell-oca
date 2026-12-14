@@ -27,3 +27,6 @@ Merchant screen uses original landscape/inn raster artwork with a full scene dar
 
 ## Alpha 0.38.1 — Cinematic event beats
 Ordered movement cues are derived from actual turn event stream, preserving repeated cell visits, stationary events, and teleport type. Weighted pacing with 2.8s total cap, skip retained; in-world additive ring and instanced sparks use a reusable pool, no gameplay changes. Feedback displays actual base and factor, staggered icons of activated relics, and new-round nonblocking title from the art direction. Reduced-motion mode retains static feedback. Tests cover repeated visits, resurrection, stationary events and timing budget. No new raster art or visual device review.
+
+## Alpha 0.38.2 — Direct manipulation
+Removed directional arrow and canvas displacement. Pointer capture lifts and moves individual cube meshes in both renderers, rotation driven by travel. Release uses recent swipe, carries each visible held pose to the simulation; a short cosmetic interpolation bridges held orientation to the predetermined outcome's cube symmetry. Engine RNG unchanged. Stationary release/cancellation does not commit a roll. Matching tray heights and textured felt/wood/brass rim. Accessible button retained. Tests verify held poses and pre-release state. Native touch visual review outstanding.

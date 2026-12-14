@@ -1,12 +1,20 @@
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {NORMALS,simulateThrow,restingQuaternion,topIndex,playbackFraction} from './dice-physics.ts';
+import {NORMALS,simulateThrow,restingQuaternion,topIndex,playbackFraction,heldPoses,playbackPose} from './dice-physics.ts';
 import type {Face,Material} from '../engine/bag.ts';
-import type {ThrowGesture} from './throw-gesture.ts';
+import type {ThrowGesture,HoldInput,HeldPose} from './throw-gesture.ts';
 export type VisualDie={id:string;faces:readonly Face[];index:number;material:Material};
+export type DiceSceneHandle={dispose:()=>void;skip:()=>void;hold:(input:HoldInput|null)=>void;snapshot:()=>readonly HeldPose[]};
+const emptyHandle=(dispose:()=>void):DiceSceneHandle=>({dispose,skip:()=>{},hold:()=>{},snapshot:()=>[]});
 const palettes:Record<Material,{body:number;ink:string;metal:number;rough:number}>={
  wood:{body:0xa16a38,ink:'#ffedc8',metal:0,rough:.62},brass:{body:0xc9a34f,ink:'#322412',metal:.64,rough:.34},glass:{body:0x79c6d6,ink:'#102c39',metal:.12,rough:.18},lead:{body:0x777e87,ink:'#fff0cc',metal:.5,rough:.46},ivory:{body:0xf0dfbb,ink:'#493221',metal:0,rough:.38},jade:{body:0x287a61,ink:'#fff1bc',metal:.1,rough:.26}};
 const mark=(f:Face)=>f==='goose'?'OCA':f==='wild'?'★':f==='2x'?'2×':String(f).replace('-','−');
+function trayTexture(wood:boolean){
+ const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d')!;x.fillStyle=wood?'#ae936c':'#9daea1';x.fillRect(0,0,256,256);let seed=wood?673:237;
+ const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ for(let i=0;i<6500;i++){x.fillStyle=i%2?'#211a1530':'#fff0c52d';x.fillRect(rand()*256,rand()*256,wood?1+rand()*2:1,wood?4+rand()*33:1+rand()*2);}
+ const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;return tex;
+}
 function engraving(face:Face,material:Material){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
  const c=canvas.getContext('2d')!,p=palettes[material];c.strokeStyle=p.ink;c.globalAlpha=.5;c.lineWidth=2;
@@ -23,7 +31,7 @@ function makeDie(d:VisualDie){
   plate.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),n);plate.position.copy(n.multiplyScalar(.501));group.add(plate);
  }return group;
 }
-function mountWebGL(host:HTMLElement,dice:readonly VisualDie[],animate:boolean,onDone:()=>void,onImpact:()=>void,gesture?:ThrowGesture){
+function mountWebGL(host:HTMLElement,dice:readonly VisualDie[],animate:boolean,onDone:()=>void,onImpact:()=>void,gesture?:ThrowGesture,interactive=false):DiceSceneHandle{
  let renderer:THREE.WebGLRenderer|null=null,scene:THREE.Scene|null=null,raf=0,ended=false,disposed=false;
  function dispose(){if(disposed)return;disposed=true;cancelAnimationFrame(raf);scene?.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms){if('map' in m&&m.map instanceof THREE.Texture)m.map.dispose();m.dispose();}}});renderer?.dispose();renderer?.forceContextLoss();renderer?.domElement.remove();}
  function finish(){if(ended||disposed)return;ended=true;cancelAnimationFrame(raf);onDone();}
@@ -44,12 +52,17 @@ function mountWebGL(host:HTMLElement,dice:readonly VisualDie[],animate:boolean,o
   scene.add(new THREE.HemisphereLight(0xffefd4,0x4c6f71,2.0));
   const key=new THREE.DirectionalLight(0xffe2b2,3.1);key.position.set(-4,8,4);key.castShadow=true;key.shadow.mapSize.set(512,512);Object.assign(key.shadow.camera,{left:-5,right:5,top:5,bottom:-5,near:.1,far:22});key.shadow.normalBias=.025;scene.add(key);
   const fill=new THREE.DirectionalLight(0x8bcbd9,1.25);fill.position.set(4,4,-4);scene.add(fill);
-  const floor=new THREE.Mesh(new THREE.BoxGeometry(7.6,.18,4.8),new THREE.MeshStandardMaterial({color:0x25453e,roughness:.95}));floor.position.y=-.09;floor.receiveShadow=true;scene.add(floor);
-  const rim=(x:number,z:number,w:number,h:number)=>{const m=new THREE.Mesh(new RoundedBoxGeometry(w,.24,h,2,.07),new THREE.MeshStandardMaterial({color:0x886438,metalness:.4,roughness:.4}));m.position.set(x,.12,z);m.castShadow=true;scene!.add(m);};
+  const felt=trayTexture(false),wood=trayTexture(true);
+  const floor=new THREE.Mesh(new THREE.BoxGeometry(7.6,.18,4.8),new THREE.MeshStandardMaterial({color:0x487265,map:felt,bumpMap:felt,bumpScale:.025,roughness:.98}));floor.position.y=-.09;floor.receiveShadow=true;scene.add(floor);
+  const rim=(x:number,z:number,w:number,h:number)=>{const m=new THREE.Mesh(new RoundedBoxGeometry(w,.24,h,2,.07),new THREE.MeshStandardMaterial({color:0x967447,map:wood,metalness:.14,roughness:.54}));m.position.set(x,.12,z);m.castShadow=true;scene!.add(m);};
   rim(-3.88,0,.2,5);rim(3.88,0,.2,5);rim(0,-2.48,7.8,.2);rim(0,2.48,7.8,.2);
+  const trimMat=new THREE.MeshStandardMaterial({color:0xb89556,metalness:.7,roughness:.35});for(const [x,z,w,depth] of [[-3.74,0,.038,4.65],[3.74,0,.038,4.65],[0,-2.34,7.46,.038],[0,2.34,7.46,.038]]){const trim=new THREE.Mesh(new THREE.BoxGeometry(w,.025,depth),trimMat);trim.position.set(x,.025,z);scene.add(trim);}
   const groups=dice.map(d=>makeDie(d));groups.forEach(g=>scene!.add(g));
+  let held:readonly HeldPose[]=heldPoses(dice.map(d=>d.id),null);const snapshot=()=>held;
+  const release=dice.map(d=>gesture?.held?.find(p=>p.id===d.id));
   host.dataset.diceRenderer='three-webgl';
   function draw(){renderer!.render(scene!,camera);}
+  function hold(input:HoldInput|null){if(!interactive||disposed)return;held=heldPoses(dice.map(d=>d.id),input);groups.forEach((g,i)=>{g.position.set(...held[i].position);g.quaternion.set(...held[i].quaternion);});host.dataset.grabbed=String(!!input);host.dataset.heldPose=JSON.stringify(held.map(p=>p.position));draw();}
   // Final close-up: preserve perspective and fit every die, including separated dice.
   const destination=sim?sim.frames.at(-1)!.map(p=>p.position):dice.map((_,i)=>[(i-(dice.length-1)/2)*1.65,.5,0]);
   const minX=Math.min(...destination.map(p=>p[0])),maxX=Math.max(...destination.map(p=>p[0])),minZ=Math.min(...destination.map(p=>p[2])),maxZ=Math.max(...destination.map(p=>p[2]));
@@ -62,38 +75,38 @@ function mountWebGL(host:HTMLElement,dice:readonly VisualDie[],animate:boolean,o
    focus(1);host.dataset.topIndices=groups.map(g=>topIndex(g.quaternion)).join(',');
    host.dataset.diceSettled='true';draw();finish();
   }
-  if(!animate){final();return {dispose,skip:final};}
+  if(interactive){hold(null);onDone();return {dispose,skip:()=>{},hold,snapshot};}
+  if(!animate){final();return {dispose,skip:final,hold,snapshot};}
   const start=performance.now(),duration=1900;let previousY=groups.map(()=>2),previousImpact=-100;
-  groups.forEach((g,i)=>{const pose=sim!.frames[0][i];g.position.set(...pose.position);g.quaternion.set(...pose.quaternion).multiply(sim!.offsets[i]);});draw();
+  groups.forEach((g,i)=>{const pose=playbackPose(sim!,i,0,release[i]);g.position.copy(pose.position);g.quaternion.copy(pose.quaternion);});if(gesture?.held)host.dataset.launchFrom=JSON.stringify(groups.map(g=>g.position.toArray()));draw();
   const tick=(now:number)=>{
    if(disposed||ended)return;
    try{
     if(!host.isConnected){dispose();return;}
-    const frac=playbackFraction(now,start,duration),n=frac*(sim!.frames.length-1),i=Math.floor(n),t=n-i,a=sim!.frames[i],b=sim!.frames[Math.min(i+1,sim!.frames.length-1)];
+    const frac=playbackFraction(now,start,duration);
     groups.forEach((g,j)=>{
-     g.position.set(...a[j].position).lerp(new THREE.Vector3(...b[j].position),t);
-     g.quaternion.set(...a[j].quaternion).slerp(new THREE.Quaternion(...b[j].quaternion),t).multiply(sim!.offsets[j]);
+     const pose=playbackPose(sim!,j,frac,release[j]);g.position.copy(pose.position);g.quaternion.copy(pose.quaternion);
      if(g.position.y<.73&&previousY[j]>.78&&now-previousImpact>110){previousImpact=now;onImpact();}
      previousY[j]=g.position.y;
     });
     focus(Math.max(0,Math.min(1,(frac-.70)/.30)));draw();if(frac>=1)final();else raf=requestAnimationFrame(tick);
    }catch(e){host.dataset.diceError=e instanceof Error?(e.stack??e.message):String(e);console.warn('Dice frame fallback',e);host.dataset.diceRenderer='fallback';dispose();onDone();}
-  };raf=requestAnimationFrame(tick);return {dispose,skip:final};
- }catch(e){host.dataset.diceError=e instanceof Error?(e.stack??e.message):String(e);console.warn('Dice setup fallback',e);host.dataset.diceRenderer='fallback';dispose();onDone();return {dispose,skip:()=>{}};}
+  };raf=requestAnimationFrame(tick);return {dispose,skip:final,hold,snapshot};
+ }catch(e){host.dataset.diceError=e instanceof Error?(e.stack??e.message):String(e);console.warn('Dice setup fallback',e);host.dataset.diceRenderer='fallback';dispose();onDone();return emptyHandle(dispose);}
 }
 
 /** Software projection of the SAME rigid-body trajectories; no WebGL required. */
-export function mountDiceCanvas(host:HTMLElement,dice:readonly VisualDie[],animate:boolean,onDone:()=>void,onImpact:()=>void,gesture?:ThrowGesture){
+export function mountDiceCanvas(host:HTMLElement,dice:readonly VisualDie[],animate:boolean,onDone:()=>void,onImpact:()=>void,gesture?:ThrowGesture,interactive=false):DiceSceneHandle{
  let raf=0,ended=false,disposed=false;
  const canvas=document.createElement('canvas');canvas.className='dice-3d-canvas';canvas.setAttribute('aria-hidden','true');
  const w=Math.max(220,host.clientWidth),h=Math.max(150,host.clientHeight),dpr=Math.min(2,window.devicePixelRatio||1);
  canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);const ctx=canvas.getContext('2d');
  function dispose(){disposed=true;cancelAnimationFrame(raf);canvas.remove();}
- if(!ctx){host.dataset.diceRenderer='fallback';onDone();return {dispose,skip:()=>{}};}
+ if(!ctx){host.dataset.diceRenderer='fallback';onDone();return emptyHandle(dispose);}
  const c=ctx;host.append(canvas);host.dataset.diceRenderer='canvas-3d';delete host.dataset.diceError;
  const sim=animate?(simulateThrow(dice.map(d=>d.index),9137,gesture)??simulateThrow(dice.map(d=>d.index),9137)):null;
  const pos=dice.map((_,i)=>new THREE.Vector3((i-(dice.length-1)/2)*1.6,.5,0));
- const rot=dice.map(d=>restingQuaternion(d.index));
+ const rot=dice.map(d=>restingQuaternion(d.index));let held=heldPoses(dice.map(d=>d.id),null);const snapshot=()=>held;const release=dice.map(d=>gesture?.held?.find(p=>p.id===d.id));
  const view=new THREE.Vector3(0,.84,.54).normalize(),light=new THREE.Vector3(-.5,1,.6).normalize();
  const base=dice.map(d=>new THREE.Color(palettes[d.material].body));
  const end=sim?sim.frames.at(-1)!.map(p=>p.position):pos.map(p=>[p.x,p.y,p.z]);
@@ -122,17 +135,19 @@ export function mountDiceCanvas(host:HTMLElement,dice:readonly VisualDie[],anima
   }});
   faces.sort((a,b)=>a.depth-b.depth).forEach(f=>{poly(f.corners,f.fill,'#2b241c');c.save();c.transform(f.right[0],f.right[1],-f.up[0],-f.up[1],f.center[0],f.center[1]);c.lineWidth=.016;c.strokeStyle=f.ink;c.globalAlpha=.6;c.strokeRect(-.41,-.41,.82,.82);c.globalAlpha=1;c.fillStyle=f.ink;c.textAlign='center';c.textBaseline='middle';c.font='bold '+(f.mark.length>2?.28:.49)+'px Georgia, serif';c.fillText(f.mark,0,.015);c.restore();});
  }
- function setFrame(frac:number){if(!sim)return;const n=frac*(sim.frames.length-1),i=Math.floor(n),a=sim.frames[i],b=sim.frames[Math.min(i+1,sim.frames.length-1)],t=n-i;pos.forEach((p,j)=>{p.set(...a[j].position).lerp(new THREE.Vector3(...b[j].position),t);rot[j].set(...a[j].quaternion).slerp(new THREE.Quaternion(...b[j].quaternion),t).multiply(sim.offsets[j]);});}
+ function hold(input:HoldInput|null){if(!interactive||disposed)return;held=heldPoses(dice.map(d=>d.id),input);pos.forEach((p,i)=>{p.set(...held[i].position);rot[i].set(...held[i].quaternion);});host.dataset.grabbed=String(!!input);host.dataset.heldPose=JSON.stringify(held.map(p=>p.position));draw(0);}
+ function setFrame(frac:number){if(!sim)return;pos.forEach((p,j)=>{const pose=playbackPose(sim,j,frac,release[j]);p.copy(pose.position);rot[j].copy(pose.quaternion);});}
  function finish(){if(ended||disposed)return;ended=true;cancelAnimationFrame(raf);setFrame(1);draw(1);host.dataset.topIndices=rot.map(q=>topIndex(q)).join(',');host.dataset.diceSettled='true';onDone();}
- if(!animate||!sim){finish();return {dispose,skip:finish};}
+ if(interactive){hold(null);onDone();return {dispose,skip:()=>{},hold,snapshot};}
+ if(!animate||!sim){finish();return {dispose,skip:finish,hold,snapshot};}
  const start=performance.now();let lastHit=0;const prev=pos.map(()=>2);
  const tick=(now:number)=>{if(ended||disposed)return;if(!host.isConnected){dispose();return;}const f=playbackFraction(now,start,1900);setFrame(f);pos.forEach((p,i)=>{if(p.y<.73&&prev[i]>.78&&now-lastHit>110){lastHit=now;onImpact();}prev[i]=p.y;});draw(Math.max(0,Math.min(1,(f-.7)/.3)));if(f>=1)finish();else raf=requestAnimationFrame(tick);};
- setFrame(0);draw(0);raf=requestAnimationFrame(tick);return {dispose,skip:finish};
+ setFrame(0);if(gesture?.held)host.dataset.launchFrom=JSON.stringify(pos.map(p=>p.toArray()));draw(0);raf=requestAnimationFrame(tick);return {dispose,skip:finish,hold,snapshot};
 }
-export function mountDice(host:HTMLElement,dice:readonly VisualDie[],animate:boolean,onDone:()=>void,onImpact:()=>void,gesture?:ThrowGesture){
- if(new URLSearchParams(location.search).get('dice')==='canvas')return mountDiceCanvas(host,dice,animate,onDone,onImpact,gesture);
- let inner:ReturnType<typeof mountWebGL>|null=null,disposed=false;
- const done=()=>{if(disposed)return;if(host.dataset.diceRenderer!=='fallback'){onDone();return;}queueMicrotask(()=>{if(disposed||!host.isConnected)return;inner?.dispose();inner=mountDiceCanvas(host,dice,animate,onDone,onImpact,gesture);});};
- inner=mountWebGL(host,dice,animate,done,onImpact,gesture);
- return {dispose(){disposed=true;inner?.dispose();},skip(){inner?.skip();}};
+export function mountDice(host:HTMLElement,dice:readonly VisualDie[],animate:boolean,onDone:()=>void,onImpact:()=>void,gesture?:ThrowGesture,interactive=false):DiceSceneHandle{
+ if(new URLSearchParams(location.search).get('dice')==='canvas')return mountDiceCanvas(host,dice,animate,onDone,onImpact,gesture,interactive);
+ let inner:DiceSceneHandle|null=null,disposed=false,currentHold:HoldInput|null=null;
+ const done=()=>{if(disposed)return;if(host.dataset.diceRenderer!=='fallback'){onDone();return;}queueMicrotask(()=>{if(disposed||!host.isConnected)return;inner?.dispose();inner=mountDiceCanvas(host,dice,animate,onDone,onImpact,gesture,interactive);if(interactive)inner.hold(currentHold);});};
+ inner=mountWebGL(host,dice,animate,done,onImpact,gesture,interactive);
+ return {dispose(){disposed=true;inner?.dispose();},skip(){inner?.skip();},hold(input){currentHold=input;inner?.hold(input);},snapshot(){return inner?.snapshot()??[];}};
 }
