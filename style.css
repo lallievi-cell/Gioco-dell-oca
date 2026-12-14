@@ -1200,3 +1200,45 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
  .royal-hud.journey-active .journey-docked .journey-detail{font-size:10px}
 }
 @media(max-height:700px) and (orientation:portrait){.royal-hud[data-game-screen].journey-active .hud-bottom .journey-docked{gap:4px;padding:5px 8px}.royal-hud.journey-active .journey-docked .motion-chapter{padding:6px 8px}.royal-hud.journey-active .journey-docked .motion-skip{min-height:32px}}
+
+/* Codex Panels: a readable folio with a stable action at the lower edge.
+   Exclude the physics tray, character picker, story pages and forge. */
+.shell .panel[data-codex-panel]{--folio-paper:#f0e2c2;--folio-ink:#362b20;--folio-rule:#ab8c555c;max-width:460px;max-height:calc(100% - 4px);padding:12px 14px 14px;border:1px solid #ad8e57;border-radius:12px;background:linear-gradient(145deg,#f7edda,#e9d8b5);color:var(--folio-ink);box-shadow:0 12px 38px #09110dc9;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ad9061 transparent}
+.shell .panel[data-codex-panel] h2{position:sticky;top:-12px;z-index:2;margin:0 0 11px;padding:8px 0 9px;border-bottom:1px solid var(--folio-rule);background:linear-gradient(180deg,#f5e9d1 90%,#f1e4c8);font:600 clamp(20px,5.6vw,27px)/1.14 Georgia;color:#3b4e38;letter-spacing:0}
+.shell .panel[data-codex-panel] h2::before{content:attr(data-folio-label);display:block;margin-bottom:5px;font:700 9px/1.2 system-ui;letter-spacing:1.5px;color:#846a3c}
+.shell .panel[data-codex-panel] .codex-close{position:sticky;bottom:0;z-index:3;display:block;width:100%;margin-top:10px;min-height:44px;background:linear-gradient(145deg,#45614b,#253e2f);border:1px solid #a68d5c;border-radius:8px;color:#fff0ce;box-shadow:0 -4px 9px #eedfc5,0 2px 3px #31261730;font:650 13px/1.2 system-ui}
+.shell .panel[data-codex-panel] .cell-inspect{display:grid;grid-template-columns:94px minmax(0,1fr);align-items:start;gap:12px;margin:6px 0 10px}
+.shell .panel[data-codex-panel] .cell-inspect:not(:has(>img)){grid-template-columns:minmax(0,1fr)}
+.shell .panel[data-codex-panel] .cell-inspect>img{width:94px;height:94px;border:0;border-radius:8px;box-shadow:0 3px 6px #30221330}
+.shell .panel[data-codex-panel] .cell-inspect p{font-size:13px;line-height:1.4;margin:5px 0}
+.codex-cell-value{display:inline-flex;align-items:center;gap:8px;margin:5px 0;padding:4px 8px;border-radius:6px;background:#d8c49b70;color:#3f513c}
+.codex-cell-value small{font:650 8px/1 system-ui;letter-spacing:.5px}.codex-cell-value strong{font:700 19px/1 Georgia}
+.shell .panel[data-codex-panel] .inspect-miniature-plate{max-height:clamp(100px,24dvh,180px);overflow:hidden;border:0;border-radius:8px;background:#d6c39d66;margin:8px 0}
+.shell .panel[data-codex-panel] .inspect-miniature-plate img{max-height:clamp(80px,20dvh,155px);width:100%;object-fit:contain}
+.codex-route-label{display:block;margin-top:8px;color:#66523a}
+.codex-route-nav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:5px;align-items:center}
+.shell .panel[data-codex-panel] .codex-route-nav #inspect-position{min-width:0;width:100%;margin:4px 0;min-height:44px;padding:4px 6px;border-radius:7px;border:1px solid #ad8e575c;background:#f9efd8;color:#403222;font:600 12px system-ui}
+.shell .panel[data-codex-panel] .codex-route-nav button{min-height:44px;padding:0;border-radius:7px;background:#decba3;border:1px solid #ad8e5770;color:#3b4e38;font:700 26px/1 Georgia;box-shadow:none}
+.odds-overview{display:grid;grid-template-columns:1fr 1.2fr;gap:6px;margin:8px 0}
+.odds-overview>div{display:grid;gap:3px;padding:9px;border-radius:7px;background:#dac7a26e}
+.odds-overview small{font:650 8px/1.2 system-ui;letter-spacing:.6px;color:#826a43}
+.odds-overview strong{font:700 21px/1.2 Georgia;color:#3f573f;overflow-wrap:anywhere}
+.shell .panel[data-codex-panel] .odds-list{max-height:none;overflow:visible}
+.shell .panel[data-codex-panel] .odds-row{grid-template-columns:32px minmax(0,1fr) 52px;min-height:26px;padding:4px;border-radius:4px}
+.shell .panel[data-codex-panel] .odds-peak{background:#d6c49c65;font-weight:700}
+.shell .panel[data-codex-panel] .odds-bar{height:9px;border-radius:3px;overflow:hidden;background:#ac96653b}
+.shell .panel[data-codex-panel] .odds-bar i{background:#718c6d;border-radius:3px}
+.shell .panel[data-codex-panel] .odds-peak .odds-bar i{background:#a98243}
+.shell .panel[data-codex-panel=choice] .choice-explanation{font:14px/1.5 system-ui;color:#51412d;margin:6px 0 12px}
+.shell .panel[data-codex-panel=choice] .choices{gap:7px}
+.shell .panel[data-codex-panel=choice] .choices button{min-height:46px;padding:10px 12px;text-align:left;border-radius:8px;box-shadow:none;border:1px solid #ad8e5770;background:#e6d3ac;font:650 13px/1.35 system-ui;color:#3e3527}
+.shell .panel[data-codex-panel=choice] .choices button.primary{background:#354f3b;color:#f8e9c9}
+.royal-hud[data-codex-panels] .hud-inventory .inventory-ledger{position:absolute;z-index:7;top:calc(100% + 6px);left:0;width:min(320px,calc(100vw - 20px));padding:10px;border:1px solid #bba06a80;border-radius:10px;background:linear-gradient(145deg,#304838,#172d24);box-shadow:0 6px 20px #0008}
+.royal-hud[data-codex-panels] .inventory-ledger-heading{display:flex;align-items:center;gap:5px;color:#f2dfb6;font:650 13px Georgia}
+.royal-hud[data-codex-panels] .inventory-ledger-heading small{margin-left:auto;font:650 10px system-ui;color:#d6c094}
+.royal-hud[data-codex-panels] .hud-inventory .inventory-rack{position:static;width:100%;background:none;box-shadow:none;border:0;padding:7px 0;overflow:visible}
+.royal-hud[data-codex-panels] .inventory-ledger .rack-label{display:none}
+.royal-hud[data-codex-panels] .inventory-ledger .rack-slots{gap:5px}
+.royal-hud[data-codex-panels] .inventory-ledger :is(.rack-empty,.relic-chip){max-width:none;min-height:38px;height:38px;border-radius:6px}
+.royal-hud[data-codex-panels] .inventory-ledger-note{margin:0;color:#dfcda8;font:11px/1.35 system-ui}
+@media(orientation:landscape) and (max-height:500px){.shell .panel[data-codex-panel]{max-height:100%;padding:8px 12px}.shell .panel[data-codex-panel] h2{top:-8px;font-size:19px}.royal-hud[data-codex-panels] .hud-inventory .inventory-ledger{width:min(270px,calc(100vw - 20px))}}
