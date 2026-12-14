@@ -1141,3 +1141,36 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
  .royal-hud[data-game-screen] .hud-last-turn{font-size:9px}
 }
 @media(max-width:365px){.royal-hud[data-game-screen] .hud-identity .eyebrow{letter-spacing:.6px;font-size:8px}.royal-hud[data-game-screen] .hud-identity .brand{font-size:17px}.royal-hud[data-game-screen] .hud-cell-caption{max-width:65px}.royal-hud[data-game-screen] .hud-titlebar .iconbtn{padding-inline:4px}}
+
+/* Dice Atelier — a single felt-lined rack with material-specific cradles.
+   Keep the real six faces in their original order and all existing action IDs. */
+.royal-hud[data-dice-atelier] .dice-selection-meter{display:inline-flex;align-items:center;gap:3px;flex-shrink:0;padding:2px 5px;border-radius:4px;background:#0e2018;color:#f0d7a2;font:650 10px/1 system-ui;font-variant-numeric:tabular-nums}
+.royal-hud[data-dice-atelier] .dice-selection-meter i{width:7px;height:7px;border-radius:2px;border:1px solid #aa9564;background:#344236}
+.royal-hud[data-dice-atelier] .dice-selection-meter i.filled{background:#e8c77e;border-color:#ffe8b8}
+.royal-hud[data-dice-atelier] .preview-summary .selected-label{min-width:0;flex:1}
+.game-shell.royal-hud[data-dice-atelier=felt-tray-v1]:not(.tutorial-shell) .tray{gap:4px;padding:4px;border:1px solid #7d77504d;border-radius:10px;background:linear-gradient(180deg,#0d2019,#1c3025);box-shadow:inset 0 2px 5px #0005}
+.game-shell.royal-hud[data-dice-atelier=felt-tray-v1]:not(.tutorial-shell) .die{--die-accent:#be9870;min-height:60px;padding:4px 4px 3px;border:1px solid #b0986544;background:linear-gradient(145deg,#2c4434,#1d3228);border-radius:7px;box-shadow:none;outline:0;gap:2px;overflow:hidden}
+.royal-hud[data-dice-atelier] .die.material-brass{--die-accent:#e0bb6f}
+.royal-hud[data-dice-atelier] .die.material-glass{--die-accent:#9ad5e2}
+.royal-hud[data-dice-atelier] .die.material-lead{--die-accent:#aeb8bf}
+.royal-hud[data-dice-atelier] .die.material-ivory{--die-accent:#f0dfb9}
+.royal-hud[data-dice-atelier] .die.material-jade{--die-accent:#92cba8}
+.royal-hud[data-dice-atelier] .die .die-display{display:grid;grid-template-columns:minmax(24px, .75fr) minmax(0,1.25fr);align-items:center;width:100%;gap:3px}
+.royal-hud[data-dice-atelier] .dice-cradle{width:100%;aspect-ratio:1;min-width:0;display:grid;place-items:center;position:relative;background:radial-gradient(ellipse at 50% 68%,#0007 0%,#0002 50%,transparent 73%);border-radius:50%}
+.royal-hud[data-dice-atelier] .dice-cradle .die-illustration{display:block;width:100%;max-width:48px;height:auto;object-fit:contain;filter:drop-shadow(0 3px 3px #0007)}
+.royal-hud[data-dice-atelier] .die .faces{width:100%;gap:2px;max-width:none;grid-template-columns:repeat(3,minmax(0,1fr))}
+.royal-hud[data-dice-atelier] .die .face-chip{min-height:16px;height:17px;font:700 12px/1 Georgia;color:#f9e8c8;border:0;border-bottom:1px solid #cfb17d38;background:#12261e;border-radius:3px;box-shadow:none}
+.royal-hud[data-dice-atelier] .die .face-chip.special-face{color:#ffdc94;background:#50452d}
+.royal-hud[data-dice-atelier] .die .material{color:var(--die-accent);font:650 9px/1.1 system-ui;letter-spacing:.8px;padding:0 12px;min-height:10px}
+.game-shell.royal-hud[data-dice-atelier=felt-tray-v1]:not(.tutorial-shell) .die.selected{border-color:#e8c57e;outline:1px solid #e8c57e;outline-offset:-2px;background:linear-gradient(145deg,#526346,#263c2d);box-shadow:inset 0 -3px 0 #c6a567}
+.royal-hud[data-dice-atelier] .die.selected .dice-cradle .die-illustration{transform:translateY(-2px);filter:drop-shadow(0 4px 3px #0008)}
+.royal-hud[data-dice-atelier] .die.selected .face-chip{color:#fff3d4;background:#20382b;border-bottom-color:#bca16b70}
+.royal-hud[data-dice-atelier] .die[data-selection-order] .die-check{right:4px;bottom:3px;border-radius:50%;width:14px;height:14px;font:700 10px/12px system-ui}
+.royal-hud[data-dice-atelier] .rollbar{grid-template-columns:minmax(0,1fr) minmax(0,1.8fr);gap:5px}
+.royal-hud[data-dice-atelier] .rollbar .primary{font:700 clamp(13px,3.8vw,17px)/1.1 Georgia;letter-spacing:0}
+.royal-hud[data-dice-atelier] .rollbar .primary[data-launch-ready=true]{background:linear-gradient(115deg,#c59b57,#f2d89e 50%,#bd9455);box-shadow:0 2px 4px #0006;color:#302518}
+.royal-hud[data-dice-atelier] .rollbar .primary:disabled{opacity:1;color:#9eb0a0;background:#263a30;border-color:#7c8b7055;box-shadow:none}
+@media(prefers-reduced-motion:no-preference){.royal-hud[data-dice-atelier] .die[data-just-selected=true] .dice-cradle .die-illustration{animation:atelier-die-lift .23s cubic-bezier(.2,.8,.2,1) both}@keyframes atelier-die-lift{from{transform:translateY(2px) scale(.93)}to{transform:translateY(-2px) scale(1)}}}
+@media(orientation:portrait) and (max-height:700px){.game-shell.royal-hud[data-dice-atelier=felt-tray-v1]:not(.tutorial-shell) .die{min-height:49px;padding:3px}.royal-hud[data-dice-atelier] .dice-cradle .die-illustration{max-width:35px}.royal-hud[data-dice-atelier] .die .face-chip{min-height:15px;height:15px;font-size:11px}}
+@media(max-width:365px){.royal-hud[data-dice-atelier] .dice-selection-meter{gap:2px;padding:2px 3px}.royal-hud[data-dice-atelier] .dice-selection-meter i{display:none}.royal-hud[data-dice-atelier] .die .material{letter-spacing:.3px}}
+@media(orientation:landscape) and (max-height:500px){.game-shell.royal-hud[data-dice-atelier=felt-tray-v1]:not(.tutorial-shell) .die{min-height:46px;padding:2px}.royal-hud[data-dice-atelier] .dice-cradle .die-illustration{max-width:30px}.royal-hud[data-dice-atelier] .die .face-chip{height:14px;min-height:14px;font-size:10px}.royal-hud[data-dice-atelier] .rollbar .primary{font-size:12px}.royal-hud[data-dice-atelier] .dice-selection-meter i{display:none}}
