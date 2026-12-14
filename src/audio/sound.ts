@@ -1,6 +1,8 @@
 import {THEMES,barNotes,hz} from './music.ts';
 import type {Theme} from './music.ts';
-export type Sound='tap'|'dice'|'step'|'goose'|'bounce'|'portal'|'coin'|'forge'|'talisman'|'score'|'combo'|'clear'|'victory'|'loss'|'boss'|'blow'|'page';
+import type {Cue} from '../ui/cinematic.ts';
+export type Sound='tap'|'dice'|'step'|'goose'|'bounce'|'portal'|'coin'|'forge'|'talisman'|'score'|'combo'|'clear'|'victory'|'loss'|'boss'|'blow'|'page'|'bridge'|'inn'|'well'|'maze'|'prison'|'skeleton'|'resurrection'|'garden'|'seal'|'danger';
+export const ENCOUNTER_SOUND:Readonly<Record<Cue,Sound>>={step:'step',goose:'goose',bounce:'bounce',portal:'portal',resurrection:'resurrection',garden:'garden',seal:'seal',danger:'danger',bridge:'bridge',inn:'inn',well:'well',maze:'maze',prison:'prison',skeleton:'skeleton'};
 export type AudioPrefs=Readonly<{enabled:boolean;music:number;effects:number}>;
 export const AUDIO_KEY='spirale63.audio.v1';
 export const DEFAULT_AUDIO:AudioPrefs={enabled:false,music:35,effects:65};
@@ -15,6 +17,7 @@ export function readAudio(storage:{getItem(k:string):string|null}):AudioPrefs{
 export class Soundscape{
  private ctx:AudioContext|null=null;
  private musicBus:GainNode|null=null;
+ private musicDuck:GainNode|null=null;
  private effectsBus:GainNode|null=null;
  private master:GainNode|null=null;
  private noise:AudioBuffer|null=null;
@@ -43,9 +46,9 @@ export class Soundscape{
    if(!this.ctx){
     const C=globalThis.AudioContext??(globalThis as any).webkitAudioContext;
     const c:AudioContext=new C();this.ctx=c;
-    this.musicBus=c.createGain();this.effectsBus=c.createGain();this.master=c.createGain();
+    this.musicBus=c.createGain();this.musicDuck=c.createGain();this.effectsBus=c.createGain();this.master=c.createGain();
     const limiter=c.createDynamicsCompressor();limiter.threshold.value=-16;limiter.ratio.value=5;limiter.attack.value=.003;limiter.release.value=.15;
-    this.musicBus.connect(limiter);this.effectsBus.connect(limiter);limiter.connect(this.master);this.master.gain.value=.65;this.master.connect(c.destination);
+    this.musicBus.connect(this.musicDuck);this.musicDuck.connect(limiter);this.effectsBus.connect(limiter);limiter.connect(this.master);this.master.gain.value=.65;this.master.connect(c.destination);
     this.noise=c.createBuffer(1,Math.floor(c.sampleRate*.4),c.sampleRate);
     const data=this.noise.getChannelData(0);let seed=117;
     for(let i=0;i<data.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;data[i]=seed/2147483648-1;}
@@ -66,7 +69,7 @@ export class Soundscape{
   for(const node of voices){try{node.stop();}catch{}}
   voices.clear();
  }
- private stopMusic(){if(this.timer!==null)clearInterval(this.timer);this.timer=null;this.stopVoices(this.musicVoices);this.nextBar=0;this.index=0;}
+ private stopMusic(){if(this.timer!==null)clearInterval(this.timer);this.timer=null;this.stopVoices(this.musicVoices);this.nextBar=0;this.index=0;if(this.ctx&&this.musicDuck){this.musicDuck.gain.cancelScheduledValues(this.ctx.currentTime);this.musicDuck.gain.setValueAtTime(1,this.ctx.currentTime);}}
  private schedule(){
   const c=this.ctx;if(!c||c.state!=='running'||!this.prefs.enabled||!this.prefs.music||this.hidden||this.timer!==null)return;
   this.nextBar=c.currentTime+.07;
@@ -106,6 +109,14 @@ export class Soundscape{
   this.texture(t,kind==='floor'?.045:.032,kind==='floor'?650:kind==='rim'?1350:1950,.025+s*.21);
   this.tone(kind==='floor'?40:kind==='rim'?52:60,t,.055,'bass',.025+s*.13,this.effectsBus!,this.effectVoices);
  }
+ /** Sound-only cue from the actual arrival; ducking is independent of the saved volume. */
+ encounter(cue:Cue){
+  const c=this.ctx;if(!c||c.state!=='running'||!this.prefs.enabled||!this.prefs.effects||this.hidden)return;
+  if(cue!=='step'&&this.musicDuck&&this.prefs.music){
+   const t=c.currentTime,g=this.musicDuck.gain;g.cancelScheduledValues(t);g.setTargetAtTime(.42,t,.045);g.setTargetAtTime(1,t+.72,.22);
+  }
+  this.play(ENCOUNTER_SOUND[cue]);
+ }
  play(sound:Sound){
   const c=this.ctx;if(!c||c.state!=='running'||!this.prefs.enabled||!this.prefs.effects||this.hidden)return;
   // Bound simultaneous effects; music is on a separate bus.
@@ -124,6 +135,16 @@ export class Soundscape{
    case 'talisman':for(const [i,p] of [69,74,77,81].entries())n(p,i*.07,.3,'bell',.24);break;
    case 'blow':this.texture(t,.32,1150,.16);break;
    case 'page':this.texture(t,.32,820,.13);this.texture(t+.24,.43,1480,.09);n(57,.32,.45,'bell',.13);n(69,.55,.49,'bell',.12);break;
+   case 'bridge':n(55,0,.18,'bass',.20);n(62,.12,.24,'bell',.22);n(74,.25,.32,'bell',.20);break;
+   case 'inn':n(60,0,.30,'pluck',.20);n(64,.13,.28,'pluck',.22);n(67,.26,.38,'pluck',.20);break;
+   case 'well':this.texture(t,.25,740,.11);n(76,0,.13,'bell',.20);n(69,.13,.20,'bell',.17);n(57,.28,.40,'bell',.14);break;
+   case 'maze':for(const [i,p] of [69,72,66,74].entries())n(p,i*.12,.20,'pluck',.19);break;
+   case 'prison':this.texture(t,.16,2200,.15);this.texture(t+.17,.11,1400,.09);n(45,0,.30,'bass',.22);n(50,.22,.35,'bell',.17);break;
+   case 'skeleton':n(50,0,.32,'bass',.19);n(56,.13,.35,'bell',.16);n(53,.27,.39,'bell',.16);break;
+   case 'resurrection':for(const [i,p] of [50,57,62,69,74].entries())n(p,i*.11,.40,'bell',.18);break;
+   case 'garden':for(const [i,p] of [62,66,69,74,78,81].entries())n(p,i*.12,.56,'bell',.21);break;
+   case 'seal':n(72,0,.23,'bell',.20);n(79,.12,.27,'bell',.19);n(84,.24,.31,'bell',.14);break;
+   case 'danger':n(38,0,.35,'bass',.25);n(44,.17,.4,'bass',.22);break;
    case 'score':n(72,0,.13,'pluck',.2);break;
    case 'combo':for(const [i,p] of [62,65,69,74,81].entries())n(p,i*.065,.29,'bell',.3);break;
    case 'clear':for(const [i,p] of [62,69,74,77,81,86].entries())n(p,i*.085,.44,'bell',.29);break;

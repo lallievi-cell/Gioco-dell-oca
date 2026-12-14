@@ -21,7 +21,7 @@ try{
   // Audio preferences are independent and require a user gesture.
   await page.locator('[data-action="help"]').click();
   await page.locator('[data-action="audio-settings"]').click();
-  assert.equal(await page.locator('[data-action="audio-toggle"]').textContent(),'Attiva audio');
+  assert.equal(await page.locator('[data-action="audio-toggle"]').textContent(),'Attiva audio');assert.ok(await page.getByText('Otto musiche dei Giri',{exact:false}).isVisible());
   await page.locator('[data-action="audio-toggle"]').click();
   assert.equal(await page.locator('[data-action="audio-toggle"]').textContent(),'Disattiva audio');
   await page.locator('#music-volume').fill('20');
