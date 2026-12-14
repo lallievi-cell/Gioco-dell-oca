@@ -1252,3 +1252,21 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
  .shell[data-screen-transition=folio-open] .panel[data-codex-panel=odds] .odds-overview{animation:seamless-ink .22s ease-out both}
  @keyframes folio-ink-sweep{0%{opacity:0;transform:scaleX(.2)}45%{opacity:.9}100%{opacity:0;transform:scaleX(1)}}
 }
+
+/* Engraved interface language. Raster leather and brass remain the physical
+   surfaces; symbolic vectors stay crisp at HUD sizes. No new layout rows. */
+.shell[data-interface-symbols=engraved-v2] .engraved-glyph{shape-rendering:geometricPrecision;pointer-events:none}
+.royal-hud[data-interface-symbols] .hud-titlebar .iconbtn{background:linear-gradient(145deg,#334b3be8,#172b21f0),var(--atelier-leather);background-size:100% 100%,64px 64px;border-color:#a88c5955;box-shadow:inset 0 1px 0 #e4c99518}
+.royal-hud[data-interface-symbols] .hud-titlebar .iconbtn .engraved-glyph{color:#e2c38a}
+.royal-hud[data-interface-symbols] .royal-stat small .engraved-glyph{color:#d8b576}
+.royal-hud[data-interface-symbols] .hud-camera-dock .camera-option.chosen{background-image:linear-gradient(125deg,#f3d9a1b0,#c19a5ccd),var(--atelier-brass);background-size:100% 100%,100% 100%;border-color:#e4c48a;box-shadow:inset 0 1px 0 #fff0c966}
+.royal-hud[data-interface-symbols] .rollbar .primary[data-launch-ready=true]:not(:disabled){background-image:linear-gradient(110deg,#bf975ac0,#f1d8a2a0 50%,#b99051c0),var(--atelier-brass);background-size:100% 100%,100% 100%;border-color:#f0d7a1;box-shadow:inset 0 1px 0 #fff0c8aa,0 2px 4px #0005}
+.royal-hud[data-interface-symbols] .engraved-utility{display:inline-flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;box-shadow:none;border-color:#aa925c50}
+.royal-hud[data-interface-symbols] .engraved-utility .engraved-glyph{width:12px;height:12px;flex:0 0 12px;color:#d9bd87}
+.royal-hud[data-interface-symbols] .engraved-utility:disabled .engraved-glyph{color:#999a85}
+.shell[data-interface-symbols] .codex-route-nav button{display:grid;place-items:center}
+.shell[data-interface-symbols] .codex-route-nav .engraved-glyph{width:20px;height:20px;color:#536047}
+.shell[data-interface-symbols] .shop-tab-emblem .engraved-glyph{color:inherit}
+@media(max-width:365px),(orientation:landscape) and (max-height:500px){
+ .royal-hud[data-interface-symbols] .preview-summary .engraved-utility .engraved-glyph{display:none}
+}

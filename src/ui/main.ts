@@ -22,6 +22,7 @@ import type {ChallengeId} from '../engine/modes.ts';
 import {ASCENSIONS} from '../engine/ascension.ts';
 import {movementPreview} from '../engine/preview.ts';
 import {screenTransition,mayRetainBoard} from './screen-transition.ts';
+import {interfaceGlyph} from './interface-art.ts';
 import {journeySummary} from './ending.ts';
 import type {ScreenSnapshot} from './screen-transition.ts';
 import {rollPresentation,impactGlow} from './roll-presentation.ts';
@@ -44,7 +45,7 @@ function setBoardCamera(wrap:HTMLElement,svg:SVGSVGElement,x:number,y:number){
 function refreshBoardCamera(){const wrap=app.querySelector<HTMLElement>('.board-wrap'),svg=wrap?.querySelector<SVGSVGElement>('svg.board');if(!wrap||!svg)return;const pos=svg.getAttribute('data-current-position')??'0',anchor=svg.querySelector('[data-anchor="'+pos+'"]');if(anchor)setBoardCamera(wrap,svg,Number(anchor.getAttribute('data-x')),Number(anchor.getAttribute('data-y')));}
 window.addEventListener('resize',()=>{if(!motionBusy)refreshBoardCamera();});
 let restoreThrowCamera=false;
-function syncBoard(retainInfo=false){refreshBoardCamera();const wrap=app.querySelector<HTMLElement>('.board-wrap'),svg=wrap?.querySelector<SVGSVGElement>('svg.board');if(!wrap||!svg){gpu?.detach();return;}if((!threeMode&&(tutorial?.run??run)?.phase==='adjust')||new URLSearchParams(location.search).get('renderer')==='svg'){gpu?.detach();wrap.dataset.renderer='svg';return;}if(gpu){const stage=throwOpen?'grip':(tutorial?.run??run)?.phase==='adjust'?'roll':restoreThrowCamera?'prep':null;restoreThrowCamera=false;if(threeMode&&'reattachForModal' in gpu&&stage&&gpu.reattachForModal(wrap,svg,stage))return;if(threeMode&&!stage&&retainInfo&&'reattachForReading' in gpu&&gpu.reattachForReading(wrap,svg))return;void gpu.sync(wrap,svg);return;}gpuLoad??=threeMode?import('./three-board.js?v=0460'):import('./pixi-scene.js');void gpuLoad.then(m=>{gpu=m;if(wrap.isConnected&&svg.isConnected)void m.sync(wrap,svg);}).catch(()=>{wrap.dataset.renderer='svg';});}
+function syncBoard(retainInfo=false){refreshBoardCamera();const wrap=app.querySelector<HTMLElement>('.board-wrap'),svg=wrap?.querySelector<SVGSVGElement>('svg.board');if(!wrap||!svg){gpu?.detach();return;}if((!threeMode&&(tutorial?.run??run)?.phase==='adjust')||new URLSearchParams(location.search).get('renderer')==='svg'){gpu?.detach();wrap.dataset.renderer='svg';return;}if(gpu){const stage=throwOpen?'grip':(tutorial?.run??run)?.phase==='adjust'?'roll':restoreThrowCamera?'prep':null;restoreThrowCamera=false;if(threeMode&&'reattachForModal' in gpu&&stage&&gpu.reattachForModal(wrap,svg,stage))return;if(threeMode&&!stage&&retainInfo&&'reattachForReading' in gpu&&gpu.reattachForReading(wrap,svg))return;void gpu.sync(wrap,svg);return;}gpuLoad??=threeMode?import('./three-board.js?v=0461'):import('./pixi-scene.js');void gpuLoad.then(m=>{gpu=m;if(wrap.isConnected&&svg.isConnected)void m.sync(wrap,svg);}).catch(()=>{wrap.dataset.renderer='svg';});}
 let audioPrefs:AudioPrefs=DEFAULT_AUDIO,audioOpen=false;
 try{audioPrefs=readAudio(localStorage);}catch{}
 const soundscape=new Soundscape(audioPrefs);
@@ -105,7 +106,7 @@ function showDiceScene(){
  if(new URLSearchParams(location.search).get('dice')==='flat'){transfer?.scene.dispose();host.dataset.diceRenderer='fallback';finish();return;}
  diceTimeout=window.setTimeout(()=>{if(stamp!==diceEpoch)return;host.dataset.diceError='Animation timeout';if(diceScene){try{diceScene.skip();if(host.dataset.diceSettled==='true')return;}catch{}}host.dataset.diceRenderer='fallback';diceScene?.dispose();diceScene=null;finish();},9000);
  if(transfer){diceScene=transfer.scene;try{if(diceScene.launch(data,gesture,animate,finish,impact)){host.dataset.continuousThrow='true';return;}}catch(e){console.warn('Continuous launch fallback',e);}diceScene.dispose();diceScene=null;delete host.dataset.diceRenderer;}
- void import('./dice-scene.js?v=0460').then(m=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback')return;diceScene=m.mountDice(host,data,animate,finish,impact,gesture);}).catch(e=>{host.dataset.diceError=String(e);console.warn('Dice import fallback',e);host.dataset.diceRenderer='fallback';finish();});
+ void import('./dice-scene.js?v=0461').then(m=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback')return;diceScene=m.mountDice(host,data,animate,finish,impact,gesture);}).catch(e=>{host.dataset.diceError=String(e);console.warn('Dice import fallback',e);host.dataset.diceRenderer='fallback';finish();});
 }
 let inspectCell:number|null=null,oddsOpen=false,nextRuleOpen=false,diceGuideOpen=false,contractOpen=false;
 // Optional art manifests must never leave the startup screen waiting indefinitely.
@@ -450,7 +451,7 @@ function bindForgePreview(){
  const stamp=diceEpoch,index=forgeMode==='face'?forgeIndex:0,faces=[...die.faces];if(forgeMode==='face')faces[index]=run.shop.faceOffers[forgeOffer];
  const material=forgeMode==='material'?run.shop.materialOffers[forgeMat]:die.material;
  const data=[{id,faces,index,material}];
- void import('./dice-scene.js?v=0460').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
+ void import('./dice-scene.js?v=0461').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
 }
 function forgeView(r:Run){
  const s=r.shop!,available=Object.keys(r.bag.dice).filter(id=>!r.bag.destroyed.includes(id)&&!r.bag.dice[id].loan);
@@ -552,7 +553,7 @@ function bindThrowPad(){
  const stamp=diceEpoch,data=ids.map(id=>({id,faces:active.bag.dice[id].faces,index:0,material:active.bag.dice[id].material}));
  const label=pad.querySelector<HTMLElement>('.throw-label')!;
  let pointer=-1,samples:SwipeSample[]=[],travel=0,held:HoldInput|null=null;
- void import('./dice-scene.js?v=0460').then(m=>{if(stamp===diceEpoch&&host.isConnected){diceScene=m.mountDice(host,data,false,()=>{},()=>{},undefined,true);if(held)diceScene.hold(held);}}).catch(()=>{});
+ void import('./dice-scene.js?v=0461').then(m=>{if(stamp===diceEpoch&&host.isConnected){diceScene=m.mountDice(host,data,false,()=>{},()=>{},undefined,true);if(held)diceScene.hold(held);}}).catch(()=>{});
  const update=(e:PointerEvent)=>{
   const last=samples.at(-1),at=e.timeStamp;if(last)travel+=Math.hypot(e.clientX-last.x,e.clientY-last.y);
   samples.push({x:e.clientX,y:e.clientY,at});while(samples.length>3&&(at-samples[0].at>1000||samples.length>64))samples.shift();
@@ -566,27 +567,11 @@ function bindThrowPad(){
   const poses=diceScene?.snapshot();pointer=-1;pad.classList.remove('aiming');if(poses?.length===ids.length)commitGesture({...gesture,held:poses});else commitGesture(gesture);});
 }
 /** Small engraved pictograms with consistent line weight. Text labels remain accessible. */
-const HUD_GLYPHS:Record<string,string>={
- book:'<path d="M12 5Q8 2 3 4v15q5-2 9 1 4-3 9-1V4q-5-2-9 1v15M6 8l3 1M15 9l3-1"/>',
- help:'<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 1-1 2-1 3M12 17v.2"/>',
- menu:'<path d="M4 5h16M4 12h16M4 19h16"/><path d="m2 5 1-1 1 1-1 1zm16 7 1-1 1 1-1 1z"/>',
- explore:'<path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/>',
- return:'<path d="M3 10h14m-8-6-6 6 6 6M17 10v10h4"/>',
- atlas:'<path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/>',
- focus:'<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>',
- cinema:'<path d="M3 7h18v13H3zM3 7l-1-4 18-2 1 4M7 3l3 4m5-5 3 4m-8 5 5 3-5 3z"/>',
- feather:'<path d="M4 21 18 7M7 17c-4-7 5-15 14-14 1 9-7 18-14 14m6-8 1 5m3-8 1 4"/>',
- score:'<path d="m12 2 2.5 6.5 7 .5-5.4 4.5 1.8 7-5.9-4-5.9 4 1.8-7L2.5 9l7-.5z"/>',
- turns:'<path d="M5 3h14M5 21h14M7 3v4l10 10v4M17 3v4L7 17v4M9 18h6"/>',
- coins:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="6"/><path d="M14 8h-4v8h4M10 12h3"/>',
- roll:'<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="8" cy="8" r="1"/><circle cx="16" cy="8" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="8" cy="16" r="1"/><circle cx="16" cy="16" r="1"/>',
- blow:'<path d="M3 8h13a3 3 0 1 0-3-3M2 12h18a2 2 0 1 1-2 2M5 16h8a2 2 0 1 1-2 2"/>'
-};
 /** Authored raster ornament; the engraved line glyph is the fallback if an image fails. */
 function interfaceMedal(kind:'triumph'|'memory'|'feather'){
  return '<span class="atelier-medal">'+hudGlyph(kind==='triumph'?'score':kind==='memory'?'book':'feather')+'<img src="./assets/interface/'+kind+'.png" alt="" draggable="false" width="96" height="96"></span>';
 }
-function hudGlyph(key:string){return '<svg class="hud-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+(HUD_GLYPHS[key]??'')+'</svg>';}
+function hudGlyph(key:string){return interfaceGlyph(key);}
 function decorateHudButton(button:HTMLButtonElement,key:string,iconOnly=false){
  const label=button.textContent?.trim()??'';button.setAttribute('aria-label',label==='?'?'Aiuto':label);
  button.innerHTML=hudGlyph(key)+(iconOnly?'':'<span class="hud-button-label">'+esc(label)+'</span>');
@@ -635,6 +620,7 @@ function immersiveHUD(){
   const roll=bottom.querySelector<HTMLButtonElement>('.rollbar [data-action="roll"]');if(roll){roll.dataset.launchReady=String(ready);roll.dataset.selectionCount=String(selected.length);if(!selected.length)roll.textContent=needed===2?'Seleziona 2 dadi':'Seleziona i dadi';}
  }
  for(const button of bottom.querySelectorAll<HTMLButtonElement>('.rollbar button'))decorateHudButton(button,button.dataset.action==='roll'?'roll':'blow');
+ const utilities:Record<string,string>={'inspect-cell':'map',odds:'odds','dice-guide':'roll'};for(const button of bottom.querySelectorAll<HTMLButtonElement>('.action-summary button')){const key=utilities[button.dataset.action??''];if(key){button.classList.add('engraved-utility');decorateHudButton(button,key);}}
  const actionHint=bottom.querySelector<HTMLElement>('.action-hint');if(actionHint&&run&&!selected.length&&!run.prepBonus?.lock){actionHint.classList.add('hud-initial-hint');}
  const location=top.querySelector<HTMLElement>('.hud-location');if(location&&run){const current=document.createElement('div');current.className='hud-current-cell';const caption=document.createElement('span');caption.className='hud-cell-caption';caption.textContent=run.position===0?'Partenza':names[cellKind(run,run.position)];current.append(location,caption);resources.prepend(current);}
  const hint=document.createElement('span');hint.className='hud-orbit-hint';hint.textContent='Ruota con un dito · zoom con due';bottom.prepend(hint);
@@ -650,7 +636,7 @@ function toggleExplore(){
  * Keep the existing action IDs and engine state; decorate only the rendered DOM. */
 function royalInterface(){
  const shell=app.querySelector<HTMLElement>('.shell');if(!shell||shell.classList.contains('tutorial-shell'))return;
- shell.dataset.interfaceArt='royal-codex-v1';shell.dataset.interfaceAssets='atelier-raster-v1';if(shell.querySelector('.triumph-ending'))shell.classList.add('triumph-shell');
+ shell.dataset.interfaceArt='royal-codex-v1';shell.dataset.interfaceAssets='atelier-raster-v1';shell.dataset.interfaceSymbols='engraved-v2';if(shell.querySelector('.triumph-ending'))shell.classList.add('triumph-shell');
  const embellish=(button:HTMLButtonElement,key:string)=>{const label=button.textContent?.trim()??'';button.insertAdjacentHTML('afterbegin',hudGlyph(key));button.setAttribute('aria-label',label);button.classList.add('royal-command');};
  if(shell.classList.contains('home-shell')){
   shell.classList.add('royal-home');
@@ -672,7 +658,7 @@ function royalInterface(){
  }
  if(shell.classList.contains('market-shell')){
   shell.classList.add('royal-market');
-  const tabs:Record<string,string>={feathers:'feather',seals:'score',talismans:'coins',forge:'roll'};
+  const tabs:Record<string,string>={feathers:'feather',seals:'seal',talismans:'talisman',forge:'forge'};
   for(const tab of shell.querySelectorAll<HTMLButtonElement>('.shop-tab')){const key=tabs[tab.dataset.action?.split(':')[1]??''];const emblem=tab.querySelector('.shop-tab-emblem');if(key&&emblem)emblem.innerHTML=hudGlyph(key);}
   const footer=shell.querySelector('.market-footer');if(footer){
    for(const button of footer.querySelectorAll<HTMLButtonElement>('button'))embellish(button,button.dataset.action==='next'?'explore':'coins');
@@ -688,7 +674,7 @@ function decorateCodexPanels(shell:HTMLElement){
   const kind=panel.querySelector('.cell-inspect')?'route':panel.querySelector('.odds-list')?'odds':panel.classList.contains('relic-detail')?'relic':panel.querySelector('.choice-explanation')?'choice':panel.querySelector('.dice-guide')?'guide':panel.querySelector('.plain-help')?'help':panel.querySelector('.audit-trace')?'turn':null;
   if(!kind)continue;
   panel.dataset.codexPanel=kind;const heading=panel.querySelector<HTMLElement>('h2');if(heading){const labels={route:'ATLANTE · CASSELLE',odds:'TAVOLA DELLE PROBABILITÀ',relic:'INVENTARIO DEL VIANDANTE',choice:'IL TUO CAMMINO',guide:'MANUALE DEL VIANDANTE',help:'REGOLE DEL CAMMINO',turn:'CRONACA DEL LANCIO'};heading.dataset.folioLabel=labels[kind];}
-  for(const button of panel.querySelectorAll<HTMLButtonElement>('.codex-route-prev,.codex-route-next'))button.setAttribute('aria-label',button.classList.contains('codex-route-prev')?'Casella precedente':'Casella successiva');
+  for(const button of panel.querySelectorAll<HTMLButtonElement>('.codex-route-prev,.codex-route-next')){const prev=button.classList.contains('codex-route-prev');button.setAttribute('aria-label',prev?'Casella precedente':'Casella successiva');button.innerHTML=hudGlyph(prev?'prev':'next');}
   const close=Array.from(panel.children).reverse().find(el=>el instanceof HTMLButtonElement&&/^(close-|help$)/.test(el.dataset.action??''));if(close)close.classList.add('codex-close');
  }
 }
@@ -723,10 +709,10 @@ function stageScreenTransition(before:ScreenSnapshot){
 function render(){
  if(chapterSkip)chapterSkip();const previousScreen=screenSnapshot();clearDiceScene();const theme=audioTheme();soundscape.setTheme(theme);app.dataset.audioTheme=theme;
  if(tutorial||tutorialFinished){app.innerHTML=tutorialView();if(throwOpen)app.querySelector('.shell')?.insertAdjacentHTML('beforeend',throwDialog());syncBoard();showDiceScene();bindThrowPad();return;}
- let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.46.0</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
+ let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.46.1</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
  if(error)body+='<div class="error" role="alert">'+esc(error)+'</div>';
  if(showHome||!run){
-  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.46.0</span></footer></section>';
+  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.46.1</span></footer></section>';
  }else{
   const r=run;if(r.phase!=='won'&&r.phase!=='lost')body+='<div class="mini pawn-run-label">'+(portraitIds.has(pawnOf(r))?portrait(pawnOf(r),'pawn-hud'):'')+esc(pawn(pawnOf(r)).name)+' · '+(r.mode==='daily'?'Giornaliera locale, non classificata':r.mode==='challenge'?'Sfida '+r.challengeId:r.mode==='endless'?'Endless':'Piumaggio '+levelOf(r))+'</div>'+stats(r)+feathers(r);
   if(r.phase==='roundWon')body+=shopView(r);
