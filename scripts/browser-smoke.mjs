@@ -311,6 +311,7 @@ try{
   await page.goto('http://127.0.0.1:4173/?renderer=three');await page.locator('[data-action="resume"]').click();
   await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-renderer')==='three-webgl',{},{timeout:20000});
   assert.equal(await page.locator('.playable-board').getAttribute('data-mesh-cells'),'63');
+  assert.ok(Number(await page.locator('.playable-board').getAttribute('data-decorations'))>10);
   assert.equal(await page.locator('.three-board-canvas').count(),1);
   assert.ok(await page.locator('.three-board-canvas').evaluate(c=>!!c.getContext('webgl2')));
   await page.screenshot({path:'reports/screenshots/three-board-'+width+'x'+height+'.png'});
