@@ -34,3 +34,5 @@ Atomic versioned changes, preserve existing game and saves, no unrelated rendere
 
 ## Phase 2 — Cinematic Lighting
 0.44.3: authored four-source rig for eight chapters, separating sky and bounced ground tint, key and fill colours and directional rim. Water shading shares the same light palette. Retains existing four lights, one 1024 shadow map, no added render pass or scene geometry. Unit coverage for energy and opposing rim directions, browser integration marker. Full mobile and side-by-side chapter visual comparison remain open; no device quality certification.
+
+0.44.4 Cinematic Lighting II: fixed per-chapter light-space shadow bounds fit a conservative complete book volume; opening temporarily expands vertical coverage, then restores play bounds. Existing 1024 map and key only. Folio contact shading uses a tight anchored lobe and weak directional penumbra, including start, with no added scene mesh or pass. Slightly reduced bias, no idle cancellation of requested shadow updates. Added mathematical bounds tests and browser markers. Actual shadow acne, clipping and device quality remain to be inspected.

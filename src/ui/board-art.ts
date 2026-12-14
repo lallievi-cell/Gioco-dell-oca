@@ -253,3 +253,27 @@ export const CINEMATIC_RIGS:readonly CinematicRig[]=[
  {name:'starlight-and-champagne',keyTint:0xffebc7,skyTint:0xd6e7ed,groundTint:0x7e8d85,fillTint:0xcde1f5,fill:[8,6,-2],rim:[6,8,7],keyScale:1.03,fillScale:1.02,rimScale:1.12,exposureScale:1.01}
 ];
 export function cinematicRigForRound(round:number){return CINEMATIC_RIGS[Math.max(0,Math.min(7,Math.floor(Number.isFinite(round)?round:1)-1))];}
+
+/** Tight, stable light-space bounds for the complete book (not the player camera).
+ * Opening needs extra vertical room for the cover. No moving shadow frustum in play. */
+export type LightPoint=readonly [number,number,number];
+export function shadowSpace(key:LightPoint,p:LightPoint){
+ const length=Math.hypot(...key),horizontal=Math.hypot(key[0],key[2]);
+ if(length<.01||horizontal<.01)return {x:p[0],y:p[2],depth:Math.max(1,length)-p[1]};
+ const [dx,dy,dz]=key.map(v=>v/length),rx=key[2]/horizontal,rz=-key[0]/horizontal;
+ return {x:rx*p[0]+rz*p[2],y:dy*rz*p[0]+(dz*rx-dx*rz)*p[1]-dy*rx*p[2],depth:length-(dx*p[0]+dy*p[1]+dz*p[2])};
+}
+export function bookShadowFrame(key:LightPoint,opening=false){
+ const corners:ReturnType<typeof shadowSpace>[]=[];
+ for(const x of [-7.25,7.25])for(const y of [-1,opening?7.4:3.0])for(const z of [-6.15,6.15])corners.push(shadowSpace(key,[x,y,z]));
+ const lower=(v:number)=>Math.floor((v-.45)*4)/4,upper=(v:number)=>Math.ceil((v+.45)*4)/4;
+ return {left:lower(Math.min(...corners.map(p=>p.x))),right:upper(Math.max(...corners.map(p=>p.x))),bottom:lower(Math.min(...corners.map(p=>p.y))),top:upper(Math.max(...corners.map(p=>p.y))),near:Math.max(.1,lower(Math.min(...corners.map(p=>p.depth)))),far:upper(Math.max(...corners.map(p=>p.depth)))};
+}
+/** A compact contact lobe and a weak directional penumbra baked in the existing folio.
+ * Offsets are map units, not world units. The central contact stays anchored. */
+export function contactLobes(radius:number,strength:number,key:LightPoint){
+ const r=Math.max(0,radius),a=Math.max(0,Math.min(.26,strength)),horizontal=Math.hypot(key[0],key[2]);
+ const dx=horizontal>0?-key[0]/horizontal:0,dz=horizontal>0?-key[2]/horizontal:0;
+ const reach=r*Math.min(.35,horizontal/Math.max(1,key[1])*.26);
+ return [{x:dx*reach,y:dz*reach,radius:r*1.14,strength:a*.38},{x:0,y:0,radius:r*.83,strength:a*.88}];
+}

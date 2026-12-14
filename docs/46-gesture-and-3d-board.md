@@ -183,3 +183,6 @@ Repair floating-point endpoint in book transition without weakening the assertio
 
 ## Alpha 0.44.3 — Cinematic Lighting I
 Eight chapter-specific cinematic palettes applied to the existing hemisphere/key/fill/rim rig. Separate ground bounce tint and sky tint, opposing edge light, bounded energy and unified water shading. Existing single shadow map and render passes preserved. No rules, save or camera changes. Unit tests and browser markers extended; visual comparison and full mobile validation pending.
+
+## Alpha 0.44.4 — Cinematic Lighting II
+One existing shadow map with chapter-specific light-space book fitting, extra cover clearance during opening, and refined baked contact shading. No additional light, render pass or geometry. Tests cover conservative book bounds and directional contact lobes; mobile and actual screenshot acceptance pending.

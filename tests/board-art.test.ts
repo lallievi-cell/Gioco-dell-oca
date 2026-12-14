@@ -116,3 +116,22 @@ test('eight authored cinematic palettes retain bounded light energy and opposing
  }
  assert.equal(cinematicRigForRound(NaN),CINEMATIC_RIGS[0]);assert.equal(cinematicRigForRound(99),CINEMATIC_RIGS[7]);
 });
+
+import {bookShadowFrame,shadowSpace,contactLobes} from '../src/ui/board-art.ts';
+test('book shadow bounds contain the entire conservative book volume in all chapter light directions',()=>{
+ for(const a of CHAPTER_LIGHTING)for(const opening of [false,true]){
+  const f=bookShadowFrame(a.key,opening);assert.ok(f.left<f.right&&f.bottom<f.top&&f.near<f.far);
+  assert.ok(f.right-f.left<21&&f.top-f.bottom<23&&f.far-f.near<30);
+  for(const x of [-7.25,7.25])for(const y of [-1,opening?7.4:3])for(const z of [-6.15,6.15]){
+   const p=shadowSpace(a.key,[x,y,z]);assert.ok(p.x>=f.left&&p.x<=f.right&&p.y>=f.bottom&&p.y<=f.top&&p.depth>=f.near&&p.depth<=f.far);
+  }
+  const center=shadowSpace(a.key,[0,0,0]);assert.equal(center.x,0);assert.equal(center.y,0);
+ }
+});
+test('baked contact preserves the centre and weakly extends away from each chapter key',()=>{
+ for(const a of CHAPTER_LIGHTING){
+  const [soft,core]=contactLobes(14,a.contact,a.key);assert.equal(core.x,0);assert.equal(core.y,0);
+  assert.ok(soft.x*a.key[0]+soft.y*a.key[2]<0);assert.ok(Math.hypot(soft.x,soft.y)<=14*.35+1e-8);
+  assert.ok(soft.radius>core.radius&&soft.strength<core.strength&&soft.strength+core.strength<=.26*1.26);
+ }
+});
