@@ -180,3 +180,6 @@ Book opening and chapter turning gradually blend back to the selected camera bef
 
 ## Alpha 0.44.2 — Camera Director VI
 Repair floating-point endpoint in book transition without weakening the assertion. Correct orthographic projection blending under simultaneous zoom, keep number plaques aligned to parallel viewing rays, smoothly fade distant plaques and retain highlighted/actual journey cell. Avoid redundant buffer resizing and stale camera handoffs. No new render passes, gameplay or save changes. Audit implementation complete; CI, full mobile and visual acceptance still required.
+
+## Alpha 0.44.3 — Cinematic Lighting I
+Eight chapter-specific cinematic palettes applied to the existing hemisphere/key/fill/rim rig. Separate ground bounce tint and sky tint, opposing edge light, bounded energy and unified water shading. Existing single shadow map and render passes preserved. No rules, save or camera changes. Unit tests and browser markers extended; visual comparison and full mobile validation pending.

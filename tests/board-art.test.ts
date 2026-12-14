@@ -101,3 +101,18 @@ test('living miniatures keep bounded poses and gates open around opposite pivots
  assert.equal(livingPose('gate',0,0,-1,-1,true,true).ry,-1.03);
  assert.ok(livingPose('goose-head',0,0,1,.4,false).ry>.2);
 });
+
+import {CINEMATIC_RIGS,cinematicRigForRound} from '../src/ui/board-art.ts';
+test('eight authored cinematic palettes retain bounded light energy and opposing rim directions',()=>{
+ assert.equal(CINEMATIC_RIGS.length,8);assert.equal(new Set(CINEMATIC_RIGS.map(p=>p.name)).size,8);
+ for(let i=0;i<8;i++){
+  const p=cinematicRigForRound(i+1),base=lightingForRound(i+1);assert.equal(p,CINEMATIC_RIGS[i]);
+  for(const k of ['keyTint','skyTint','groundTint','fillTint'] as const)assert.ok(Number.isInteger(p[k])&&p[k]>=0&&p[k]<=0xffffff);
+  assert.ok(base.keyPower*p.keyScale>=2&&base.keyPower*p.keyScale<=3.1);
+  assert.ok(base.fillPower*p.fillScale<=.9&&base.rimPower*p.rimScale<=.68);
+  assert.ok(p.fill[1]>=5&&p.rim[1]>=5);
+  assert.ok(p.rim[0]*base.key[0]+p.rim[2]*base.key[2]<0);
+  assert.ok(p.exposureScale>=1&&p.exposureScale<=1.02);
+ }
+ assert.equal(cinematicRigForRound(NaN),CINEMATIC_RIGS[0]);assert.equal(cinematicRigForRound(99),CINEMATIC_RIGS[7]);
+});

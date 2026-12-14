@@ -233,3 +233,23 @@ export function livingPose(kind:LivingPart,time:number,phase:number,sign:number,
  }
  return {rx,ry,rz,y,scaleY,scaleXZ};
 }
+
+/** Cinematographer's palette: independent colours for the source, sky, reflected
+ * ground and opposing fill. Existing four-light rig; only the key casts a shadow.
+ * Warm/cool separation is deliberately restrained to retain the painted tile colours. */
+export type CinematicRig=Readonly<{
+ name:string;keyTint:number;skyTint:number;groundTint:number;fillTint:number;
+ fill:readonly [number,number,number];rim:readonly [number,number,number];
+ keyScale:number;fillScale:number;rimScale:number;exposureScale:number;
+}>;
+export const CINEMATIC_RIGS:readonly CinematicRig[]=[
+ {name:'honey-and-sage',keyTint:0xffe6bc,skyTint:0xd5e7db,groundTint:0x817b66,fillTint:0xc2ddea,fill:[7,6,2],rim:[5,6,-8],keyScale:1.04,fillScale:.98,rimScale:1.12,exposureScale:1.01},
+ {name:'canopy-and-jade',keyTint:0xf2f5d1,skyTint:0xc7e4dc,groundTint:0x66765e,fillTint:0xb8dfdc,fill:[7,5,-2],rim:[4,7,-9],keyScale:1.00,fillScale:1.04,rimScale:1.16,exposureScale:1.00},
+ {name:'pearl-and-tide',keyTint:0xf4eee1,skyTint:0xc4e2f5,groundTint:0x75848b,fillTint:0xd0e7f2,fill:[8,7,-4],rim:[2,8,-9],keyScale:.97,fillScale:1.08,rimScale:1.13,exposureScale:1.00},
+ {name:'copper-and-violet',keyTint:0xffd0a1,skyTint:0xd0c8dc,groundTint:0x88715e,fillTint:0xbecde9,fill:[7,6,2],rim:[7,5,-7],keyScale:1.02,fillScale:1.03,rimScale:1.06,exposureScale:1.00},
+ {name:'porcelain-and-mist',keyTint:0xe9efff,skyTint:0xd8e4ed,groundTint:0x7d8b8d,fillTint:0xd1e0f3,fill:[7,8,-2],rim:[1,9,-7],keyScale:.98,fillScale:1.06,rimScale:1.08,exposureScale:1.01},
+ {name:'ember-and-steel',keyTint:0xffc49a,skyTint:0xbfc6db,groundTint:0x80675e,fillTint:0xbacbe8,fill:[8,6,3],rim:[5,5,-8],keyScale:1.00,fillScale:1.06,rimScale:1.10,exposureScale:1.00},
+ {name:'moon-and-lavender',keyTint:0xd6e5ff,skyTint:0xc2c9e8,groundTint:0x676e87,fillTint:0xd4cbea,fill:[-7,6,3],rim:[-7,7,8],keyScale:1.01,fillScale:1.08,rimScale:1.12,exposureScale:1.02},
+ {name:'starlight-and-champagne',keyTint:0xffebc7,skyTint:0xd6e7ed,groundTint:0x7e8d85,fillTint:0xcde1f5,fill:[8,6,-2],rim:[6,8,7],keyScale:1.03,fillScale:1.02,rimScale:1.12,exposureScale:1.01}
+];
+export function cinematicRigForRound(round:number){return CINEMATIC_RIGS[Math.max(0,Math.min(7,Math.floor(Number.isFinite(round)?round:1)-1))];}
