@@ -374,3 +374,28 @@ export function botanicalMesh(profile:BotanicalProfile){
  }
  return {positions,pigments,triangles:positions.length/9};
 }
+
+/** Rooted, low-amplitude ambient motion. One scene clock, no game RNG.
+ * The upper column of each instance matrix bends without moving its root. */
+export type DioramaWind=Readonly<{name:string;tree:number;plant:number;rate:number;angle:number;ornament:number}>;
+export const DIORAMA_WINDS:readonly DioramaWind[]=[
+ {name:'meadow-breeze',tree:.018,plant:.105,rate:.82,angle:.35,ornament:.12},
+ {name:'garden-whisper',tree:.014,plant:.085,rate:.67,angle:1.10,ornament:.10},
+ {name:'marsh-drift',tree:.022,plant:.135,rate:.58,angle:2.20,ornament:.09},
+ {name:'autumn-breeze',tree:.027,plant:.15,rate:.92,angle:-.55,ornament:.13},
+ {name:'highland-air',tree:.023,plant:.095,rate:.74,angle:2.65,ornament:.08},
+ {name:'cinder-stillness',tree:.004,plant:0,rate:.48,angle:.90,ornament:.09},
+ {name:'lunar-whisper',tree:.009,plant:.06,rate:.43,angle:-1.25,ornament:.16},
+ {name:'stellar-breath',tree:.012,plant:.08,rate:.56,angle:.20,ornament:.18}
+];
+export function dioramaWindForRound(round:number){return DIORAMA_WINDS[Math.max(0,Math.min(7,Math.floor(Number.isFinite(round)?round:1)-1))];}
+export function dioramaWindPose(profile:DioramaWind,time:number,phase:number,plant=false,reduced=false){
+ if(reduced)return {x:0,z:0};
+ const t=(Number.isFinite(time)?time:0)*profile.rate,p=Number.isFinite(phase)?phase:0,amp=plant?profile.plant:profile.tree;
+ if(amp===0)return {x:0,z:0};
+ const s=amp*(.67*Math.sin(t+p)+.33*Math.sin(t*.47-p*.6));
+ return {x:s*Math.cos(profile.angle),z:s*Math.sin(profile.angle)};
+}
+export function dioramaOrnament(profile:DioramaWind,time:number,reduced=false){
+ return reduced?0:profile.ornament*Math.sin((Number.isFinite(time)?time:0)*profile.rate*.72);
+}

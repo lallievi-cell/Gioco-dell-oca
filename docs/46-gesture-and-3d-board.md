@@ -204,3 +204,6 @@ Eight handcrafted chapter vistas: sun gate, emerald pergola, silver pavilion, am
 
 ## Alpha 0.45.0 — Living Worlds II
 Authored botanical silhouettes and face pigments for each chapter, using the existing instanced understory batch. Reserve number plaques during planting, keep the same density ceilings, preserve route and gameplay. No extra light, texture or draw batch. Test finite geometry and clearance. Visual acceptance pending.
+
+## Alpha 0.45.1 — Living Worlds III
+Subtle rooted tree and understory wind, eight authored profiles, one animated scenic ornament at most. Existing idle atmosphere clock, no extra scheduler; reduced motion static, modal/turn/book/camera pause. One extra draw for the ornament, no extra lights or textures. Static idle shadows retained for budget. Unit and integration markers, native visual acceptance open.

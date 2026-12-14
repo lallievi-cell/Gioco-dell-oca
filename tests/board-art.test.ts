@@ -177,3 +177,15 @@ test('eight botanical prototypes have finite coloured triangles and a bounded fo
 test('botanical layout reserves the actual number plaque positions on both routes',()=>{
  for(const mirror of [false,true])for(let round=1;round<=8;round++){const points=routePoints(mirror),route=routeSamples(points),labels=numberPlaques(points),sites=scenicSites(route,round),p=vegetationLayout(route,sites,biomeForRound(round),labels);assert.ok(p.trees.length>10&&p.understory.length>0);for(const q of [...p.trees,...p.understory])assert.ok(labels.every(l=>Math.hypot(q.x-l.x,q.y-l.y)>=q.radius+7));}
 });
+
+import {DIORAMA_WINDS,dioramaWindForRound,dioramaWindPose,dioramaOrnament} from '../src/ui/board-art.ts';
+test('eight gentle rooted wind profiles have bounded continuous motion and reduced-motion rest',()=>{
+ assert.equal(DIORAMA_WINDS.length,8);assert.equal(new Set(DIORAMA_WINDS.map(p=>p.name)).size,8);
+ for(let round=1;round<=8;round++){const p=dioramaWindForRound(round);assert.equal(p,DIORAMA_WINDS[round-1]);assert.ok(p.tree<=.03&&p.plant<=.15&&p.ornament<=.18&&p.rate<=1);
+  for(const plant of [false,true])for(const phase of [-5,0,3]){let last=dioramaWindPose(p,0,phase,plant);for(let i=1;i<=200;i++){const t=i*.08,v=dioramaWindPose(p,t,phase,plant);assert.ok(Math.hypot(v.x,v.z)<=(plant?p.plant:p.tree)+1e-10);assert.ok(Math.hypot(v.x-last.x,v.z-last.z)<.02);last=v;assert.ok(Math.abs(dioramaOrnament(p,t))<=p.ornament);}
+   assert.deepEqual(dioramaWindPose(p,1,phase,plant,true),{x:0,z:0});}
+  assert.equal(dioramaOrnament(p,99,true),0);
+ }
+ assert.equal(dioramaWindForRound(NaN),DIORAMA_WINDS[0]);assert.equal(dioramaWindForRound(999),DIORAMA_WINDS[7]);
+ assert.deepEqual(dioramaWindPose(dioramaWindForRound(6),0,0,true),{x:0,z:0});
+});
