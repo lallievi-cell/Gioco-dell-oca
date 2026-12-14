@@ -719,3 +719,10 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 .inspect-miniature-plate img{width:66px;height:66px;object-fit:contain;filter:drop-shadow(0 2px 2px #34251944)}
 .inspect-painted-tile{border:1px solid #b29460;box-shadow:0 2px 5px #34251955}
 @media(max-height:700px){.codex-illustration{width:130px}.inspect-miniature-plate img{width:48px;height:48px}}
+
+/* Encounter captions reflect the actual engine event, not generic teleport labels. */
+.motion-stage[data-cue=well] .motion-label,.motion-stage[data-cue=bridge] .motion-label{color:#d5faff;border-color:#94cbd9}
+.motion-stage[data-cue=maze] .motion-label{color:#e1f7c3;border-color:#b0d98a}
+.motion-stage[data-cue=prison] .motion-label{color:#ffd7b4;border-color:#df9b6c}
+.motion-stage[data-cue=inn] .motion-label{color:#ffe8b7;border-color:#d7ad71}
+.motion-stage[data-cue=skeleton] .motion-label{color:#e8e1ff;border-color:#b5aedf}
