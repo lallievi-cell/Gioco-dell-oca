@@ -25,3 +25,11 @@ test('purchases, selection redraws, dice and real chapter turns do not replay sc
 });
 
 test('terminal screen enters once, not when reopening its details',()=>{const ending={...base,screen:'ending'} as const;assert.equal(screenTransition(base,ending),'ending-enter');assert.equal(screenTransition(ending,ending),'none');});
+
+import {mayRetainBoard} from '../src/ui/screen-transition.ts';
+test('informational folios distinguish new entry and actual page changes without replay on identical redraw',()=>{
+ const route={...base,overlay:'folio',page:'route:6'} as const,other={...route,page:'route:7'};
+ assert.equal(screenTransition(base,route),'folio-open');assert.equal(screenTransition(route,other),'folio-page');assert.equal(screenTransition(route,route),'none');assert.equal(screenTransition(other,base),'board-return');
+ assert.ok(mayRetainBoard(base,route));assert.ok(mayRetainBoard(route,other));assert.ok(mayRetainBoard(other,base));
+ assert.equal(mayRetainBoard(base,base),false);assert.equal(mayRetainBoard(route,{...base,overlay:'dice'}),false);assert.equal(mayRetainBoard(route,{...base,screen:'market'}),false);assert.equal(mayRetainBoard(route,{...base,overlay:'other'}),false);
+});

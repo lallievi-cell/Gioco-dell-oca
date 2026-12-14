@@ -1242,3 +1242,13 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 .royal-hud[data-codex-panels] .inventory-ledger :is(.rack-empty,.relic-chip){max-width:none;min-height:38px;height:38px;border-radius:6px}
 .royal-hud[data-codex-panels] .inventory-ledger-note{margin:0;color:#dfcda8;font:11px/1.35 system-ui}
 @media(orientation:landscape) and (max-height:500px){.shell .panel[data-codex-panel]{max-height:100%;padding:8px 12px}.shell .panel[data-codex-panel] h2{top:-8px;font-size:19px}.royal-hud[data-codex-panels] .hud-inventory .inventory-ledger{width:min(270px,calc(100vw - 20px))}}
+
+/* Continuity: only the ink rule or new illustration animates. Never move a
+   panel, block a button, fade the 3D canvas or introduce a transition timer. */
+.folio-ink-rule{position:absolute;left:0;right:0;bottom:-1px;height:2px;pointer-events:none;background:linear-gradient(90deg,transparent,#ab874f,transparent);transform-origin:left center;opacity:0}
+@media(prefers-reduced-motion:no-preference){
+ .shell[data-screen-transition=folio-open] .folio-ink-rule,.shell[data-screen-transition=folio-page] .folio-ink-rule{animation:folio-ink-sweep .32s ease-out both}
+ .shell[data-screen-transition=folio-open] .panel[data-codex-panel] .cell-inspect>img,.shell[data-screen-transition=folio-page] .panel[data-codex-panel=route] .cell-inspect>img{animation:seamless-plate .20s ease-out both}
+ .shell[data-screen-transition=folio-open] .panel[data-codex-panel=odds] .odds-overview{animation:seamless-ink .22s ease-out both}
+ @keyframes folio-ink-sweep{0%{opacity:0;transform:scaleX(.2)}45%{opacity:.9}100%{opacity:0;transform:scaleX(1)}}
+}

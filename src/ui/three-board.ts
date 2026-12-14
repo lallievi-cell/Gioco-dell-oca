@@ -978,6 +978,20 @@ export function reattachForModal(wrap:HTMLElement,svg:SVGSVGElement,stage:TurnCa
  else if(stage==='prep'){turnPose=NEUTRAL_TURN_CAMERA;observer?.observe(wrap);const shell=wrap.closest('.immersive-shell');for(const el of shell?.querySelectorAll('.hud-top,.hud-bottom')??[])observer?.observe(el);updateCamera(true);}
  return true;
 }
+/** Informational panels must never rebuild the same scene merely because the DOM
+ * shell changed. Exact SVG contents and data attributes are the conservative guard. */
+export function reattachForReading(wrap:HTMLElement,svg:SVGSVGElement){
+ if(!host||!source||!renderer||!scene||!camera||!pawn||animating||leafTurning||turnStage!=='prep'||renderer.getContext().isContextLost())return false;
+ if(source.innerHTML!==svg.innerHTML)return false;
+ const oldData=Object.entries(source.dataset),newData=Object.entries(svg.dataset);
+ if(oldData.length!==newData.length||oldData.some(([k,v])=>svg.dataset[k]!==v))return false;
+ if(wrap.dataset.camera!==cameraMode)return false;
+ const old=host;observer?.disconnect();stopCamera();touches.clear();dragged=false;
+ for(const [key,value] of Object.entries(old.dataset))if(value!==undefined)wrap.dataset[key]=value;
+ host=wrap;source=svg;wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';wrap.dataset.readingHandoff='retained';
+ observer?.observe(wrap);const shell=wrap.closest('.immersive-shell');for(const el of shell?.querySelectorAll('.hud-top,.hud-bottom')??[])observer?.observe(el);
+ lastRenderAudit=-Infinity;publishOrbit();size();return true;
+}
 export function captureArrival(position:number){
  if(!camera||!source||!host||reducedMotion||turnStage!=='journey')return;
  arrivalHandoff={camera:camera.clone(),identity:{round:source.getAttribute('data-round')??'',mirror:source.getAttribute('data-mirror')??'',mode:cameraMode,position}};
@@ -998,7 +1012,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
    });
   }
   if(stamp!==revision||!wrap.isConnected)return;
-  host=wrap;source=svg;scene=new T.Scene();reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;const round=Number(svg.getAttribute('data-round')),art=artForRound(round),weather=atmosphereForRound(round),lighting=lightingForRound(round),rig=cinematicRigForRound(round),finish=finishForRound(round),surface=atelierSurfaceForRound(round);scene.background=new T.Color(art.sky);scene.environment=environment?.texture??null;scene.environmentIntensity=lighting.environment;renderer.toneMappingExposure=lighting.exposure*rig.exposureScale;
+  host=wrap;source=svg;wrap.dataset.readingHandoff='fresh';scene=new T.Scene();reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;const round=Number(svg.getAttribute('data-round')),art=artForRound(round),weather=atmosphereForRound(round),lighting=lightingForRound(round),rig=cinematicRigForRound(round),finish=finishForRound(round),surface=atelierSurfaceForRound(round);scene.background=new T.Color(art.sky);scene.environment=environment?.texture??null;scene.environmentIntensity=lighting.environment;renderer.toneMappingExposure=lighting.exposure*rig.exposureScale;
   camera=new T.OrthographicCamera(-7.3,7.3,5.5,-5.5,.1,80);camera.position.set(0,15,8);camera.lookAt(0,0,0);
   scene.add(new T.HemisphereLight(rig.skyTint,rig.groundTint,lighting.hemisphere));
   const key=new T.DirectionalLight(rig.keyTint,lighting.keyPower*rig.keyScale);key.position.set(...lighting.key);key.castShadow=true;key.shadow.mapSize.set(1024,1024);shadowKey=key;setBookShadowBounds();key.shadow.normalBias=.012;key.shadow.bias=-.00012;key.shadow.radius=lighting.shadowRadius;scene.add(key);
