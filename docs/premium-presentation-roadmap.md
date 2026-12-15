@@ -22,3 +22,7 @@ Baseline 0.49.6 engine, Pages, HD/Ultra startup and eight-world audit passed; mo
 
 ## 01B — Tactical command hierarchy (0.49.8)
 Differentiate empty, incomplete, ready and locked command states using the existing tray and selection meter; distinguish primary roll from secondary reroll; show actionable partial selection text and retain the engine's exact blocking reason. Keep focus visible, all face values, action IDs, existing layout footprint and HD/Ultra unchanged. Browser audit covers empty and ready command states. CI and real-device visual review pending.
+
+## 02A — Illuminated Codex design system (0.49.9)
+Centralize brass, forest leather, paper, ink, radius and focus tokens. Apply explicit command roles to home, pawn, gameplay, market and endings; unify informational folio surfaces. Reuse existing raster material assets and preserve semantic controls, dimensions, disabled states and renderer settings. Audit markers on home, play and route folio. No new asset or GPU cost asserted; actual visual review and CI pending. Next: 02B typographic hierarchy and icon consistency, then authored world identities.
+CI observation: 0.49.7 layout 320x568 and 844x390 passed; 390x844 blocked at Chromium dependency installation (Microsoft apt repository HTTP 403). 0.49.8 engine and Pages passed; remaining mobile checks pending at inspection.

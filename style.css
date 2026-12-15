@@ -1482,3 +1482,37 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 .royal-hud .hud-bottom[data-command-state] .preview-summary .engraved-utility:not(:disabled){background:#23372c;border-color:#998a614d;color:#e4d7b6}
 .royal-hud .hud-bottom[data-command-state] .tray .die:focus-visible{outline:2px solid #fff0b7;outline-offset:-3px}
 .royal-hud .hud-bottom[data-command-state] .rollbar button:focus-visible{outline:2px solid #fff0b7;outline-offset:-3px}
+
+/* 02A — Illuminated Codex. Shared material tokens across authored screens.
+   No dimensions, layout, animation, GPU layers or hit areas are changed. */
+.shell[data-design-system=illuminated-codex-v1]{
+ --codex-brass-light:#f5dc9e;--codex-brass-mid:#d0a45f;--codex-brass-edge:#e9c88d;--codex-brass-ink:#342619;
+ --codex-green-top:#354c3c;--codex-green-bottom:#172c24;--codex-green-ink:#f4e3bf;--codex-green-edge:#a58d626f;
+ --codex-paper-top:#f8eed8;--codex-paper-bottom:#e6d3ac;--codex-paper-ink:#392f25;--codex-paper-edge:#aa8d58;
+ --codex-radius:7px;--codex-focus:#ffdf91;--codex-paper-focus:#315c45;
+ --codex-brass-finish:linear-gradient(112deg,#9b713a70,var(--codex-brass-light) 46%,#ac814a70),var(--atelier-brass);
+ --codex-green-finish:linear-gradient(150deg,#354c3cf0,#172c24f5),var(--atelier-leather);
+}
+.shell[data-design-system][data-interface-assets] button[data-codex-command=primary]:not(:disabled){
+ background-image:var(--codex-brass-finish);background-size:100% 100%,100% 100%;background-repeat:no-repeat;
+ color:var(--codex-brass-ink);border-color:var(--codex-brass-edge);border-radius:var(--codex-radius);
+ box-shadow:inset 0 1px 0 #fff0c8b3,inset 0 -2px 0 #805b345c,0 2px 4px #0005;text-shadow:none;
+}
+.shell[data-design-system][data-interface-assets] button[data-codex-command=secondary]:not(:disabled):not(.hud-explore[aria-pressed=true]){
+ background-image:var(--codex-green-finish);background-size:100% 100%,64px 64px;background-repeat:no-repeat,repeat;
+ color:var(--codex-green-ink);border-color:var(--codex-green-edge);border-radius:var(--codex-radius);
+ box-shadow:inset 0 1px 0 #e4c99524,inset 0 -1px 0 #091d1550;text-shadow:none;
+}
+.shell[data-design-system] button[data-codex-command]:focus-visible{outline:2px solid var(--codex-focus);outline-offset:1px}
+.shell[data-design-system] button[data-codex-command]:disabled{cursor:default}
+.shell[data-design-system] .panel[data-codex-surface=paper]{
+ --folio-paper:var(--codex-paper-top);--folio-ink:var(--codex-paper-ink);
+ background:linear-gradient(148deg,var(--codex-paper-top),var(--codex-paper-bottom));border-color:var(--codex-paper-edge);
+ box-shadow:inset 0 0 0 2px #fff3d578,inset 0 0 0 3px #ad8c4a24,0 12px 38px #09110dc9;
+}
+.shell[data-design-system] .panel[data-codex-surface=paper] h2{color:#354d3b;border-bottom-color:#a98d595e}
+.shell[data-design-system] .panel[data-codex-surface=paper] .codex-close{background:linear-gradient(145deg,var(--codex-green-top),var(--codex-green-bottom));color:var(--codex-green-ink);border-color:var(--codex-paper-edge);border-radius:var(--codex-radius)}
+.shell[data-design-system] .panel[data-codex-surface=paper] :is(button,summary,select):focus-visible{outline-color:var(--codex-paper-focus)}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .shell[data-design-system] button[data-codex-command]:not(:disabled):hover{filter:brightness(1.06)}
+}

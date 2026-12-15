@@ -31,20 +31,21 @@ try{
  const board=page.locator('.playable-board');
  const ready=()=>page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-renderer')==='three-webgl',{},{timeout:30000});
  await page.goto('http://127.0.0.1:4175/');await page.locator('.cover-art').waitFor();
- await check('home',['.home-actions','.home-footer']);
+ assert.equal(await page.locator('.shell').getAttribute('data-design-system'),'illuminated-codex-v1');
+ assert.ok(await page.locator('.home-actions [data-codex-command=primary]').count()>0);await check('home',['.home-actions','.home-footer']);
  await page.evaluate(async()=>{const {newRun}=await import('./src/engine/run.js'),{save}=await import('./src/persist/save.js');save(localStorage,newRun('player-layout-audit'));});
  await load();await ready();assert.equal(await page.locator('.immersive-shell').getAttribute('data-player-audit'),'adaptive-layout-v1');
  assert.equal(await page.locator('.stats').getAttribute('data-goal-state'),'pending');
  assert.match(await page.locator('.hud-goal-label').textContent(),/^Mancano /);
  assert.equal(await page.locator('.hud-goal .progress').getAttribute('aria-valuenow'),'0');
- assert.equal(await page.locator('.hud-bottom').getAttribute('data-command-state'),'empty');assert.ok(await act('roll').isDisabled());assert.equal(await act('blow').getAttribute('data-command-role'),'secondary');
+ assert.equal(await page.locator('.hud-bottom').getAttribute('data-command-state'),'empty');assert.ok(await act('roll').isDisabled());assert.equal(await act('roll').getAttribute('data-codex-command'),'primary');assert.equal(await act('blow').getAttribute('data-command-role'),'secondary');
  await check('prep',['.hud-top','.hud-bottom','.playable-board','.hud-camera-dock','.tray .die','.rollbar button','.hud-goal','.hud-score-values']);
  const geometry=await board.evaluate(b=>{const r=b.getBoundingClientRect(),s=b.closest('.shell'),t=s.querySelector('.hud-top').getBoundingClientRect(),d=s.querySelector('.hud-bottom').getBoundingClientRect();return {board:r.toJSON(),top:t.toJSON(),bottom:d.toJSON()};});
  if(height>width){assert.ok(Math.abs(geometry.board.top-geometry.top.bottom)<2&&Math.abs(geometry.board.bottom-geometry.bottom.top)<2);assert.ok(geometry.board.height>=100);}
  else assert.ok(geometry.bottom.left-geometry.top.right>=width*.30,'landscape central scene too narrow');
  await act('hud-explore').click();await check('explore',['.playable-board','.hud-explore','.hud-camera-dock']);await act('hud-explore').click();
  await page.locator('.hud-inventory summary').click();await check('inventory',['.inventory-ledger','.rack-slots']);await page.locator('.hud-inventory summary').click();
- await act('inspect-cell').click();await page.locator('#inspect-position').selectOption('6');await check('route',['.panel','.codex-route-nav','.codex-close']);await act('inspect-next').click();assert.equal(await page.locator('#inspect-position').inputValue(),'7');await act('close-cell').click();
+ await act('inspect-cell').click();await page.locator('#inspect-position').selectOption('6');assert.equal(await page.locator('.panel[data-codex-panel=route]').getAttribute('data-codex-surface'),'paper');await check('route',['.panel','.codex-route-nav','.codex-close']);await act('inspect-next').click();assert.equal(await page.locator('#inspect-position').inputValue(),'7');await act('close-cell').click();
  await page.locator('.tray .die').first().click();await ready();assert.equal(await page.locator('.hud-bottom').getAttribute('data-command-state'),'ready');assert.equal(await page.locator('.dice-selection-meter').getAttribute('data-state'),'ready');assert.equal(await act('roll').getAttribute('data-command-role'),'primary');assert.equal(await act('roll').isDisabled(),false);await check('selected',['.dice-selection-meter','.tray .die','.rollbar button']);await act('odds').click();assert.equal(await page.locator('.tactical-forecast').getAttribute('data-tactical-forecast'),'checkpoint-v1');await check('odds',['.panel','.codex-close']);await act('close-odds').click();
  await act('roll').click();await check('grip',['.panel','.throw-pad','.throw-actions button']);await act('cancel-throw').click();assert.equal(await page.locator('.hud-bottom').evaluate(el=>el.inert),false);
  await page.evaluate(async()=>{const {newRun,startRoll}=await import('./src/engine/run.js'),{save}=await import('./src/persist/save.js');const r=newRun('player-adjust-audit'),id=r.bag.tray[0];save(localStorage,startRoll({...r,talismans:['T07'],bag:{...r.bag,dice:{...r.bag.dice,[id]:{...r.bag.dice[id],faces:[3,3,3,3,3,3]}}}},[id]));});
