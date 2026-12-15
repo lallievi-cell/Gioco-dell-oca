@@ -235,3 +235,25 @@ export function mountDice(host:HTMLElement,dice:readonly VisualDie[],animate:boo
  inner=mountWebGL(host,dice,animate,done,onImpact,gesture,interactive);
  return {dispose(){disposed=true;inner?.dispose();},skip(){inner?.skip();},hold(input){currentHold=input;inner?.hold(input);},snapshot(){return inner?.snapshot()??[];},launch(results,g,play,complete,collision){if(disposed||!inner||!sameDice(dice,results))return false;dice=results;gesture=g;animate=play;interactive=false;onDone=complete;onImpact=collision;return inner.launch(results,g,play,done,collision);}};
 }
+
+/** Dice in the atlas's existing scene; no canvas, renderer or independent lighting rig. */
+export type AtlasDiceField={root:THREE.Group;valid:()=>boolean;draw:()=>void;dispose:()=>void};
+export function mountAtlasDice(host:HTMLElement,field:AtlasDiceField,dice:readonly VisualDie[],animate:boolean,onDone:()=>void,onImpact:(hit:DiceImpact)=>void,gesture?:ThrowGesture,interactive=false):DiceSceneHandle{
+ let disposed=false,ended=false,raf=0,pending:AbortController|null=null,sim:Throw|null=null;
+ const groups=dice.map(makeDie);groups.forEach(g=>field.root.add(g));let held=heldPoses(dice.map(d=>d.id),null),release=dice.map(d=>gesture?.held?.find(p=>p.id===d.id));
+ host.dataset.diceRenderer='three-webgl';host.dataset.diceArt='atelier-v2';host.dataset.diceSpace='atlas-world-v1';
+ const draw=()=>{if(field.valid())field.draw();};
+ function dispose(){if(disposed)return;disposed=true;pending?.abort();cancelAnimationFrame(raf);field.dispose();}
+ function hold(input:HoldInput|null){if(disposed||!interactive)return;held=heldPoses(dice.map(d=>d.id),input);groups.forEach((g,i)=>{g.position.set(...held[i].position);g.quaternion.set(...held[i].quaternion);});host.dataset.grabbed=String(!!input);host.dataset.heldPose=JSON.stringify(held.map(p=>p.position));cancelAnimationFrame(raf);raf=requestAnimationFrame(draw);}
+ function frame(f:number){if(!sim)return;groups.forEach((g,i)=>{const pose=playbackPose(sim!,i,f,release[i]);g.position.copy(pose.position);g.quaternion.copy(pose.quaternion);});}
+ function final(){if(disposed||ended)return;ended=true;pending?.abort();cancelAnimationFrame(raf);delete host.dataset.physicsPending;if(sim){const poses=sim.frames.at(-1)!;groups.forEach((g,i)=>{g.position.set(...poses[i].position);g.quaternion.set(...poses[i].quaternion).multiply(sim!.offsets[i]);});}else groups.forEach((g,i)=>{g.position.set((i-(groups.length-1)/2)*1.65,.5,0);g.quaternion.copy(restingQuaternion(dice[i].index));});host.dataset.topIndices=groups.map(g=>topIndex(g.quaternion)).join(',');host.dataset.diceSettled='true';draw();onDone();}
+ function launch(results:readonly VisualDie[],g:ThrowGesture|undefined,play:boolean,done:()=>void,impact:(hit:DiceImpact)=>void){
+  if(disposed||!field.valid()||!sameDice(dice,results))return false;pending?.abort();cancelAnimationFrame(raf);const ordered=results.map(d=>groups[dice.findIndex(x=>x.id===d.id)]);groups.splice(0,groups.length,...ordered);dice=results;interactive=false;ended=false;sim=null;onDone=done;onImpact=impact;gesture=g;release=dice.map(d=>gesture?.held?.find(p=>p.id===d.id));host.dataset.grabbed='false';delete host.dataset.diceSettled;delete host.dataset.topIndices;if(g?.held)host.dataset.launchFrom=JSON.stringify(g.held.map(p=>p.position));
+  if(!play){final();return true;}const task=new AbortController();pending=task;host.dataset.physicsPending='true';const seed=dice.reduce((s,d)=>s+d.id.split('').reduce((n,c)=>n+c.charCodeAt(0),0)*17+d.index*113,9137);
+  void calculateThrow(dice.map(d=>d.index),seed,g,task.signal).then(result=>{if(disposed||ended||task.signal.aborted||pending!==task)return;pending=null;delete host.dataset.physicsPending;sim=result;if(!sim){host.dataset.physicsRecovery='static';final();return;}const start=performance.now();let prior=0,lastHit=-100;frame(0);draw();
+   const tick=(now:number)=>{if(disposed||ended)return;if(!field.valid()){host.dataset.diceRenderer='fallback';final();return;}const f=playbackFraction(now,start,1900);frame(f);const hit=impactBetween(sim!,prior,f);prior=f;if(hit&&now-lastHit>65){lastHit=now;onImpact(hit);}draw();if(f>=1)final();else raf=requestAnimationFrame(tick);};raf=requestAnimationFrame(tick);
+  });return true;
+ }
+ if(interactive){hold(null);draw();onDone();}else launch(dice,gesture,animate,onDone,onImpact);
+ return {dispose,skip:()=>{if(!interactive)final();},hold,snapshot:()=>held,launch};
+}

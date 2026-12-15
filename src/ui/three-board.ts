@@ -1278,6 +1278,34 @@ export function captureArrival(position:number){
  if(!camera||!source||!host||reducedMotion||turnStage!=='journey')return;
  arrivalHandoff={camera:camera.clone(),identity:{round:source.getAttribute('data-round')??'',mirror:source.getAttribute('data-mirror')??'',mode:cameraMode,position}};
 }
+/** Shared WebGL roll field: a temporary parchment leaf laid across the central atlas.
+ * Fold only intersecting decorative pieces; restore exact visibility and matrices on exit. */
+export function mountDiceField(){
+ if(!scene||!worldStage||!camera||!renderer||!host||renderer.getContext().isContextLost())return null;
+ const owner=scene,stamp=revision,root=new T.Group(),scale=.80,baseY=.42;
+ root.position.set(0,baseY,0);root.scale.setScalar(scale);owner.add(root);
+ const paper=mat(0xe4cda0,0,.91),gold=mat(0xb39458,.55,.44);
+ const sheet=mesh(new RoundedBoxGeometry(7.86,.13,5.02,2,.055),paper,0,-.065,0);sheet.castShadow=false;root.add(sheet);
+ for(const x of [-3.76,3.76])box(root,gold,.035,.012,4.7,x,.007,0);
+ for(const z of [-2.32,2.32])box(root,gold,7.54,.012,.035,0,.007,z);
+ const hidden:{o:T.Object3D;visible:boolean}[]=[],instances:{o:T.InstancedMesh;data:Float32Array}[]=[];
+ const bounds=new T.Box3(new T.Vector3(-3.25,-1,-2.14),new T.Vector3(3.25,8,2.14)),matrix=new T.Matrix4(),point=new T.Vector3();
+ worldStage.updateMatrixWorld(true);
+ for(const o of worldStage.children){
+  if(o.userData.popKind==='folio'||!o.visible)continue;
+  if(o instanceof T.InstancedMesh){
+   const data=Float32Array.from(o.instanceMatrix.array);let changed=false;
+   for(let i=0;i<o.count;i++){o.getMatrixAt(i,matrix);point.setFromMatrixPosition(matrix).applyMatrix4(o.matrixWorld);if(Math.abs(point.x)<3.8&&Math.abs(point.z)<2.7){matrix.elements[13]-=100;o.setMatrixAt(i,matrix);changed=true;}}
+   if(changed){instances.push({o,data});o.instanceMatrix.needsUpdate=true;}
+  }else if(new T.Box3().setFromObject(o).intersectsBox(bounds)){hidden.push({o,visible:o.visible});o.visible=false;}
+ }
+ const saved=camera.clone();const shot=targetCamera();if(shot){const wide=cameraFrame(host.clientWidth,host.clientHeight,0,0,'overview',0,0,orbitPreset('overview'));Object.assign(shot,zoomedProjection(wide,1.32),{zoom:1.32});shot.position.set(0,14,9);shot.lookAt(0,.35,0);camera.copy(shot);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);}
+ host.dataset.diceField='atlas-leaf-v1';host.dataset.diceFieldFolded=String(hidden.length+instances.length);let disposed=false,lastShadow=-Infinity;
+ return {root,valid:()=>!disposed&&stamp===revision&&!!renderer&&!renderer.getContext().isContextLost(),draw(){if(disposed||stamp!==revision||!renderer)return;const now=performance.now();if(now-lastShadow>=85){lastShadow=now;renderer.shadowMap.needsUpdate=true;}draw();},dispose(){if(disposed)return;disposed=true;owner.remove(root);
+  const geos=new Set<T.BufferGeometry>(),mats=new Set<T.Material>(),textures=new Set<T.Texture>();root.traverse(o=>{if(o instanceof T.Mesh){geos.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){mats.add(m);for(const v of Object.values(m))if(v instanceof T.Texture)textures.add(v);}}});textures.forEach(t=>t.dispose());mats.forEach(m=>m.dispose());geos.forEach(g=>g.dispose());
+  if(stamp!==revision)return;for(const h of hidden)h.o.visible=h.visible;for(const i of instances){i.o.instanceMatrix.array.set(i.data);i.o.instanceMatrix.needsUpdate=true;}if(camera){camera.copy(saved);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);}if(host){delete host.dataset.diceField;delete host.dataset.diceFieldFolded;}if(renderer)renderer.shadowMap.needsUpdate=true;draw();
+ }};
+}
 export function markDiceResult(){if(turnStage==='roll'){turnStage='result';if(host)host.dataset.turnCamera='result';}}
 /** Retire only the current WebGL owner. A delayed loss from a retired canvas
  * must never destroy the replacement renderer. Rebuild at the selected quality. */
