@@ -1,3 +1,4 @@
+import {DICE_FIELD} from './dice-field-layout.ts';
 import {Quaternion,Vector3,Euler} from 'three';
 import {World,Body,Box,Vec3,Material as ContactMaterial} from 'cannon-es';
 import type {Material} from '../engine/bag.ts';
@@ -38,9 +39,10 @@ function attempt(count:number,seed:number,gesture?:ThrowGesture,materials?:reado
  world.solver.iterations=materials?22:18;
  const floorMaterial=materials?new ContactMaterial({...FOLIO_CONTACT}):undefined,edgeMaterial=materials?new ContactMaterial({...EDGE_CONTACT}):undefined;
  const fixed=(x:number,y:number,z:number,a:number,b:number,c:number,material?:ContactMaterial)=>{const body=new Body({mass:0,shape:new Box(new Vec3(a,b,c)),position:new Vec3(x,y,z),material});world.addBody(body);};
- fixed(0,-.12,0,3.8,.12,2.4,floorMaterial);
- for(const x of [-3.88,3.88])fixed(x,1,0,.08,1.3,2.5,edgeMaterial);
- for(const z of [-2.48,2.48])fixed(0,1,z,3.9,1.3,.08,edgeMaterial);
+ const {halfX,halfZ,wall,wallHeight}=DICE_FIELD;
+ fixed(0,-.12,0,halfX,.12,halfZ,floorMaterial);
+ for(const x of [-(halfX+wall),halfX+wall])fixed(x,1,0,wall,wallHeight,halfZ+.1,edgeMaterial);
+ for(const z of [-(halfZ+wall),halfZ+wall])fixed(0,1,z,halfX+.1,wallHeight,wall,edgeMaterial);
  let state=seed>>>0;
  const rnd=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
  const bodies=Array.from({length:count},(_,i)=>{

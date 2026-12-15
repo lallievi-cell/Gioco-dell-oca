@@ -1,3 +1,4 @@
+import {DICE_FIELD,obstructsDiceField} from './dice-field-layout.ts';
 import {contactHalo} from './dice-feedback.ts';
 import {diceCameraPose,blendDiceCamera,type DiceCameraPose,type DiceCameraPoint} from './dice-camera.ts';
 import {ROLL_LEAF,paintRollLeaf} from './roll-leaf.ts';
@@ -440,7 +441,7 @@ document.addEventListener('visibilitychange',()=>perfAudit.interrupt());
 export function startPerformanceAudit(){perfAudit.reset();perfSnapshot={};perfBegun=performance.now();perfRecoveries=0;perfRecording=true;perfLastUI=-Infinity;requestDraw();}
 export function finishPerformanceAudit(){perfRecording=false;host?.querySelector('.perf-indicator')?.remove();return performanceReport();}
 export function performanceReport(){
- const phases=perfAudit.summary(),lines=['SPIRALE 63 · Alpha 0.52.7','Diagnostica locale · '+Math.round((performance.now()-perfBegun)/1000)+' s',...Object.entries(perfSnapshot).map(([k,v])=>k+': '+v),'Ripristini WebGL: '+perfRecoveries,'','Cadenza dei render (non FPS del display); CPU = tempo JS + invio comandi, non tempo GPU.','Riposo: aggiornamento intenzionalmente limitato. Intervalli >1 s e pause esclusi.'];
+ const phases=perfAudit.summary(),lines=['SPIRALE 63 · Alpha 0.52.8','Diagnostica locale · '+Math.round((performance.now()-perfBegun)/1000)+' s',...Object.entries(perfSnapshot).map(([k,v])=>k+': '+v),'Ripristini WebGL: '+perfRecoveries,'','Cadenza dei render (non FPS del display); CPU = tempo JS + invio comandi, non tempo GPU.','Riposo: aggiornamento intenzionalmente limitato. Intervalli >1 s e pause esclusi.'];
  const names:Record<RenderPhase,string>={idle:'Riposo',camera:'Telecamera',journey:'Movimento',book:'Libro',grip:'Presa dadi',roll:'Rotolamento dadi',result:'Risultato dadi',update:'Aggiornamenti'};
  for(const p of phases)lines.push(names[p.phase]+': '+p.frames+' render; '+p.intervalSamples+' intervalli; Hz '+(p.renderHz??'n/d')+'; p95 intervallo '+(p.p95IntervalMs??'n/d')+' ms; CPU media '+(p.cpuMeanMs??'n/d')+' ms; CPU p95 '+(p.cpuP95Ms??'n/d')+' ms');
  return lines.join('\n');
@@ -1291,26 +1292,39 @@ export function captureArrival(position:number){
 export function mountDiceField(){
  if(!scene||!worldStage||!camera||!renderer||!host||renderer.getContext().isContextLost())return null;
  diceFieldClose?.();stopCamera();cancelAnimationFrame(orbitRaf);orbitRaf=0;touches.clear();dragged=false;
- const owner=scene,stamp=revision,root=new T.Group(),scale=ROLL_LEAF.scale,baseY=.42;
+ const owner=scene,stamp=revision,root=new T.Group(),scale=DICE_FIELD.scale,baseY=DICE_FIELD.baseY;
  root.position.set(0,baseY,0);root.scale.setScalar(scale);owner.add(root);
  const round=Number(source?.dataset.round??1),identity=identityForRound(round),paper=mat(new T.Color(identity.edge).getHex(),0,.93);
- const sheet=mesh(new RoundedBoxGeometry(ROLL_LEAF.width,.075,ROLL_LEAF.depth,2,.028),paper,0,-.043,0);sheet.castShadow=false;root.add(sheet);
+ const sheet=mesh(new RoundedBoxGeometry(ROLL_LEAF.width,.075,ROLL_LEAF.depth,2,.028),paper,0,-.043,0);sheet.castShadow=true;root.add(sheet);
  const c=document.createElement('canvas');c.width=ROLL_LEAF.widthPx;c.height=ROLL_LEAF.heightPx;paintRollLeaf(c.getContext('2d')!,round);
  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=profile().anisotropy;
  const page=mesh(new T.PlaneGeometry(ROLL_LEAF.width-.025,ROLL_LEAF.depth-.025),new T.MeshStandardMaterial({map,roughness:.94,metalness:0}),0,0,0);page.rotation.x=-Math.PI/2;page.castShadow=false;page.receiveShadow=true;root.add(page);
  const contactRing=new T.Mesh(new T.RingGeometry(.19,.235,32),new T.MeshBasicMaterial({color:0xd9ae5c,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide}));contactRing.rotation.x=-Math.PI/2;contactRing.position.y=.006;contactRing.visible=false;root.add(contactRing);let contactAt=-Infinity,contactStrength=0;
  host.dataset.rollLeafArt='illuminated-parchment-v2';host.dataset.rollLeafPixels=c.width+'x'+c.height;host.dataset.rollLeafMotif=identity.motif;
  const hidden:{o:T.Object3D;visible:boolean}[]=[],instances:{o:T.InstancedMesh;data:Float32Array}[]=[];
- const bounds=new T.Box3(new T.Vector3(-3.25,-1,-2.14),new T.Vector3(3.25,8,2.14)),matrix=new T.Matrix4(),point=new T.Vector3();
+ const matrix=new T.Matrix4(),worldMatrix=new T.Matrix4(),bounds=new T.Box3(),partBounds=new T.Box3();
+ let foldedInstances=0,preservedLow=0;
  worldStage.updateMatrixWorld(true);
+ // Bounds are derived from actual visible geometry, not from invisible picking
+ // proxies or a whole road batch. Preserve all low relief and off-field objects.
  for(const o of worldStage.children){
-  if(o.userData.popKind==='folio'||!o.visible)continue;
+  if(o.userData.popKind==='folio'||!o.visible||o instanceof T.Points)continue;
   if(o instanceof T.InstancedMesh){
+   if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();const local=o.geometry.boundingBox;if(!local)continue;
    const data=Float32Array.from(o.instanceMatrix.array);let changed=false;
-   for(let i=0;i<o.count;i++){o.getMatrixAt(i,matrix);point.setFromMatrixPosition(matrix).applyMatrix4(o.matrixWorld);if(Math.abs(point.x)<3.8&&Math.abs(point.z)<2.7){matrix.elements[13]-=100;o.setMatrixAt(i,matrix);changed=true;}}
+   for(let i=0;i<o.count;i++){
+    o.getMatrixAt(i,matrix);worldMatrix.multiplyMatrices(o.matrixWorld,matrix);bounds.copy(local).applyMatrix4(worldMatrix);
+    if(obstructsDiceField(bounds)){matrix.elements[13]-=100;o.setMatrixAt(i,matrix);changed=true;foldedInstances++;}
+    else if(bounds.max.y<=baseY-.012)preservedLow++;
+   }
    if(changed){instances.push({o,data});o.instanceMatrix.needsUpdate=true;}
-  }else if(new T.Box3().setFromObject(o).intersectsBox(bounds)){hidden.push({o,visible:o.visible});o.visible=false;}
+  }else{
+   bounds.makeEmpty();o.traverseVisible(node=>{if(node instanceof T.Mesh&&!(node instanceof T.InstancedMesh)){if(!node.geometry.boundingBox)node.geometry.computeBoundingBox();if(node.geometry.boundingBox)bounds.union(partBounds.copy(node.geometry.boundingBox).applyMatrix4(node.matrixWorld));}});
+   if(!bounds.isEmpty()&&obstructsDiceField(bounds)){hidden.push({o,visible:o.visible});o.visible=false;}
+  }
  }
+ host.dataset.diceFieldMask='visible-bounds-v2';host.dataset.diceFieldInstances=String(foldedInstances);host.dataset.diceFieldLowPreserved=String(preservedLow);delete host.dataset.diceFieldRestored;
+ renderer.shadowMap.needsUpdate=true;
  const saved=camera.clone();let shot:DiceCameraPose|null=null,subjects:DiceCameraPoint[]=[],rollProgress=0,shotTime=-1,viewW=0,viewH=0;
  function reframe(){if(!camera||!renderer||!host||!host.isConnected)return;const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight),aspect=w/h;
  if(viewW!==w||viewH!==h){viewW=w;viewH=h;const actual=renderer.getSize(sizeProbe);if(actual.x!==w||actual.y!==h)renderer.setSize(w,h,false);host.dataset.diceViewport=w+'x'+h;shot=null;}
@@ -1318,13 +1332,13 @@ export function mountDiceField(){
  const halfH=shot.halfH,halfW=halfH*aspect;Object.assign(camera,{left:-halfW,right:halfW,top:halfH,bottom:-halfH,zoom:1});const distance=16.2;camera.position.set(shot.x,shot.y+Math.sin(shot.pitch)*distance,shot.z+Math.cos(shot.pitch)*distance);camera.lookAt(shot.x,shot.y,shot.z);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);host.dataset.diceField='atlas-leaf-v1';host.dataset.diceCamera='subject-fit-v1';host.dataset.diceCameraBeat=rollProgress===0?'grip':rollProgress<.65?'follow':rollProgress<1?'reveal':'result';host.dataset.diceCameraExtent=halfH.toFixed(3);
  }
  diceFieldReframe=reframe;reframe();
- host.dataset.diceField='atlas-leaf-v1';host.dataset.diceFieldFolded=String(hidden.length+instances.length);let disposed=false,lastShadow=-Infinity;
- const field={root,valid:()=>!disposed&&stamp===revision&&!!renderer&&!renderer.getContext().isContextLost(),track(points:readonly DiceCameraPoint[],progress:number,settled=false){if(disposed||stamp!==revision)return;subjects=points.map(p=>({x:p.x*scale,y:baseY+p.y*scale,z:p.z*scale}));rollProgress=progress;if(settled){contactRing.visible=false;contactAt=-Infinity;}reframe();},impact(hit:{strength:number;point?:readonly [number,number,number]}){if(disposed||reducedMotion||!hit.point||hit.strength<.23)return;contactRing.position.set(T.MathUtils.clamp(hit.point[0],-3.5,3.5),.008,T.MathUtils.clamp(hit.point[2],-2.1,2.1));contactAt=performance.now();contactStrength=hit.strength;contactRing.visible=true;if(host)host.dataset.diceContact='local-ring-v1';},draw(){if(disposed||stamp!==revision||!renderer)return;const now=performance.now();if(contactRing.visible){const pulse=contactHalo(contactStrength,now-contactAt);contactRing.material.opacity=pulse.opacity;contactRing.scale.setScalar(pulse.scale);if(pulse.done)contactRing.visible=false;}if(now-lastShadow>=85){lastShadow=now;renderer.shadowMap.needsUpdate=true;}draw();},dispose(){if(disposed)return;disposed=true;if(diceFieldClose===field.dispose){diceFieldClose=null;diceFieldReframe=null;}owner.remove(root);
+ host.dataset.diceField='atlas-leaf-v1';host.dataset.diceFieldFolded=String(hidden.length+instances.length);let disposed=false;
+ const field={root,valid:()=>!disposed&&stamp===revision&&!!renderer&&!renderer.getContext().isContextLost(),track(points:readonly DiceCameraPoint[],progress:number,settled=false){if(disposed||stamp!==revision)return;subjects=points.map(p=>({x:p.x*scale,y:baseY+p.y*scale,z:p.z*scale}));rollProgress=progress;if(settled){contactRing.visible=false;contactAt=-Infinity;}reframe();},impact(hit:{strength:number;point?:readonly [number,number,number]}){if(disposed||reducedMotion||!hit.point||hit.strength<.23)return;contactRing.position.set(T.MathUtils.clamp(hit.point[0],-3.5,3.5),.008,T.MathUtils.clamp(hit.point[2],-2.1,2.1));contactAt=performance.now();contactStrength=hit.strength;contactRing.visible=true;if(host)host.dataset.diceContact='local-ring-v1';},draw(){if(disposed||stamp!==revision||!renderer)return;const now=performance.now();if(contactRing.visible){const pulse=contactHalo(contactStrength,now-contactAt);contactRing.material.opacity=pulse.opacity;contactRing.scale.setScalar(pulse.scale);if(pulse.done)contactRing.visible=false;}draw();},dispose(){if(disposed)return;disposed=true;if(diceFieldClose===field.dispose){diceFieldClose=null;diceFieldReframe=null;}owner.remove(root);
   const geos=new Set<T.BufferGeometry>(),mats=new Set<T.Material>(),textures=new Set<T.Texture>();root.traverse(o=>{if(o instanceof T.Mesh){geos.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){mats.add(m);for(const v of Object.values(m))if(v instanceof T.Texture)textures.add(v);}}});textures.forEach(t=>t.dispose());mats.forEach(m=>m.dispose());geos.forEach(g=>g.dispose());
-  if(stamp!==revision)return;for(const h of hidden)h.o.visible=h.visible;for(const i of instances){i.o.instanceMatrix.array.set(i.data);i.o.instanceMatrix.needsUpdate=true;}if(camera){camera.copy(saved);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);}if(host){delete host.dataset.diceField;delete host.dataset.diceFieldFolded;delete host.dataset.rollLeafArt;delete host.dataset.rollLeafPixels;delete host.dataset.rollLeafMotif;delete host.dataset.diceCamera;delete host.dataset.diceCameraBeat;delete host.dataset.diceCameraExtent;delete host.dataset.diceContact;delete host.dataset.diceViewport;}if(renderer)renderer.shadowMap.needsUpdate=true;draw();
+  if(stamp!==revision)return;for(const h of hidden)h.o.visible=h.visible;for(const i of instances){i.o.instanceMatrix.array.set(i.data);i.o.instanceMatrix.needsUpdate=true;}const restored=hidden.every(h=>h.o.visible===h.visible)&&instances.every(i=>i.data.every((v,n)=>v===i.o.instanceMatrix.array[n]));if(host)host.dataset.diceFieldRestored=String(restored);if(camera){camera.copy(saved);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);}if(host){delete host.dataset.diceField;delete host.dataset.diceFieldFolded;delete host.dataset.rollLeafArt;delete host.dataset.rollLeafPixels;delete host.dataset.rollLeafMotif;delete host.dataset.diceCamera;delete host.dataset.diceCameraBeat;delete host.dataset.diceCameraExtent;delete host.dataset.diceContact;delete host.dataset.diceViewport;delete host.dataset.diceFieldMask;delete host.dataset.diceFieldInstances;delete host.dataset.diceFieldLowPreserved;}if(renderer)renderer.shadowMap.needsUpdate=true;draw();
  }};diceFieldClose=field.dispose;return field;
 }
-export function diceFieldPointer(clientX:number,clientY:number,bounded=true){if(!diceFieldReframe||!camera||!host)return null;const rect=host.getBoundingClientRect();if(!rect.width||!rect.height)return null;const ray=new T.Raycaster();ray.setFromCamera(new T.Vector2((clientX-rect.left)/rect.width*2-1,1-(clientY-rect.top)/rect.height*2),camera);const p=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-.42),new T.Vector3());return p?{x:bounded?T.MathUtils.clamp(p.x/3.04,-1,1):p.x/3.04,z:bounded?T.MathUtils.clamp(p.z/1.92,-1,1):p.z/1.92}:null;}
+export function diceFieldPointer(clientX:number,clientY:number,bounded=true){if(!diceFieldReframe||!camera||!host)return null;const rect=host.getBoundingClientRect();if(!rect.width||!rect.height)return null;const ray=new T.Raycaster();ray.setFromCamera(new T.Vector2((clientX-rect.left)/rect.width*2-1,1-(clientY-rect.top)/rect.height*2),camera);const p=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-DICE_FIELD.baseY),new T.Vector3());return p?{x:bounded?T.MathUtils.clamp(p.x/(DICE_FIELD.halfX*DICE_FIELD.scale),-1,1):p.x/(DICE_FIELD.halfX*DICE_FIELD.scale),z:bounded?T.MathUtils.clamp(p.z/(DICE_FIELD.halfZ*DICE_FIELD.scale),-1,1):p.z/(DICE_FIELD.halfZ*DICE_FIELD.scale)}:null;}
 export function markDiceResult(){if(turnStage==='roll'){turnStage='result';if(host)host.dataset.turnCamera='result';}}
 /** Retire only the current WebGL owner. A delayed loss from a retired canvas
  * must never destroy the replacement renderer. Rebuild at the selected quality. */

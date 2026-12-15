@@ -1,3 +1,4 @@
+import {DICE_FIELD,dieContactStyle} from './dice-field-layout.ts';
 import {RollClock} from './roll-clock.ts';
 import {atlasPlaybackDuration} from './dice-material-physics.ts';
 import {DiceGripMotion} from './dice-grip.ts';
@@ -10,7 +11,7 @@ import type {ThrowGesture,HoldInput,HeldPose} from './throw-gesture.ts';
 export type VisualDie={id:string;faces:readonly Face[];index:number;material:Material};
 export type DiceSceneHandle={dispose:()=>void;skip:()=>void;hold:(input:HoldInput|null)=>void;snapshot:()=>readonly HeldPose[];launch:(results:readonly VisualDie[],gesture:ThrowGesture|undefined,animate:boolean,done:()=>void,impact:(hit:DiceImpact)=>void)=>boolean};
 const emptyHandle=(dispose:()=>void):DiceSceneHandle=>({dispose,skip:()=>{},hold:()=>{},snapshot:()=>[],launch:()=>false});
-function createDiceWorker(){return new Worker(new URL('./dice-worker.js?v=0527',import.meta.url),{type:'module'});}
+function createDiceWorker(){return new Worker(new URL('./dice-worker.js?v=0528',import.meta.url),{type:'module'});}
 /** Physics work never runs on the UI thread, even after WebGL loss. */
 function calculateThrow(indices:readonly number[],seed:number,gesture:ThrowGesture|undefined,signal:AbortSignal,materials?:readonly Material[],prepared?:Worker|null):Promise<Throw|null>{
  return new Promise(resolve=>{
@@ -86,7 +87,7 @@ function makeDie(d:VisualDie,detail=false,pool?:DieResourcePool){
  const geometry=(key:string,build:()=>THREE.BufferGeometry)=>{const hit=pool?.geometries.get(key);if(hit)return hit;const next=build();pool?.geometries.set(key,next);return next;};
  const p=palettes[d.material],group=new THREE.Group(),map=texture('body:'+d.material,()=>materialTexture(d.material,detail));if(detail)map.anisotropy=4;
  const glossy=d.material==='glass'||d.material==='jade',metal=d.material==='brass'||d.material==='lead';
- const mesh=new THREE.Mesh(geometry(d.material==='lead'?'lead':'standard',()=>new RoundedBoxGeometry(1,1,1,detail?5:4,d.material==='lead'?.075:.11)),new THREE.MeshPhysicalMaterial({color:p.body,metalness:p.metal,roughness:p.rough,map,bumpMap:glossy?null:map,bumpScale:d.material==='wood'?.015:.006,clearcoat:glossy?.85:metal?.26:.18,clearcoatRoughness:glossy?.15:.31,envMapIntensity:metal?1.45:glossy?1.2:.68}));mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
+ const mesh=new THREE.Mesh(geometry(d.material==='lead'?'lead':'standard',()=>new RoundedBoxGeometry(1,1,1,detail?5:4,d.material==='lead'?.075:.11)),new THREE.MeshPhysicalMaterial({color:p.body,metalness:p.metal,roughness:p.rough,map,bumpMap:glossy?null:map,bumpScale:d.material==='wood'?.015:.006,clearcoat:glossy?.85:metal?.26:.18,clearcoatRoughness:glossy?.15:.31,envMapIntensity:metal?1.45:glossy?1.2:.68}));mesh.castShadow=!pool;mesh.receiveShadow=true;group.add(mesh);
  for(let i=0;i<6;i++){
   const n=new THREE.Vector3(...NORMALS[i]);const plate=new THREE.Mesh(geometry('plate',()=>new THREE.PlaneGeometry(.79,.79)),new THREE.MeshBasicMaterial({map:texture('face:'+d.material+':'+String(d.faces[i]),()=>engraving(d.faces[i],d.material,detail)),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));
   plate.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),n);plate.position.copy(n.multiplyScalar(.501));group.add(plate);
@@ -249,9 +250,17 @@ export function mountAtlasDice(host:HTMLElement,field:AtlasDiceField,dice:readon
  let disposed=false,ended=false,raf=0,pending:AbortController|null=null,sim:Throw|null=null;
  const pool:DieResourcePool={textures:new Map(),geometries:new Map()};let warmWorker:Worker|null=null;
  const groups=dice.map(d=>makeDie(d,true,pool));groups.forEach(g=>field.root.add(g));const grip=new DiceGripMotion(dice);
+ // One shared radial texture and geometry. No per-frame shadow-map rerender or
+ // stale cast shadow on fast dice; the parchment still receives static world shadows.
+ const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=128;
+ const sc=shadowCanvas.getContext('2d')!,gradient=sc.createRadialGradient(64,64,5,64,64,64);gradient.addColorStop(0,'#2b211b');gradient.addColorStop(.45,'#2b211bc0');gradient.addColorStop(1,'#2b211b00');sc.fillStyle=gradient;sc.fillRect(0,0,128,128);
+ const shadowMap=new THREE.CanvasTexture(shadowCanvas);shadowMap.colorSpace=THREE.SRGBColorSpace;
+ const shadowGeo=new THREE.PlaneGeometry(1,1),shadows=new Map<THREE.Group,THREE.Mesh<THREE.PlaneGeometry,THREE.MeshBasicMaterial>>();
+ for(const group of groups){const shadow=new THREE.Mesh(shadowGeo,new THREE.MeshBasicMaterial({map:shadowMap,transparent:true,opacity:.4,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));shadow.rotation.x=-Math.PI/2;shadow.renderOrder=1;field.root.add(shadow);shadows.set(group,shadow);}
+ host.dataset.diceShadow='continuous-contact-v1';
  host.dataset.diceUniqueTextures=String(pool.textures.size);host.dataset.diceUniqueGeometries=String(pool.geometries.size);let gripFrame=0,gripLast=-1;let release=dice.map(d=>gesture?.held?.find(p=>p.id===d.id));
  host.dataset.diceRenderer='three-webgl';host.dataset.diceArt='atelier-v2';host.dataset.diceSpace='atlas-world-v1';host.dataset.diceFinish='engraved-material-v3';host.dataset.diceFacePixels='512';host.dataset.gripPhysics='material-inertia-v1';
- const draw=()=>{if(field.valid())field.draw();};
+ const draw=()=>{if(!field.valid())return;for(const group of groups){const shadow=shadows.get(group)!,p=group.position,s=dieContactStyle(p.y,group.quaternion);shadow.position.set(p.x+s.offset,.003,p.z-s.offset*.48);shadow.scale.set(s.size,s.size*.88,1);shadow.material.opacity=s.opacity;shadow.visible=Math.abs(p.x)<DICE_FIELD.halfX+.1&&Math.abs(p.z)<DICE_FIELD.halfZ+.1;}field.draw();};
  function stopGrip(){cancelAnimationFrame(gripFrame);gripFrame=0;gripLast=-1;}
  function releaseWarm(){warmWorker?.terminate();warmWorker=null;}
  function dispose(){if(disposed)return;disposed=true;releaseWarm();pending?.abort();cancelAnimationFrame(raf);stopGrip();field.dispose();}

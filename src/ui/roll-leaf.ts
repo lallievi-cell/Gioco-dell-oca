@@ -1,6 +1,7 @@
+import {DICE_FIELD,collisionInk} from './dice-field-layout.ts';
 import {identityForRound,engraveChapter} from './chapter-identity.ts';
 /** The ink remains on the surface; the worker's rigid-body floor stays flat. */
-export const ROLL_LEAF={width:7.86,depth:5.02,scale:.80,widthPx:1024,heightPx:656,margin:36} as const;
+export const ROLL_LEAF={width:DICE_FIELD.leafWidth,depth:DICE_FIELD.leafDepth,scale:DICE_FIELD.scale,widthPx:1024,heightPx:656,margin:36} as const;
 export function rollLeafLayout(round:number){
  const identity=identityForRound(round),w=ROLL_LEAF.widthPx,h=ROLL_LEAF.heightPx;
  return {identity,w,h,corners:[[49,49],[w-49,49],[49,h-49],[w-49,h-49]] as const,seed:1973+Math.max(1,Math.min(8,Math.floor(Number.isFinite(round)?round:1)))*107};
@@ -13,7 +14,7 @@ export function paintRollLeaf(ctx:CanvasRenderingContext2D,round:number){
  for(let i=0;i<11500;i++){const x=random()*w,y=random()*h;ctx.fillStyle=i%3?'#76542a0d':'#fffaf020';ctx.fillRect(x,y,.6+random()*2.2,.35+random()*.8);}
  for(let i=0;i<35;i++){const x=random()*w,y=random()*h,r=18+random()*85,g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'#8e65310b');g.addColorStop(1,'#8e653100');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,2*r,2*r);}
  // Two gold rules, tiny manuscript flourishes and an almost invisible chapter watermark.
- ctx.strokeStyle=identity.metal;ctx.globalAlpha=.78;ctx.lineWidth=2;ctx.strokeRect(21,21,w-42,h-42);ctx.globalAlpha=.45;ctx.lineWidth=.9;ctx.strokeRect(29,29,w-58,h-58);
+ ctx.strokeStyle=identity.metal;ctx.globalAlpha=.78;ctx.lineWidth=2;const edge=collisionInk(w,h);ctx.strokeRect(edge.x,edge.y,w-2*edge.x,h-2*edge.y);ctx.globalAlpha=.45;ctx.lineWidth=.9;ctx.strokeRect(29,29,w-58,h-58);
  for(const [x,y] of corners){ctx.save();ctx.translate(x,y);ctx.scale(2.5,2.5);ctx.strokeStyle=identity.ink;ctx.lineWidth=.65;ctx.globalAlpha=.72;engraveChapter(ctx,identity.motif);ctx.restore();}
  ctx.save();ctx.translate(w/2,h/2);ctx.scale(16,16);ctx.globalAlpha=.075;ctx.strokeStyle=identity.ink;ctx.lineWidth=.42;engraveChapter(ctx,identity.motif);ctx.restore();
  ctx.globalAlpha=.42;ctx.strokeStyle=identity.metal;ctx.lineWidth=1;for(const x of [w*.22,w*.78]){ctx.beginPath();ctx.moveTo(x,29);ctx.lineTo(x,35);ctx.stroke();ctx.beginPath();ctx.moveTo(x,h-29);ctx.lineTo(x,h-35);ctx.stroke();}
