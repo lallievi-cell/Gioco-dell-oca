@@ -408,7 +408,7 @@ export const RULE_COPY=[
   "Dal terzo lancio il Mietitore ti insegue: parte dalla casella 1 e avanza di 5 a ogni lancio. Se sei sulla sua casella o dietro di lui, perdi. Attenzione anche ai ritorni e ai teletrasporti.",
   "Ti servono il 25% di punti in più per completare il Giro. Ogni terzo lancio, una delle tue Piume viene disattivata a caso per quel turno.",
   "Ogni secondo lancio perdi i bonus normali del dado singolo e del Doppio. Se il movimento iniziale supera 9, il moltiplicatore finale diminuisce del 25%.",
-  "Nello stesso turno, ogni volta che ti fermi di nuovo su un tipo di casella già incontrato perdi 15 punti base (massimo 90). Grano, Acqua, Fuoco e Pietra contano separatamente, anche con Velo."
+  "Nello stesso lancio, ogni nuovo atterraggio su un Segno già visitato costa 15 punti base (massimo 90). Grano, Acqua, Fuoco e Pietra contano separatamente, anche con Velo."
 ] as const;
 export const PAWN_COPY:Readonly<Record<PawnId,string>>={
   "P01": "Hai 13 lanci a ogni Giro: un tentativo in più rispetto alla maggior parte dei Viandanti.",

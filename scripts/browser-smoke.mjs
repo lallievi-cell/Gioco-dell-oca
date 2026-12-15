@@ -294,6 +294,8 @@ try{
   await page.locator('[data-action="next"]').click();
   assert.ok(await page.locator('.final-encounter').isVisible());
   assert.equal(await page.locator('.encounter-title h2').textContent(),"Mietitore d'Inchiostro");
+  assert.equal(await page.locator('.boss-tactics').getAttribute('data-boss-rule'),'reaper');
+  await page.locator('.boss-tactics summary').click();assert.match(await page.locator('.boss-counter').textContent(),/non neutralizza/);await page.locator('.boss-tactics summary').click();
   assert.equal(await page.locator('.encounter-art:is(img)').count(),art.rules.includes('R17')?1:0);
   const control=await page.locator('.encounter-continue').boundingBox();
   assert.ok(control&&control.y+control.height<=height+1,'encounter control clipped');
