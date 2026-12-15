@@ -32,9 +32,13 @@ export function bossGuide(run:Run,upcoming=false){
  const resolving=!upcoming&&(run.phase==='adjust'||run.phase==='choice');
  const roll=upcoming?1:(run.rollNumber??0)+(resolving?0:1);
  const cloakActive=!upcoming&&!!(resolving?run.pending?.input.talismanBonus?.cloak:run.prepBonus?.cloak)&&cloakEligible(rule);
- const front=threat(rule,roll),after=threat(rule,Math.max(3,roll+1));
+ const pattern=finalPattern(rule,roll,run.bossVersion),front=pattern.frontier,after=threat(rule,Math.max(3,roll+1),run.bossVersion);
  const interval=rule==='chimes'||rule==='brokenSpiral'?3:rule==='judge'?2:null;
- const pulse=interval?{interval,active:roll%interval===0&&!cloakActive,next:Math.ceil(roll/interval)*interval}:null;
+ const due=(n:number)=>rule==='judge'?finalPattern(rule,n,run.bossVersion).judgeNoBase:rule==='brokenSpiral'?finalPattern(rule,n,run.bossVersion).suppress:rule==='chimes'&&n%3===0;
+ const nextPulse=Array.from({length:8},(_,i)=>roll+i).find(due);
+ const pulse=interval&&nextPulse!==undefined?{interval,active:due(roll)&&!cloakActive,next:nextPulse}:null;
+ const act=pattern.act;
+ const judgeAct=rule==='judge'&&act!==null?{number:act,limit:pattern.judgeLimit,next:act===1?6:null}:null;
  const installed=Object.keys(run.seals).map(Number).filter(p=>standardCell(run,p));
  const disabled=rule==='blackWax'&&!cloakActive?installed.filter(p=>p%2===0):[];
  const alerts:string[]=[];
@@ -45,7 +49,7 @@ export function bossGuide(run:Run,upcoming=false){
  if(rule==='brokenSpiral')alerts.push('Piume equipaggiate: '+run.feathers.length+'. Il Mantello evita la soppressione del lancio, non riduce la soglia.');
  if(rule==='inquisitor'&&!upcoming&&run.previousMovement!==null)alerts.push('Movimento da non ripetere: '+run.previousMovement+'.');
  if(rule==='reaper')alerts.push(front===null?'Prima frontiera al lancio 3: casella 1.':'Prossima frontiera: '+front+'. Margine attuale: '+(run.position-front)+' caselle.');
- return {rule,tier:info.tier,plan:t.plan,warning:t.warning,cloak:cloakEligible(rule),cloakActive,cloakOwned:(run.talismans??[]).includes('T11'),roll,pulse,front,after,alerts};
+ return {rule,tier:info.tier,plan:judgeAct?'Alterna precisione e progressione. Il limite cambia al sesto lancio: usa i risultati più alti prima del cambio, se conviene.':t.plan,warning:judgeAct?'Atto I: al terzo lancio niente bonus base Mira/Doppio; oltre 11 il fattore è ×0,75. Atto II dal sesto: lanci pari senza bonus base, oltre 8 fattore ×0,75.':t.warning,judgeAct,cloak:cloakEligible(rule),cloakActive,cloakOwned:(run.talismans??[]).includes('T11'),roll,pulse,front,after,alerts};
 }
 
 /** A compact turn-specific cue, not another permanent HUD row. */
@@ -54,6 +58,7 @@ export function bossCue(run:Run){
  const g=bossGuide(run);if(!g||g.tier==='Lieve')return null;
  if(g.cloakActive)return {text:'Protetto',tone:'safe'} as const;
  if(g.rule==='reaper'){const margin=g.front===null?null:run.position-g.front;return {text:g.front===null?'Insegue dal 3°':margin!==null&&margin<=0?'Pericolo immediato':'Margine '+margin,tone:margin!==null&&margin<=5?'danger':'watch'} as const;}
+ if(g.judgeAct)return {text:'Atto '+(g.judgeAct.number===1?'I':'II')+' · '+(g.pulse?.active?'Malus':'≤'+g.judgeAct.limit),tone:g.pulse?.active?'danger':'watch'} as const;
  if(g.pulse)return {text:g.pulse.active?'Malus ora':'Malus al '+g.pulse.next+'°',tone:g.pulse.active?'danger':'watch'} as const;
  if(g.rule==='inquisitor'&&run.previousMovement!==null)return {text:'Evita '+run.previousMovement,tone:'watch'} as const;
  return null;
@@ -67,5 +72,5 @@ export function finalTimeline(run:Run,upcoming=false){
  const start=upcoming?1:(run.rollNumber??0)+(run.phase==='adjust'||run.phase==='choice'?0:1);
  return Array.from({length:6},(_,i)=>{const roll=start+i,p=finalPattern(rule,roll,run.bossVersion);
  const text=rule==='reaper'?(p.frontier===null?'Inattivo':'≤ '+p.frontier):rule==='brokenSpiral'?(p.suppress?'Piuma spenta':'—'):rule==='judge'?(p.judgeNoBase?'No bonus':'Bonus base'):'−'+p.repeatCost+' P';
- return {roll,text,danger:rule==='reaper'?p.frontier!==null:rule==='brokenSpiral'?p.suppress:rule==='judge'?p.judgeNoBase:true};});
+ return {roll,text,act:p.act,limit:rule==='judge'?p.judgeLimit:null,danger:rule==='reaper'?p.frontier!==null:rule==='brokenSpiral'?p.suppress:rule==='judge'?p.judgeNoBase:true};});
 }

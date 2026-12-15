@@ -148,7 +148,7 @@ export function schedule(seed:string):readonly Rule[]{
  const mild=group('Lieve'),boss=group('Boss'),final=group('Finale');
  return ['none',mild[0],mild[1],boss[0],mild[2],boss[1],boss[2],final[0]];
 }
-export type BossVersion='two-act-v1';
+export type BossVersion='two-act-v1'|'judge-act-v1';
 export const FINAL_RULES=['reaper','brokenSpiral','judge','lastPrint'] as const;
 export type FinalRule=typeof FINAL_RULES[number];
 export function threat(rule:Rule,roll:number,version?:BossVersion){
@@ -158,7 +158,7 @@ export function threat(rule:Rule,roll:number,version?:BossVersion){
 /** Experimental two-act curve. Existing runs use exactly the legacy rules.
  * The sixth roll starts Act II; no random phase change or hidden information. */
 export function finalPattern(rule:Rule,roll:number,version?:BossVersion){
- const experimental=version==='two-act-v1'&&FINAL_RULES.some(x=>x===rule),late=roll>=6;
+ const experimental=(version==='two-act-v1'&&FINAL_RULES.some(x=>x===rule))||(version==='judge-act-v1'&&rule==='judge'),late=roll>=6;
  return {act:experimental?(late?2:1):null,
   frontier:threat(rule,roll,version),
   suppress:rule==='brokenSpiral'&&(experimental?(late?roll%2===0:roll===4):roll%3===0),
