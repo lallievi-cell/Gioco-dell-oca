@@ -90,9 +90,9 @@ test('pop-up orchestration reveals route in order and restores exact endpoints',
  assert.equal(popupTimeline(.7).pawn,0);
 });
 
-import {livingPose} from '../src/ui/board-art.ts';
+import {livingPose,landmarkResponds} from '../src/ui/board-art.ts';
 test('living miniatures keep bounded poses and gates open around opposite pivots',()=>{
- for(const kind of ['goose-head','goose-wing','torch','well-ripple','inn-sign','skull','gate'] as const){
+ for(const kind of ['goose-head','goose-wing','torch','well-ripple','inn-sign','skull','gate','well-crank','maze-compass','prison-lock'] as const){
   const rest=livingPose(kind,12,2,1,-1,false,true);assert.deepEqual(rest,{rx:0,ry:0,rz:0,y:0,scaleY:1,scaleXZ:1});
   for(let i=0;i<100;i++){const p=livingPose(kind,i*.11,1,-1,i*.01,false);assert.ok(Object.values(p).every(Number.isFinite));assert.ok(Math.abs(p.rx)<.4&&Math.abs(p.ry)<=1.04&&Math.abs(p.rz)<.3&&p.scaleY>.6&&p.scaleY<1.3&&p.scaleXZ>.35&&p.scaleXZ<1.2);}
  }
@@ -223,4 +223,14 @@ test('eight compositions preserve actual clearings and every route coordinate wh
   assert.ok(composed.trees.some((p,i)=>p.scale<base.trees[i].scale));
  }
  assert.equal(compositionForRound(NaN),CHAPTER_COMPOSITIONS[0]);assert.equal(compositionForRound(999),CHAPTER_COMPOSITIONS[7]);
+});
+
+test('specific landmark mechanisms react only to the appropriate arrival and settle back to rest',()=>{
+ const pairs=[['well-crank','well'],['well-ripple','well'],['inn-sign','inn'],['prison-lock','prison'],['torch','prison'],['maze-compass','maze']] as const;
+ for(const [kind,cue] of pairs){
+  assert.equal(landmarkResponds(kind,cue),true);assert.equal(landmarkResponds(kind,'step'),false);assert.equal(landmarkResponds(kind,'goose'),false);
+  assert.notDeepEqual(livingPose(kind,0,0,1,.21,false),livingPose(kind,0,0,1,-1,false));
+  assert.deepEqual(livingPose(kind,0,0,1,.85,false),livingPose(kind,0,0,1,-1,false));
+  assert.deepEqual(livingPose(kind,0,0,1,.21,false,true),livingPose(kind,0,0,1,-1,false,true));
+ }
 });
