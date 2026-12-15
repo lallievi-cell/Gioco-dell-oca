@@ -34,7 +34,10 @@ try{
  await check('home',['.home-actions','.home-footer']);
  await page.evaluate(async()=>{const {newRun}=await import('./src/engine/run.js'),{save}=await import('./src/persist/save.js');save(localStorage,newRun('player-layout-audit'));});
  await load();await ready();assert.equal(await page.locator('.immersive-shell').getAttribute('data-player-audit'),'adaptive-layout-v1');
- await check('prep',['.hud-top','.hud-bottom','.playable-board','.hud-camera-dock','.tray .die','.rollbar button']);
+ assert.equal(await page.locator('.stats').getAttribute('data-goal-state'),'pending');
+ assert.match(await page.locator('.hud-goal-label').textContent(),/^Mancano /);
+ assert.equal(await page.locator('.hud-goal .progress').getAttribute('aria-valuenow'),'0');
+ await check('prep',['.hud-top','.hud-bottom','.playable-board','.hud-camera-dock','.tray .die','.rollbar button','.hud-goal','.hud-score-values']);
  const geometry=await board.evaluate(b=>{const r=b.getBoundingClientRect(),s=b.closest('.shell'),t=s.querySelector('.hud-top').getBoundingClientRect(),d=s.querySelector('.hud-bottom').getBoundingClientRect();return {board:r.toJSON(),top:t.toJSON(),bottom:d.toJSON()};});
  if(height>width){assert.ok(Math.abs(geometry.board.top-geometry.top.bottom)<2&&Math.abs(geometry.board.bottom-geometry.bottom.top)<2);assert.ok(geometry.board.height>=100);}
  else assert.ok(geometry.bottom.left-geometry.top.right>=width*.30,'landscape central scene too narrow');
@@ -59,6 +62,8 @@ try{
  await load();await ready();assert.equal(await page.locator('.boss-cue').textContent(),'Malus ora');await act('show-encounter').click();await page.locator('.boss-tactics summary').click();await act('boss-cloak').click();await ready();assert.equal(await page.locator('.boss-cue').textContent(),'Protetto');const protectedRun=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');const r=load(localStorage);return {cloak:r.prepBonus.cloak,talismans:r.talismans,roll:r.rollNumber};});assert.deepEqual(protectedRun,{cloak:true,talismans:[],roll:2});await check('boss-protected',['.hud-top','.boss-cue','.hud-bottom']);
  await page.evaluate(async()=>{const {newRun}=await import('./src/engine/run.js'),{save}=await import('./src/persist/save.js');const r={...newRun('player-judge','P01',0,'gradual','guided-v1','galeotto-v1','judge-act-v1'),rule:'judge',rollNumber:5};save(localStorage,r);});
  await load();await ready();assert.match(await page.locator('.boss-cue').textContent(),/Atto II/);await act('show-encounter').click();await page.locator('.boss-tactics summary').click();assert.equal(await page.locator('.boss-act').getAttribute('data-act'),'2');assert.match(await page.locator('.boss-act').textContent(),/oltre 8/);assert.equal(await page.locator('.boss-beat').count(),6);await check('judge-act-two',['.encounter-continue','.encounter-panel']);await act('close-encounter').click();
+ await page.evaluate(async()=>{const {newRun}=await import('./src/engine/run.js'),{save}=await import('./src/persist/save.js');const r=newRun('player-goal-reached');save(localStorage,{...r,score:600n,target:600n,turns:1,position:40});});
+ await load();await ready();assert.equal(await page.locator('.hud-goal-label').textContent(),'Soglia raggiunta');assert.equal(await page.locator('.stats').getAttribute('data-goal-state'),'reached');assert.equal(await page.locator('.royal-stat-turns').getAttribute('data-launch-state'),'last');assert.equal(await page.locator('.hud-goal .progress').getAttribute('aria-valuenow'),'100');await check('objective-reached',['.hud-top','.hud-goal','.hud-score-values','.royal-stat-turns','.playable-board']);
  await page.evaluate(async()=>{const {newRun}=await import('./src/engine/run.js'),{save}=await import('./src/persist/save.js');const r=newRun('player-audit-ending');save(localStorage,{...r,phase:'lost',round:2,completed:[100n],score:150n,position:40,turns:0});});
  await load();await check('ending',['.epilogue-actions']);
  assert.deepEqual(errors,[]);await page.close();

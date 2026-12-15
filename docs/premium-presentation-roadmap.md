@@ -1,0 +1,21 @@
+# Spirale 63 — Premium presentation roadmap
+Version baseline: Alpha 0.49.6. Maintain a real 3D book, no visible legacy renderer, no save or balance regressions. HD/Ultra unchanged; light only deliberate recovery. Objective is premium presentation, not an asserted AAA rating.
+ 
+| Step | Scope | Acceptance criteria |
+|---|---|---|
+| 01 HUD | Objective/status, selection, contextual commands | Clear goal deficit/reached state, turn urgency, one screen; no board overlap; actual score animation parity. |
+| 02 Design system | Type hierarchy, embossed materials, button states, asset-backed symbols | Shared tokens and repeatable component treatment; consistent contrast and interactions across menus. |
+| 03 Eight worlds | Distinct authored palette, landmarks, environmental storytelling | Eight recognizable chapter identities; review screenshot for each and preserve budget. |
+| 04 3D surfaces | Folio, terrain, miniature detail, labels | Sharp on HD/Ultra; legible route and numbers; no reduced assets to fake speed. |
+| 05 Camera | Framing, route anticipation, motion continuity | No occlusion, arbitrary rotation, disorienting jumps; reduced motion parity. |
+| 06 Dice/game feel | Grip, gesture, physics, impact and result | Gesture maps to roll presentation without changing committed RNG, faces match results. |
+| 07 Encounters | Distinct anticipation, miniature response, FX, captions | Event-specific chronology and skippable recovery; no extra per-object loops. |
+| 08 Market/forge | Relic display, comparison, transaction feedback | All actions visible, compare real cost and synergy, atomic transactions. |
+| 09 Home/pawns | Premium introduction, portraits, difficulty | Clear resume/new/start, unlocked states and true level parameters. |
+| 10 Bosses/endings | Entrances, identity and reward ceremony | Accurate boss cues, unambiguous ending and rewards, no duplicate credit. |
+| 11 Sound | Music, ambience, synchronized impact | User consent, independent volumes, no audio before gesture. |
+| 12 Polish | Cross-device regression, accessibility, profiling | Engine/build/Pages, 320x568/390x844/844x390 layout, 360x640/390x844 browser, high-DPR startup, eight-world audit; real-device visual review. |
+
+## 01A — Objective dashboard (0.49.7)
+Replace duplicate Giro heading with Obiettivo, align score and required target, place deficit or reached text beside existing meter, distinct urgency on final three rolls. Use BigInt exact arithmetic. Reaching threshold does not mean winning. Update meter, label and state with committed reward count-up. No new GPU work, no extra overlay, no game/save changes. Unit tests and layout checks on initial and reached/last-roll states. Next substep 01B: command hierarchy and compact tactical tray after validating 01A. 
+Baseline 0.49.6 engine, Pages, HD/Ultra startup and eight-world audit passed; mobile/layout pending at inspection. 0.49.7 validation pending. Real-device experience still needs manual confirmation.
