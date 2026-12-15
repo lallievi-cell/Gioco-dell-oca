@@ -3,13 +3,14 @@ import {pathToFileURL} from 'node:url';
 import {newTelemetry,recordTurn,recordShop,mergeTelemetry,roundSnapshot} from './balance-telemetry.mjs';
 import {featherSlots} from '../src/engine/pawns.ts';
 import {TARGETS} from '../src/engine/score.ts';
-import {newRun,startRoll,chooseWild,confirmRoll,choose,nextRound,buyFeather,exchangeFeather,buySeal,forge,buyTalisman,useTalisman,selectionLimit,requiredDice,merchandisePrice,sealCost,talismanCapacity,standardCell,startChallenge,pawnOf,buildTurnInput,rollFaceAt,upcomingRule} from '../src/engine/run.ts';
+import {newRun,startRoll,chooseWild,confirmRoll,choose,nextRound,buyFeather,exchangeFeather,buySeal,forge,buyTalisman,useTalisman,selectionLimit,requiredDice,merchandisePrice,sealCost,talismanCapacity,standardCell,startChallenge,pawnOf,buildTurnInput,rollFaceAt,upcomingRule,useBlow} from '../src/engine/run.ts';
 import {resolveTurn} from '../src/engine/turn.ts';
 import {feather,seal,talisman} from '../src/engine/content.ts';
 import {BOARD} from '../src/engine/board.ts';
 import {assertBag} from '../src/engine/bag.ts';
 import {chooseBaro,galeottoChoice} from './pawn-agent.mjs';
 import {finalPattern} from '../src/engine/rules.ts';
+import {chooseBlowCandidate} from './blow-agent.mjs';
 const policies=['baseline','speed','precision','score','mixed'];
 const curves={
  released:null,
@@ -33,9 +34,9 @@ function preview(r,ids,k,faithful=false,indices=null,config={}){
  // R18 suppression is unknown before the roll; use equipped feathers, not hidden RNG.
  const choices=[];let out=resolveTurn(input,choices);while(out.kind==='choice'){choices.push(config.galeottoAware?galeottoChoice(r,out.choice,pickChoice(out.choice,r)):pickChoice(out.choice,r));out=resolveTurn(input,choices);}return out;
 }
-function select(r,policy,config={}){
+function selectionEvaluation(r,policy,config={}){
  const opts=options(r).filter(ids=>!config.faithful||!r.prepBonus?.lock||ids.includes(r.prepBonus.lock.id));if(!opts.length)throw Error('no legal selection for lock');
- if(policy==='baseline')return opts.find(a=>a.length===Math.min(2,selectionLimit(r)))??opts[0];
+ if(policy==='baseline')return {ids:opts.find(a=>a.length===Math.min(2,selectionLimit(r)))??opts[0],value:0};
  let best=opts[0],bestValue=-Infinity;
  for(const ids of opts){
   let value=0;
@@ -56,8 +57,9 @@ function select(r,policy,config={}){
   if(config.exact)value/=samples;
   if(value>bestValue){bestValue=value;best=ids;}
  }
- return best;
+ return {ids:best,value:bestValue};
 }
+function select(r,policy,config={}){return selectionEvaluation(r,policy,config).ids;}
 function shop(r,telemetry,config={}){
  if(config.transformShop)r=config.transformShop(r);
  const before=r;
@@ -98,7 +100,7 @@ export function play(seed,policy,config={}){
  const roundStats=[],equipped=new Set(r.feathers),bosses=[];
  while(!['won','lost'].includes(r.phase)&&commands++<2500){
   const before=r;
-  if(r.phase==='prep'){r=prep(r,config);if(telemetry){telemetry.prepCoinDelta+=r.coins-before.coins;telemetry.talismansUsed+=Math.max(0,(before.talismans??[]).length-(r.talismans??[]).length);}const ids=select(r,policy,config);rolls++;selected+=ids.length;r=startRoll(r,ids);}
+  if(r.phase==='prep'){r=prep(r,config);if(telemetry){telemetry.prepCoinDelta+=r.coins-before.coins;telemetry.talismansUsed+=Math.max(0,(before.talismans??[]).length-(r.talismans??[]).length);}if(config.blowAware&&policy!=='baseline'){const candidate=chooseBlowCandidate(r,x=>selectionEvaluation(x,policy,config).value);if(candidate){const previous=r;r=useBlow(r,[candidate.id]);config.observeBlow?.(previous,r,candidate);}}const ids=select(r,policy,config);rolls++;selected+=ids.length;r=startRoll(r,ids);}
   else if(r.phase==='adjust'){while(r.pending.unresolved.length)r=chooseWild(r,r.pending.unresolved[0],Math.min(6,Math.max(1,63-r.position)));if(config.pawnAware){const beforeBaro=r;r=chooseBaro(r);if(r!==beforeBaro)config.observeBaro?.(beforeBaro,r);}r=confirmRoll(r);}
   else if(r.phase==='choice'){const ordinary=pickChoice(r.choice,r),suggested=config.galeottoAware?galeottoChoice(r,r.choice,ordinary):ordinary;const option=config.chooseEncounter?.(r,suggested)??suggested;config.observeEncounter?.(r,option);r=choose(r,r.choice.id,option);}
   else if(r.phase==='roundWon'){roundStats.push(roundSnapshot(r));bosses.push(r.rule);r=withCurve(shop(r,telemetry,config));if(config.transformRoundStart)r=config.transformRoundStart(r);r.feathers.forEach(id=>equipped.add(id));}
