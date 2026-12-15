@@ -85,7 +85,7 @@ function prep(r){
  }return r;
 }
 export function play(seed,policy,config={}){
- let r=withCurve(config.challenge?startChallenge(seed,config.challenge):newRun(seed,config.pawn??'P01',config.ascension??0,curveName==='released'?'gradual':'legacy')),commands=0,rolls=0,selected=0;
+ let r=withCurve(config.challenge?startChallenge(seed,config.challenge):newRun(seed,config.pawn??'P01',config.ascension??0,curveName==='released'?'gradual':'legacy',config.marketVersion)),commands=0,rolls=0,selected=0;
  const telemetry=config.telemetry?newTelemetry():null;
  const roundStats=[],equipped=new Set(r.feathers),bosses=[];
  while(!['won','lost'].includes(r.phase)&&commands++<2500){

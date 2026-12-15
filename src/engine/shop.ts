@@ -1,9 +1,10 @@
-import {bounded} from './rng.ts';
+import {bounded,seedRng} from './rng.ts';
+import {linkedFeathers} from './feather-links.ts';
 import type {RngState} from './rng.ts';
-import {FEATHERS,SEALS,TALISMANS} from './content.ts';
+import {FEATHERS,SEALS,TALISMANS,feather} from './content.ts';
 import type {FeatherId,SealId,TalismanId} from './content.ts';
 import type {Face,Material} from './bag.ts';
-export type Shop=Readonly<{feathers:readonly FeatherId[];seals:readonly SealId[];talismans?:readonly TalismanId[];faceOffers:readonly Face[];materialOffers:readonly Material[];forged:boolean;rerolls:number}>;
+export type Shop=Readonly<{feathers:readonly FeatherId[];seals:readonly SealId[];talismans?:readonly TalismanId[];faceOffers:readonly Face[];materialOffers:readonly Material[];forged:boolean;rerolls:number;extraFeather?:FeatherId}>;
 export function stock(rng:RngState,owned:readonly FeatherId[],retired:readonly FeatherId[],rerolls=0,forged=false){
   let state=rng;
   function pick<T>(pool:readonly T[],count:number):T[]{
@@ -29,4 +30,15 @@ export function stock(rng:RngState,owned:readonly FeatherId[],retired:readonly F
   }
   const shop:Shop={feathers:offers,seals:sealOffers,talismans:pick(TALISMANS.map(x=>x.id),1),faceOffers:pick<Face>([-4,-3,-2,0,1,2,3,4,5,6,8,9,'goose','wild','2x'],3),materialOffers:pick<Material>(['wood','brass','glass','lead','ivory','jade'],3),forged,rerolls};
   return {shop,state};
+}
+
+/** Append a third offer without advancing any live RNG stream. Preserves
+ * the original two offers, other categories and sampled rarity. */
+export function extraStock(shop:Shop,seed:string,round:number,owned:readonly FeatherId[],retired:readonly FeatherId[],guided=true):Shop{
+ if(shop.extraFeather||shop.feathers.length>=3)return shop;
+ const excluded=[...owned,...retired,...shop.feathers],rng=seedRng(seed,'extra-shop-v1:'+round+':'+shop.rerolls);
+ const sample=stock(rng,excluded,[]),random=sample.shop.feathers[0];if(!random)return shop;
+ let chosen=random;
+ if(guided){const pool=FEATHERS.filter(f=>f.rarity===feather(random).rarity&&!excluded.includes(f.id)&&linkedFeathers(f.id,owned).length>0);if(pool.length)chosen=pool[bounded(sample.state,pool.length).value].id;}
+ return {...shop,feathers:[...shop.feathers,chosen],extraFeather:chosen};
 }
