@@ -449,6 +449,17 @@ try{
   const recovered=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');const r=load(localStorage);return {position:r.position,score:String(r.score),turns:r.turns};});
   assert.deepEqual(recovered,recoveryExpected);assert.ok(await page.locator('.playable-board').isVisible());
   assert.equal(await page.locator('#app').getAttribute('data-journey-state'),'complete');await page.waitForFunction(()=>window.__recoveryReward!==null);assert.deepEqual(await page.evaluate(()=>window.__recoveryReward),{art:'laureate-v1',medals:1,pointerEvents:'none'});
+  // A second context loss while idle must restore a true Three scene without
+  // touching the persisted run or allowing a retired canvas to kill the new scene.
+  await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-board-status')==='ready',{},{timeout:30000});
+  const idleSave=await page.evaluate(()=>JSON.stringify({...localStorage}));
+  await page.evaluate(()=>{window.__retiredBoardCanvas=document.querySelector('.three-board-canvas');window.__retiredBoardCanvas.dispatchEvent(new Event('webglcontextlost',{cancelable:true}));});
+  await page.waitForFunction(()=>{const b=document.querySelector('.playable-board');return b?.getAttribute('data-board-status')==='ready'&&b.getAttribute('data-auto-retry')==='attempted'&&b.getAttribute('data-renderer')==='three-webgl';},{},{timeout:30000});
+  assert.equal(await page.locator('.playable-board').getAttribute('data-board-quality'),'recovery');
+  assert.equal(await page.locator('.playable-board>.board').evaluate(el=>getComputedStyle(el).opacity),'0');
+  await page.evaluate(()=>window.__retiredBoardCanvas.dispatchEvent(new Event('webglcontextlost',{cancelable:true})));
+  assert.equal(await page.locator('.playable-board').getAttribute('data-renderer'),'three-webgl');
+  assert.equal(await page.evaluate(()=>JSON.stringify({...localStorage})),idleSave);
   // Terminal presentation uses saved, exact scores; no extra reward or currency.
   for(const won of [false,true]){
    await page.evaluate(async won=>{const {newRun}=await import('./src/engine/run.js');const {save}=await import('./src/persist/save.js');const r=newRun('epilogue-fixture');save(localStorage,{...r,phase:won?'won':'lost',round:won?8:2,completed:won?Array(8).fill(100n):[100n],score:won?100n:150n,position:won?63:40,turns:0});},won);
