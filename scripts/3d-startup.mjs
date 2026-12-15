@@ -11,7 +11,7 @@ try{
  await page.reload();await page.locator('.cover-art').waitFor();
  await page.reload();await page.locator('.cover-art').waitFor();
  const saved=await page.evaluate(()=>JSON.stringify({...localStorage}));
- const module='**/src/ui/three-board-0495.js';await page.route(module,route=>route.abort('failed'));
+ const module='**/src/ui/three-board-0496.js';await page.route(module,route=>route.abort('failed'));
  await page.locator('[data-action="resume"]').click();
  const board=page.locator('.playable-board');await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-board-status')==='failed',{},{timeout:20000});
  assert.equal(await board.locator('svg.board').evaluate(el=>getComputedStyle(el).opacity),'0');
@@ -33,5 +33,13 @@ try{
  assert.equal(await board.getAttribute('data-mesh-cells'),'63');
  await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-board-environment')==='room',{},{timeout:45000});
  assert.equal(await page.evaluate(()=>JSON.stringify({...localStorage})),saved);
- console.log('Mobile startup: real first frame, explicit light recovery, restored HD default and deferred reflections; save unchanged');
+ // Ultra is opt-in via the actual graphics settings, not a debug-only URL.
+ await page.locator('[data-action="help"]').click();await page.locator('[data-action="graphics-settings"]').click();
+ assert.equal(await page.locator('[data-action="graphics-quality:full"]').getAttribute('aria-pressed'),'true');
+ await page.locator('[data-action="graphics-quality:ultra"]').click();
+ await page.locator('[data-action="resume"]').click();
+ await page.waitForFunction(()=>{const b=document.querySelector('.playable-board');return b?.dataset.boardStatus==='ready'&&b.dataset.boardQuality==='ultra';},{},{timeout:35000});
+ assert.equal(await board.getAttribute('data-board-dpr'),'2.25');assert.equal(await board.getAttribute('data-board-antialias'),'true');
+ assert.equal(await page.evaluate(()=>JSON.stringify({...localStorage})),saved);
+ console.log('Mobile startup: real first frame, explicit light recovery, HD deferred reflections, optional Ultra; save unchanged');
 }finally{await browser?.close();server.kill();}

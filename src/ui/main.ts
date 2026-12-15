@@ -50,6 +50,9 @@ import type {PawnId} from '../engine/pawns.ts';
 import {newProfile,loadProfile,saveProfile,credit,unlocked,maxAscension,challengesUnlocked,dailyAvailable,markDaily} from '../persist/profile.ts';
 const app=document.querySelector<HTMLElement>('#app')!;
 const debugRenderer=new URLSearchParams(location.search).get('debugRenderer');
+import {graphicsQuality} from './graphics-quality.ts';
+import type {GraphicsQuality} from './graphics-quality.ts';
+let graphicsOpen=false;
 const threeMode=debugRenderer!=='svg'&&debugRenderer!=='pixi';
 let boardFocus=threeMode,cinemaCamera=false;
 const cameraMode=()=>cinemaCamera?'cinema':boardFocus?'focus':'overview';
@@ -94,7 +97,7 @@ function syncBoard(retainInfo=false){
   if(threeMode&&!stage&&retainInfo&&'reattachForReading' in gpu&&gpu.reattachForReading(wrap,svg)){boardStatus(wrap,'ready');return;}
   if(threeMode)void loadBoard3D(wrap,svg,gpu);else void gpu.sync(wrap,svg);return;
  }
- gpuLoad??=threeMode?import('./three-board-0495.js'):import('./pixi-scene.js');
+ gpuLoad??=threeMode?import('./three-board-0496.js'):import('./pixi-scene.js');
  void gpuLoad.then(m=>{gpu=m;if(wrap.isConnected&&svg.isConnected){if(threeMode)void loadBoard3D(wrap,svg,m);else void m.sync(wrap,svg);}}).catch(e=>{console.warn('Renderer import',e);gpuLoad=null;if(wrap.isConnected){wrap.dataset.renderer='svg';boardStatus(wrap,'failed');}});
 }
 /** One automatic rebuild per mounted board; no reload loop, no engine writes.
@@ -176,7 +179,7 @@ function showDiceScene(){
  if(new URLSearchParams(location.search).get('dice')==='flat'){transfer?.scene.dispose();host.dataset.diceRenderer='fallback';finish();return;}
  diceTimeout=window.setTimeout(()=>{if(stamp!==diceEpoch)return;host.dataset.diceError='Animation timeout';if(diceScene){try{diceScene.skip();if(host.dataset.diceSettled==='true')return;}catch{}}host.dataset.diceRenderer='fallback';diceScene?.dispose();diceScene=null;finish();},9000);
  if(transfer){diceScene=transfer.scene;try{if(diceScene.launch(data,gesture,animate,finish,impact)){host.dataset.continuousThrow='true';return;}}catch(e){console.warn('Continuous launch fallback',e);}diceScene.dispose();diceScene=null;delete host.dataset.diceRenderer;}
- void import('./dice-scene.js?v=0495').then(m=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback')return;diceScene=m.mountDice(host,data,animate,finish,impact,gesture);}).catch(e=>{host.dataset.diceError=String(e);console.warn('Dice import fallback',e);host.dataset.diceRenderer='fallback';finish();});
+ void import('./dice-scene.js?v=0496').then(m=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback')return;diceScene=m.mountDice(host,data,animate,finish,impact,gesture);}).catch(e=>{host.dataset.diceError=String(e);console.warn('Dice import fallback',e);host.dataset.diceRenderer='fallback';finish();});
 }
 let inspectCell:number|null=null,oddsOpen=false,nextRuleOpen=false,diceGuideOpen=false,contractOpen=false;
 // Optional art manifests must never leave the startup screen waiting indefinitely.
@@ -237,6 +240,12 @@ function audioTheme():Theme{
  if(showHome||!run||run.phase==='won'||run.phase==='lost')return 'home';
  if(run.phase==='roundWon')return 'shop';
  return chapterTheme(run.round);
+}
+function graphicsModal(){
+ const current=graphicsQuality(new URLSearchParams(location.search).get('quality'));
+ const modes:readonly [GraphicsQuality,string,string][]=[['full','HD','Qualità originale, risoluzione fino a 1,7×, bordi levigati e riflessi.'],['ultra','Ultra','Fino a 2,25× e migliore filtro delle texture. Più impegnativa per la GPU.'],['light','Leggera','Solo per difficoltà di caricamento: risoluzione 1× e ombre ridotte.']];
+ const live=app.querySelector<HTMLElement>('.playable-board')?.dataset.boardQuality;
+ return modal('Qualità grafica','<div class="graphics-options">'+modes.map(([id,name,description])=>'<button class="graphics-option '+(id===current?'selected':'')+'" data-action="graphics-quality:'+id+'" aria-pressed="'+(id===current)+'"><span><b>'+name+'</b><small>'+esc(description)+'</small></span><i aria-hidden="true">'+(id===current?'✓':'›')+'</i></button>').join('')+'</div><p class="mini">La plancia resta sempre 3D. Cambiare profilo ricarica il libro, senza cancellare la partita.'+(live==='recovery'?' È attivo il recupero grafico.':'')+'</p>'+btn('Chiudi','graphics-close',false,'primary'));
 }
 function audioModal(){
  return modal('Suono e musica','<p>Otto musiche dei Giri, temi di menu e mercante, e suoni distinti per le caselle speciali. L’audio parte soltanto con il tuo consenso.</p><div class="audio-controls">'+btn(audioPrefs.enabled?'Disattiva audio':'Attiva audio','audio-toggle',!soundscape.available,'primary')+'<label for="music-volume">Musica <output id="music-output">'+audioPrefs.music+'%</output></label><input id="music-volume" type="range" min="0" max="100" value="'+audioPrefs.music+'"><label for="effects-volume">Effetti <output id="effects-output">'+audioPrefs.effects+'%</output></label><input id="effects-volume" type="range" min="0" max="100" value="'+audioPrefs.effects+'">'+btn('Prova un suono','audio-preview',!audioPrefs.enabled||!audioPrefs.effects)+(soundscape.available?'':'<p class="mini">Audio non supportato da questo browser.</p>')+'</div>'+btn('Chiudi','audio-close',false,'primary'));
@@ -553,7 +562,7 @@ function featherModal(r:Run,id:FeatherId){
  return '<div class="modal"><section class="panel relic-detail rarity-'+f.rarity+'" role="dialog" aria-modal="true" aria-label="'+esc(f.name)+'">'+featherImage(id,'relic-hero')+'<div class="rarity">'+rarityName[f.rarity]+'</div><h2>'+esc(f.name)+'</h2><div class="effect-copy"><div class="effect-kicker">COSA FA</div><p class="effect-main">'+esc(FEATHER_COPY[id][0])+'</p>'+(FEATHER_COPY[id][1]?'<p class="effect-detail">'+esc(FEATHER_COPY[id][1]!)+'</p>':'')+(featherProgress(r,id)?'<div class="effect-progress">'+esc(featherProgress(r,id)!)+'</div>':'')+'</div>'+buildGuideView(r,id)+(i>=0?'<p class="mini">Posizione '+(i+1)+' · L’ordine conta: metti i bonus + prima dei bonus × per ottenere spesso più punti.</p><div class="relic-move">'+btn('← Sposta','relic-left:'+id,!canMove||i===0)+btn('Sposta →','relic-right:'+id,!canMove||i===r.feathers.length-1)+'</div>':'')+(r.phase==='roundWon'&&i>=0?btn('Vendi Piuma','sell:'+id,false,'danger'):'')+btn('Chiudi','close-feather',false,'primary')+'</section></div>';
 }
 function modal(title:string,html:string){return '<div class="modal"><section class="panel" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><h2>'+esc(title)+'</h2>'+html+'</section></div>';}
-function helpModal(){return modal('Come si gioca','<div class="plain-help"><h3>1. Raggiungi il Giardino</h3><p>Ottieni i punti richiesti e arriva alla casella 63 prima di finire i lanci. Se non hai abbastanza punti, il cancello ti respinge.</p><h3>2. Lancia e fai punti</h3><p>Un dado da solo dà +2 al moltiplicatore. Due numeri uguali danno +3. Fermarti su un’Oca ripete il movimento e aumenta il moltiplicatore.</p><div class="score-example"><strong>100 punti base × 3 = 300 punti</strong><small>I punti base arrivano dal percorso, dalla casella finale e dai bonus. Il moltiplicatore li rende più preziosi. +2 e ×2 non sono la stessa cosa!</small></div><h3>3. Diventa più forte</h3><p>Le Piume danno bonus a ogni lancio in cui si verifica la loro condizione. I Sigilli modificano le caselle. I Talismani si usano una volta sola. Nella Forgia puoi modificare i dadi.</p><p class="mini">Le caselle illuminate mostrano dove puoi arrivare con il primo movimento, prima dei salti e dei rimbalzi.</p></div>'+btn('Guida ai dadi','dice-guide')+btn('Tutorial interattivo','tutorial-start')+btn('Suono e musica','audio-settings')+btn('Torna al gioco','help',false,'primary'));}
+function helpModal(){return modal('Come si gioca','<div class="plain-help"><h3>1. Raggiungi il Giardino</h3><p>Ottieni i punti richiesti e arriva alla casella 63 prima di finire i lanci. Se non hai abbastanza punti, il cancello ti respinge.</p><h3>2. Lancia e fai punti</h3><p>Un dado da solo dà +2 al moltiplicatore. Due numeri uguali danno +3. Fermarti su un’Oca ripete il movimento e aumenta il moltiplicatore.</p><div class="score-example"><strong>100 punti base × 3 = 300 punti</strong><small>I punti base arrivano dal percorso, dalla casella finale e dai bonus. Il moltiplicatore li rende più preziosi. +2 e ×2 non sono la stessa cosa!</small></div><h3>3. Diventa più forte</h3><p>Le Piume danno bonus a ogni lancio in cui si verifica la loro condizione. I Sigilli modificano le caselle. I Talismani si usano una volta sola. Nella Forgia puoi modificare i dadi.</p><p class="mini">Le caselle illuminate mostrano dove puoi arrivare con il primo movimento, prima dei salti e dei rimbalzi.</p></div>'+btn('Guida ai dadi','dice-guide')+btn('Tutorial interattivo','tutorial-start')+btn('Suono e musica','audio-settings')+(threeMode?btn('Qualità grafica','graphics-settings'):'')+btn('Torna al gioco','help',false,'primary'));}
 function sealImage(id:SealId,cls:string){return sealArt.has(id)?'<img class="'+cls+'" src="./assets/seals/'+id+'.webp" alt="" draggable="false">':'<span class="'+cls+' seal-fallback" aria-hidden="true">◆</span>';}
 function sealPlacementView(r:Run,id:SealId,p:number){
  const g=sealPlacement(r,id,p);if(!g)return '';
@@ -575,7 +584,7 @@ function bindForgePreview(){
  const stamp=diceEpoch,index=forgeMode==='face'?forgeIndex:0,faces=[...die.faces];if(forgeMode==='face')faces[index]=run.shop.faceOffers[forgeOffer];
  const material=forgeMode==='material'?run.shop.materialOffers[forgeMat]:die.material;
  const data=[{id,faces,index,material}];
- void import('./dice-scene.js?v=0495').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
+ void import('./dice-scene.js?v=0496').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
 }
 function forgeGuideView(r:Run,id:string,change:Parameters<typeof forgeComparison>[2],label:string){
  const g=forgeComparison(r,id,change);if(!g)return '';
@@ -720,7 +729,7 @@ function bindThrowPad(){
  const stamp=diceEpoch,data=ids.map(id=>({id,faces:active.bag.dice[id].faces,index:0,material:active.bag.dice[id].material}));
  const label=pad.querySelector<HTMLElement>('.throw-label')!;
  let pointer=-1,samples:SwipeSample[]=[],travel=0,held:HoldInput|null=null;
- void import('./dice-scene.js?v=0495').then(m=>{if(stamp===diceEpoch&&host.isConnected){diceScene=m.mountDice(host,data,false,()=>{},()=>{},undefined,true);if(held)diceScene.hold(held);}}).catch(()=>{});
+ void import('./dice-scene.js?v=0496').then(m=>{if(stamp===diceEpoch&&host.isConnected){diceScene=m.mountDice(host,data,false,()=>{},()=>{},undefined,true);if(held)diceScene.hold(held);}}).catch(()=>{});
  const update=(e:PointerEvent)=>{
   const last=samples.at(-1),at=e.timeStamp;if(last)travel+=Math.hypot(e.clientX-last.x,e.clientY-last.y);
   samples.push({x:e.clientX,y:e.clientY,at});while(samples.length>3&&(at-samples[0].at>1000||samples.length>64))samples.shift();
@@ -884,10 +893,10 @@ function pawnStrategyView(id:PawnId){
 function render(){
  if(chapterSkip)chapterSkip();const previousScreen=screenSnapshot();clearDiceScene();const theme=audioTheme();soundscape.setTheme(theme);app.dataset.audioTheme=theme;
  if(tutorial||tutorialFinished){app.innerHTML=tutorialView();if(throwOpen)app.querySelector('.shell')?.insertAdjacentHTML('beforeend',throwDialog());syncBoard();showDiceScene();bindThrowPad();return;}
- let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.49.5</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
+ let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.49.6</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
  if(error)body+='<div class="error" role="alert">'+esc(error)+'</div>';
  if(showHome||!run){
-  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.49.5</span></footer></section>';
+  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.49.6</span></footer></section>';
  }else{
   const r=run;if(r.phase!=='won'&&r.phase!=='lost')body+='<div class="mini pawn-run-label">'+(portraitIds.has(pawnOf(r))?portrait(pawnOf(r),'pawn-hud'):'')+esc(pawn(pawnOf(r)).name)+' · '+(r.mode==='daily'?'Giornaliera locale, non classificata':r.mode==='challenge'?'Sfida '+r.challengeId:r.mode==='endless'?'Endless':'Piumaggio '+levelOf(r))+'</div>'+stats(r)+feathers(r);
   if(r.phase==='roundWon')body+=shopView(r);
@@ -928,6 +937,7 @@ function render(){
  if(contractOpen&&run?.contract&&!showHome)body+=contractGuide(run);
  if(nextRuleOpen&&run?.phase==='roundWon'){const next=upcomingRule(run),info=ruleInfo(next);body+=modal('Il tuo viaggio',journeyView(run)+(info?'<details class="journey-encounter"><summary>'+esc(info.name)+' · Prossima regola</summary>'+ruleImage(next,'next-rule-hero')+'<p>'+esc(bossGuide(run,true)?.judgeAct?bossGuide(run,true)!.warning:ruleDescription(next))+'</p>'+bossTacticsView(run,true)+'</details>':'')+btn('Chiudi','close-next-rule',false,'primary'));}
  if(audioOpen)body+=audioModal();
+ if(graphicsOpen)body+=graphicsModal();
  app.innerHTML=body+(throwOpen?throwDialog():'')+'</div>';royalInterface();immersiveHUD();refreshAdjustmentComparison();syncBoard(mayRetainBoard(previousScreen,screenSnapshot()));showDiceScene();bindThrowPad();bindForgePreview();stageScreenTransition(previousScreen);
 }
 const val=(id:string)=>(document.getElementById(id) as HTMLSelectElement).value;
@@ -962,7 +972,7 @@ app.addEventListener('click',e=>{
  if(!target){const cell=origin.closest('.playable-board .cell');if(cell&&run&&!showHome&&run.phase==='prep'&&!motionBusy&&!app.querySelector('.modal')){inspectCell=Number(cell.getAttribute('data-position'));render();}return;}
  if(target.disabled)return;
  const [action,a,b]=target.dataset.action!.split(':');
- if(action==='retry-board'){if(!motionBusy){const url=new URL(location.href);url.searchParams.set('quality','light');url.searchParams.set('v','0495');url.searchParams.delete('debugRenderer');if(url.href===location.href)location.reload();else location.href=url.href;}return;}
+ if(action==='retry-board'){if(!motionBusy){const url=new URL(location.href);url.searchParams.set('quality','light');url.searchParams.set('v','0496');url.searchParams.delete('debugRenderer');if(url.href===location.href)location.reload();else location.href=url.href;}return;}
  if(chapterSkip){if(action==='skip-chapter')chapterSkip();return;}
  if(throwOpen){if(action==='cancel-throw'){throwOpen=false;restoreThrowCamera=true;render();restoreThrowCamera=false;}else if(action==='accessible-throw')commitGesture(DEFAULT_THROW);return;}
  if(diceRolling){if(action==='skip-dice'){if(diceScene)diceScene.skip();else{clearDiceScene();render();}}return;}
@@ -974,6 +984,8 @@ app.addEventListener('click',e=>{
  }
  if(action==='hud-explore'&&!motionBusy&&run?.phase==='prep'&&!app.querySelector('.modal')){toggleExplore();return;}
  if(audioPrefs.enabled&&soundscape.state!=='running')void soundscape.unlock();
+ if(action==='graphics-settings'&&!motionBusy){help=false;graphicsOpen=true;render();return;}
+ if(graphicsOpen){if(action==='graphics-close'){graphicsOpen=false;render();}else if(action==='graphics-quality'&&['full','ultra','light'].includes(a)){const url=new URL(location.href);if(a==='full')url.searchParams.delete('quality');else url.searchParams.set('quality',a);url.searchParams.set('v','0496');url.searchParams.delete('debugRenderer');if(url.href===location.href)location.reload();else location.href=url.href;}return;}
  if(action==='audio-settings'&&!motionBusy){help=false;audioOpen=true;render();return;}
  if(action==='die'||action==='tutorial-die'||action==='shop-tab'||action==='inspect-pawn')sound('tap');
  if(tutorial||tutorialFinished){
