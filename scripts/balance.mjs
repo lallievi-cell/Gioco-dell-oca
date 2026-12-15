@@ -9,6 +9,7 @@ import {feather,seal,talisman} from '../src/engine/content.ts';
 import {BOARD} from '../src/engine/board.ts';
 import {assertBag} from '../src/engine/bag.ts';
 import {chooseBaro,galeottoChoice} from './pawn-agent.mjs';
+import {finalPattern} from '../src/engine/rules.ts';
 const policies=['baseline','speed','precision','score','mixed'];
 const curves={
  released:null,
@@ -82,7 +83,7 @@ function prep(r,config={}){
  // Common simple consumable policy; no future RNG or lookahead at hidden bag order.
  for(const id of [...(r.talismans??[])]){
   if(r.rule==='emptyFair')break;
-  const useCloak=id==='T11'&&config.cloakPolicy&&(['chimes','brokenSpiral'].includes(r.rule)?((r.rollNumber??0)+1)%3===0:r.rule==='judge'?((r.rollNumber??0)+1)%2===0:r.rule==='blackWax'?Object.keys(r.seals).some(p=>Number(p)%2===0):['silence','inquisitor','highWater','lastPrint'].includes(r.rule)&&r.turns<=5);
+  const useCloak=id==='T11'&&config.cloakPolicy&&(['chimes','brokenSpiral'].includes(r.rule)?((r.rollNumber??0)+1)%3===0:r.rule==='judge'?finalPattern('judge',(r.rollNumber??0)+1,r.bossVersion).judgeNoBase:r.rule==='blackWax'?Object.keys(r.seals).some(p=>Number(p)%2===0):['silence','inquisitor','highWater','lastPrint'].includes(r.rule)&&r.turns<=5);
   const valid=useCloak||id==='T03'&&r.turns<=5||id==='T10'&&r.score<r.target||id==='T14'&&r.blows<4||id==='T08'||id==='T09'&&r.contract||id==='T05'&&r.score<r.target&&!r.prepBonus?.blew;
   if(valid&&!r.prepBonus?.used?.includes(id)){const before=r;r=useTalisman(r,id);if(id==='T11')config.observeCloak?.(before,r);}
  }return r;

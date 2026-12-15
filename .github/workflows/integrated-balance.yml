@@ -1,0 +1,29 @@
+name: Integrated balance matrix
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/integrated-balance.mjs'
+      - '.github/workflows/integrated-balance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  simulation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        pawn: [P01, P02, P03, P04, P05, P06]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node --experimental-strip-types scripts/integrated-balance.mjs ${{ matrix.pawn }} 100
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integrated-${{ matrix.pawn }}
+          path: reports/integrated-${{ matrix.pawn }}.json
