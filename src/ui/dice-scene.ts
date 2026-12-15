@@ -1,3 +1,5 @@
+import {FACE_ATLAS,faceTile} from './dice-atlas.ts';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {orderRelease} from './dice-release.ts';
 import {DICE_FIELD,dieContactStyle} from './dice-field-layout.ts';
 import {RollClock} from './roll-clock.ts';
@@ -12,7 +14,7 @@ import type {ThrowGesture,HoldInput,HeldPose} from './throw-gesture.ts';
 export type VisualDie={id:string;faces:readonly Face[];index:number;material:Material};
 export type DiceSceneHandle={dispose:()=>void;skip:()=>void;hold:(input:HoldInput|null)=>void;snapshot:()=>readonly HeldPose[];launch:(results:readonly VisualDie[],gesture:ThrowGesture|undefined,animate:boolean,done:()=>void,impact:(hit:DiceImpact)=>void)=>boolean};
 const emptyHandle=(dispose:()=>void):DiceSceneHandle=>({dispose,skip:()=>{},hold:()=>{},snapshot:()=>[],launch:()=>false});
-function createDiceWorker(){return new Worker(new URL('./dice-worker.js?v=0529',import.meta.url),{type:'module'});}
+function createDiceWorker(){return new Worker(new URL('./dice-worker.js?v=0531',import.meta.url),{type:'module'});}
 /** Physics work never runs on the UI thread, even after WebGL loss. */
 function calculateThrow(indices:readonly number[],seed:number,gesture:ThrowGesture|undefined,signal:AbortSignal,materials?:readonly Material[],prepared?:Worker|null):Promise<Throw|null>{
  return new Promise(resolve=>{
@@ -83,12 +85,27 @@ function studioEnvironment(){
  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.mapping=THREE.EquirectangularReflectionMapping;return tex;
 }
 type DieResourcePool={textures:Map<string,THREE.Texture>;geometries:Map<string,THREE.BufferGeometry>};
+function makeFaceAtlas(d:VisualDie){
+ const canvas=document.createElement('canvas');canvas.width=FACE_ATLAS.width;canvas.height=FACE_ATLAS.height;const ctx=canvas.getContext('2d')!;
+ for(let i=0;i<6;i++){const tile=faceTile(i);ctx.drawImage(faceArtwork(d.faces[i],d.material,true),tile.x,tile.y);}
+ const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;return map;
+}
+function makeFaceGeometry(){
+ const planes=Array.from({length:6},(_,i)=>{const n=new THREE.Vector3(...NORMALS[i]),g=new THREE.PlaneGeometry(.79,.79),uv=g.attributes.uv,t=faceTile(i);
+  for(let k=0;k<uv.count;k++)uv.setXY(k,t.u0+(t.u1-t.u0)*uv.getX(k),t.v0+(t.v1-t.v0)*uv.getY(k));
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),n));g.translate(n.x*.501,n.y*.501,n.z*.501);return g;});
+ const result=mergeGeometries(planes)!;planes.forEach(g=>g.dispose());return result;
+}
 function makeDie(d:VisualDie,detail=false,pool?:DieResourcePool){
  const texture=(key:string,build:()=>THREE.Texture)=>{const hit=pool?.textures.get(key);if(hit)return hit;const next=build();pool?.textures.set(key,next);return next;};
  const geometry=(key:string,build:()=>THREE.BufferGeometry)=>{const hit=pool?.geometries.get(key);if(hit)return hit;const next=build();pool?.geometries.set(key,next);return next;};
  const p=palettes[d.material],group=new THREE.Group(),map=texture('body:'+d.material,()=>materialTexture(d.material,detail));if(detail)map.anisotropy=4;
  const glossy=d.material==='glass'||d.material==='jade',metal=d.material==='brass'||d.material==='lead';
  const mesh=new THREE.Mesh(geometry(d.material==='lead'?'lead':'standard',()=>new RoundedBoxGeometry(1,1,1,detail?5:4,d.material==='lead'?.075:.11)),new THREE.MeshPhysicalMaterial({color:p.body,metalness:p.metal,roughness:p.rough,map,bumpMap:glossy?null:map,bumpScale:d.material==='wood'?.015:.006,clearcoat:glossy?.85:metal?.26:.18,clearcoatRoughness:glossy?.15:.31,envMapIntensity:metal?1.45:glossy?1.2:.68}));mesh.castShadow=!pool;mesh.receiveShadow=true;group.add(mesh);
+ if(pool&&detail){
+  const key='atlas:'+JSON.stringify([d.material,d.faces]);
+  const plate=new THREE.Mesh(geometry('atlas-plates',makeFaceGeometry),new THREE.MeshBasicMaterial({map:texture(key,()=>makeFaceAtlas(d)),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));group.add(plate);return group;
+ }
  for(let i=0;i<6;i++){
   const n=new THREE.Vector3(...NORMALS[i]);const plate=new THREE.Mesh(geometry('plate',()=>new THREE.PlaneGeometry(.79,.79)),new THREE.MeshBasicMaterial({map:texture('face:'+d.material+':'+String(d.faces[i]),()=>engraving(d.faces[i],d.material,detail)),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));
   plate.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),n);plate.position.copy(n.multiplyScalar(.501));group.add(plate);
@@ -259,7 +276,7 @@ export function mountAtlasDice(host:HTMLElement,field:AtlasDiceField,dice:readon
  const shadowGeo=new THREE.PlaneGeometry(1,1),shadows=new Map<THREE.Group,THREE.Mesh<THREE.PlaneGeometry,THREE.MeshBasicMaterial>>();
  for(const group of groups){const shadow=new THREE.Mesh(shadowGeo,new THREE.MeshBasicMaterial({map:shadowMap,transparent:true,opacity:.4,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));shadow.rotation.x=-Math.PI/2;shadow.renderOrder=1;field.root.add(shadow);shadows.set(group,shadow);}
  host.dataset.diceShadow='continuous-contact-v1';
- host.dataset.diceUniqueTextures=String(pool.textures.size);host.dataset.diceUniqueGeometries=String(pool.geometries.size);let gripFrame=0,gripLast=-1;let release=dice.map(d=>gesture?.held?.find(p=>p.id===d.id));
+ host.dataset.diceFaceBatch='six-plates-one-mesh-v1';host.dataset.diceFaceAtlas=FACE_ATLAS.width+'x'+FACE_ATLAS.height;host.dataset.diceUniqueTextures=String(pool.textures.size);host.dataset.diceUniqueGeometries=String(pool.geometries.size);let gripFrame=0,gripLast=-1;let release=dice.map(d=>gesture?.held?.find(p=>p.id===d.id));
  host.dataset.diceRenderer='three-webgl';host.dataset.diceArt='atelier-v2';host.dataset.diceSpace='atlas-world-v1';host.dataset.diceFinish='engraved-material-v3';host.dataset.diceFacePixels='512';host.dataset.gripPhysics='material-inertia-v1';
  const draw=()=>{if(!field.valid())return;for(const group of groups){const shadow=shadows.get(group)!,p=group.position,s=dieContactStyle(p.y,group.quaternion);shadow.position.set(p.x+s.offset,.003,p.z-s.offset*.48);shadow.scale.set(s.size,s.size*.88,1);shadow.material.opacity=s.opacity;shadow.visible=Math.abs(p.x)<DICE_FIELD.halfX+.1&&Math.abs(p.z)<DICE_FIELD.halfZ+.1;}field.draw();};
  function stopGrip(){cancelAnimationFrame(gripFrame);gripFrame=0;gripLast=-1;}

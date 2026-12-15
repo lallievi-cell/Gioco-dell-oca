@@ -1604,3 +1604,11 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
  .royal-hud.atlas-roll-active .atlas-result-head .rolled-art{width:16px;height:16px}
  .royal-hud.atlas-roll-active .atlas-result-options .wild-forecast-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* A06: constrain the actual grid item, not just its child; anchor confirmation to the dock. */
+.shell.royal-hud[data-game-screen=chapter-stage-v1].atlas-roll-active:not(.map-only)>.hud-bottom{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);align-content:stretch;align-items:stretch;box-sizing:border-box;min-height:0}
+.royal-hud.atlas-roll-active .atlas-roll-dock[data-roll-hud="stage-first-v3"]{position:relative;box-sizing:border-box;height:100%;min-height:0;max-height:100%;margin:0;align-self:stretch}
+.royal-hud.atlas-roll-active .atlas-roll-dock[data-roll-hud="stage-first-v3"][data-roll-hud-phase=result]{grid-template-rows:auto minmax(0,1fr);padding-bottom:48px}
+.royal-hud.atlas-roll-active .atlas-roll-dock[data-roll-hud="stage-first-v3"] .choices{grid-template-rows:minmax(0,1fr);margin:0;min-height:0;height:100%;max-height:100%;align-content:stretch}
+.royal-hud.atlas-roll-active .atlas-roll-dock .atlas-result-footer{position:absolute;inset:auto 0 0;z-index:3;height:44px;min-height:44px;max-height:44px}
+.royal-hud.atlas-roll-active .atlas-roll-dock .atlas-result-footer [data-action=confirm]{height:44px;min-height:44px;max-height:44px;margin:0;box-sizing:border-box}
