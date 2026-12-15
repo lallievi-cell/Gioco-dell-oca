@@ -19,3 +19,6 @@ Version baseline: Alpha 0.49.6. Maintain a real 3D book, no visible legacy rende
 ## 01A — Objective dashboard (0.49.7)
 Replace duplicate Giro heading with Obiettivo, align score and required target, place deficit or reached text beside existing meter, distinct urgency on final three rolls. Use BigInt exact arithmetic. Reaching threshold does not mean winning. Update meter, label and state with committed reward count-up. No new GPU work, no extra overlay, no game/save changes. Unit tests and layout checks on initial and reached/last-roll states. Next substep 01B: command hierarchy and compact tactical tray after validating 01A. 
 Baseline 0.49.6 engine, Pages, HD/Ultra startup and eight-world audit passed; mobile/layout pending at inspection. 0.49.7 validation pending. Real-device experience still needs manual confirmation.
+
+## 01B — Tactical command hierarchy (0.49.8)
+Differentiate empty, incomplete, ready and locked command states using the existing tray and selection meter; distinguish primary roll from secondary reroll; show actionable partial selection text and retain the engine's exact blocking reason. Keep focus visible, all face values, action IDs, existing layout footprint and HD/Ultra unchanged. Browser audit covers empty and ready command states. CI and real-device visual review pending.

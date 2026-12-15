@@ -1471,3 +1471,14 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
  .royal-hud[data-hud-objective] .hud-score-target{font-size:9px}
  .royal-hud[data-hud-objective] .royal-stat-turns small{letter-spacing:0;font-size:8px}
 }
+
+/* Roadmap 01B — clear tactical hierarchy within the existing command band. */
+.royal-hud .hud-bottom[data-command-state] .dice-selection-meter{border:1px solid #927b494d;padding-block:2px}
+.royal-hud .hud-bottom[data-command-state=ready] .dice-selection-meter{background:#324a31;border-color:#c5a766;color:#ffedc5}
+.royal-hud .hud-bottom[data-command-state=incomplete] .dice-selection-meter{background:#4b3929;border-color:#be9561;color:#ffe0ad}
+.royal-hud .hud-bottom[data-command-state=ready] .tray{border-color:#b9a26899}
+.royal-hud .hud-bottom[data-command-state] .rollbar [data-command-role=secondary]:not(:disabled){background:linear-gradient(145deg,#2c4035,#1c3027);border-color:#9c90636b;color:#e5d8b7;font-weight:600;box-shadow:none}
+.royal-hud .hud-bottom[data-command-state] .rollbar [data-command-role=primary]:disabled{border-style:solid;color:#c2cbb8}
+.royal-hud .hud-bottom[data-command-state] .preview-summary .engraved-utility:not(:disabled){background:#23372c;border-color:#998a614d;color:#e4d7b6}
+.royal-hud .hud-bottom[data-command-state] .tray .die:focus-visible{outline:2px solid #fff0b7;outline-offset:-3px}
+.royal-hud .hud-bottom[data-command-state] .rollbar button:focus-visible{outline:2px solid #fff0b7;outline-offset:-3px}
