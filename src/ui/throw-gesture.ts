@@ -13,14 +13,23 @@ export function gestureFromSwipe(dx:number,dy:number,ms:number,width:number):Thr
 /** Last directional stroke, ignoring identical pointer-up coordinates.
  * Rendering stalls can leave a long interval between actual movement events. */
 export function gestureFromSamples(samples:readonly SwipeSample[],width:number):ThrowGesture|null{
- if(samples.length<2||width<=0||!samples.every(s=>[s.x,s.y,s.at].every(Number.isFinite)))return null;
- const released=samples.at(-1)!;let end=samples.length-1;
- while(end>0&&Math.hypot(samples[end].x-samples[end-1].x,samples[end].y-samples[end-1].y)<.7)end--;
- if(!end||released.at-samples[end].at>480)return null;
- const last=samples[end],prev=samples[end-1],dx=last.x-prev.x,dy=last.y-prev.y;
+ if(samples.length<2||!Number.isFinite(width)||width<=0||!samples.every(s=>[s.x,s.y,s.at].every(Number.isFinite)))return null;
+ // Anchor spatially rather than discarding each tiny event independently.
+ // High-refresh touch streams can contain subpixel increments; a tiny
+ // pointer-up reversal must not erase the preceding intentional flick.
+ const deadband=Math.max(2,Math.min(5,width*.012));
+ const stroke:SwipeSample[]=[samples[0]];
+ for(const p of samples.slice(1)){
+  const anchor=stroke.at(-1)!;
+  if(p.at<anchor.at)continue;
+  if(Math.hypot(p.x-anchor.x,p.y-anchor.y)>=deadband)stroke.push(p);
+ }
+ const released=samples.at(-1)!,end=stroke.length-1;
+ if(!end||released.at-stroke[end].at>480)return null;
+ const last=stroke[end],prev=stroke[end-1],dx=last.x-prev.x,dy=last.y-prev.y;
  let first=prev;
  for(let i=end-2;i>=0;i--){
-  const p=samples[i],next=samples[i+1];
+  const p=stroke[i],next=stroke[i+1];
   if(last.at-p.at>260)break;
   // Stop at a reversal; the final flick controls direction.
   if((next.x-p.x)*dx+(next.y-p.y)*dy<0)break;
@@ -28,7 +37,7 @@ export function gestureFromSamples(samples:readonly SwipeSample[],width:number):
  }
  const recent=gestureFromSwipe(last.x-first.x,last.y-first.y,Math.max(1,last.at-first.at),width);
  if(!recent)return null;
- const path=samples.reduce((n,p,i)=>i?n+Math.hypot(p.x-samples[i-1].x,p.y-samples[i-1].y):n,0);
+ const path=stroke.reduce((n,p,i)=>i?n+Math.hypot(p.x-stroke[i-1].x,p.y-stroke[i-1].y):n,0);
  return {...recent,spin:Math.min(1,recent.spin+Math.max(0,path-Math.hypot(last.x-first.x,last.y-first.y))/Math.max(width,1)*.12)};
 }
 export function normalizedHold(x:number,y:number,width:number,height:number,travel:number):HoldInput{
