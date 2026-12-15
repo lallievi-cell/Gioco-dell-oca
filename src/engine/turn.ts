@@ -25,7 +25,7 @@ export function isDouble(roll:readonly RollFace[]):boolean {
   const values=roll.map(x=>x.resolved).filter(x=>typeof x==='number');
   return values.some((v,i)=>values.indexOf(v)!==i);
 }
-function contractSuccess(contract:Contract,roll:readonly RollFace[],movement:number):boolean {
+export function contractSuccess(contract:Contract,roll:readonly RollFace[],movement:number):boolean {
   if(roll.some(x=>x.material==='ivory'))return true;
   switch(contract){
     case 'even':return movement%2===0;
@@ -33,6 +33,13 @@ function contractSuccess(contract:Contract,roll:readonly RollFace[],movement:num
     case 'seven':return roll.length===2&&roll.every(x=>typeof x.resolved==='number')&&roll.reduce((s,x)=>s+Number(x.resolved),0)===7;
     case 'double':return isDouble(roll);
   }
+}
+/** Shared movement arithmetic: contract feasibility and resolution agree. */
+export function turnMovement(input:Pick<TurnInput,'roll'|'rule'|'talismanBonus'>):number {
+  let movement=resolveMovement(input.roll.map(x=>x.resolved),input.roll.filter(x=>x.material==='lead').length);
+  if(input.rule==='wind'&&!input.talismanBonus?.cloak&&movement>=10)movement--;
+  movement=Math.max(-36,Math.min(36,movement+(input.talismanBonus?.shift??0)));
+  return movement;
 }
 // Pure replay of an already committed roll and chosen options. No RNG or
 // mutation here; callers persist roll + choice transcript at every checkpoint.
@@ -76,9 +83,7 @@ export function resolveTurn(input:TurnInput,choices:readonly string[]=[]):TurnRe
     if(d.material==='lead')bonusP+=25n;
     if(d.material==='brass'&&!d.loan){if(active('brassTax'))coins=Math.max(0,coins-1);grant(d.maximum!==null&&d.resolved===d.maximum?3:1);}
   }
-  let movement=resolveMovement(input.roll.map(x=>x.resolved),input.roll.filter(x=>x.material==='lead').length);
-  if(input.rule==='wind'&&!input.talismanBonus?.cloak&&movement>=10)movement--;
-  movement=Math.max(-36,Math.min(36,movement+(input.talismanBonus?.shift??0)));
+  const movement=turnMovement(input);
   let zero=input.rule==='inquisitor'&&!input.talismanBonus?.cloak&&input.previousMovement===movement;
   if(input.contract){
     if(input.talismanBonus?.key||contractSuccess(input.contract,input.roll,movement)){
