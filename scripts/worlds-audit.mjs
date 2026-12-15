@@ -20,11 +20,11 @@ try{
   const board=page.locator('.playable-board');
   const data=await board.evaluate(b=>Object.fromEntries(Object.entries(b.dataset)));
   assert.equal(data.chapterVista,expected[round-1]);assert.equal(data.worldAudit,'bounded-motion-v1');
-  assert.equal(data.meshCells,'63');assert.equal(data.numberPlaques,'63');assert.equal(data.lightCount,'4');assert.equal(data.shadowCasters,'1');assert.equal(data.chapterVistaCount,'1');
+  assert.equal(data.meshCells,'63');assert.equal(data.cellBatchArt,'opaque-instance-v1');assert.ok(Number(data.cellBatchSources)>=126);assert.ok(Number(data.cellBatchSavings)>=110);assert.equal(data.numberPlaques,'63');assert.equal(data.lightCount,'4');assert.equal(data.shadowCasters,'1');assert.equal(data.chapterVistaCount,'1');
   assert.equal(data.dioramaBatches,'0');assert.equal(data.dioramaOrnaments,'0');
   assert.ok(Number(data.botanicalTriangles)>0&&Number(data.botanicalTriangles)<=100);assert.ok(Number(data.atmosphereParticles)>0&&Number(data.atmosphereParticles)<=36);assert.ok(Number(data.vegetationBatches)<=4);
   for(const key of ['renderCalls','renderTriangles','renderTextures','renderGeometries','renderPixels'])assert.ok(Number.isFinite(Number(data[key]))&&Number(data[key])>0,key);
-  const metrics={round,width,height,vista:data.chapterVista,composition:data.chapterComposition,botany:data.botanicalArt,atmosphere:data.atmosphereLayer,calls:Number(data.renderCalls),triangles:Number(data.renderTriangles),textures:Number(data.renderTextures),geometries:Number(data.renderGeometries),pixels:Number(data.renderPixels)};
+  const metrics={round,width,height,vista:data.chapterVista,composition:data.chapterComposition,botany:data.botanicalArt,atmosphere:data.atmosphereLayer,calls:Number(data.renderCalls),triangles:Number(data.renderTriangles),textures:Number(data.renderTextures),geometries:Number(data.renderGeometries),pixels:Number(data.renderPixels),cellBatchSources:Number(data.cellBatchSources),cellBatchCount:Number(data.cellBatchCount),cellBatchSavings:Number(data.cellBatchSavings)};
   reports.push(metrics);console.log(JSON.stringify(metrics));
   await page.locator('[data-action="board-overview"]').click();await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-camera')==='overview');
   await page.screenshot({path:'reports/worlds/chapter-'+round+'-'+width+'x'+height+'.png'});

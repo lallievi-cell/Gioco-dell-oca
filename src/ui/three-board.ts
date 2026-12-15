@@ -121,6 +121,34 @@ function box(g:T.Group,m:T.Material,w:number,h:number,d:number,x=0,y=0,z=0){cons
 function cylinder(g:T.Group,m:T.Material,r:number,h:number,x=0,y=0,z=0,top=r){const v=mesh(new T.CylinderGeometry(top,r,h,18),m,x,y,z);g.add(v);return v;}
 function sphere(g:T.Group,m:T.Material,r:number,x=0,y=0,z=0,sx=1,sy=1,sz=1){const v=mesh(new T.SphereGeometry(r,12,8),m,x,y,z);v.scale.set(sx,sy,sz);g.add(v);return v;}
 function torus(g:T.Group,m:T.Material,r:number,t:number,x=0,y=0,z=0){const v=mesh(new T.TorusGeometry(r,t,8,28),m,x,y,z);v.rotation.x=-Math.PI/2;g.add(v);return v;}
+// Opaque cell foundations share geometry/material and one draw per batch.
+// Hidden originals remain exact raycast proxies and supply their live popup transforms.
+type CellBatch={mesh:T.InstancedMesh;sources:T.Mesh[]};
+let cellBatches:CellBatch[]=[];
+const cellBatchMatrix=new T.Matrix4(),cellBatchHidden=new T.Matrix4().makeTranslation(0,-100,0);
+function buildCellBatches(root:T.Group,groups:Map<string,T.Mesh[]>){
+ let sourceCount=0;
+ for(const sources of groups.values()){
+  if(sources.length<2)continue;
+  const first=sources[0],batch=new T.InstancedMesh(first.geometry,first.material,sources.length);
+  batch.castShadow=first.castShadow;batch.receiveShadow=first.receiveShadow;batch.userData.popKind='cell-batch';
+  batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  for(const source of sources){if(source.geometry!==first.geometry){source.geometry.dispose();source.geometry=first.geometry;}source.visible=false;source.userData.batchedPick=true;}
+  root.add(batch);cellBatches.push({mesh:batch,sources});sourceCount+=sources.length;
+ }
+ updateCellBatches(false);
+ for(const b of cellBatches)b.mesh.computeBoundingSphere();
+ if(host){host.dataset.cellBatchArt='opaque-instance-v1';host.dataset.cellBatchCount=String(cellBatches.length);host.dataset.cellBatchSources=String(sourceCount);host.dataset.cellBatchSavings=String(sourceCount-cellBatches.length);}
+}
+function updateCellBatches(opening:boolean){
+ for(const b of cellBatches){
+  for(let i=0;i<b.sources.length;i++){
+   const source=b.sources[i];source.updateWorldMatrix(true,false);
+   b.mesh.setMatrixAt(i,opening&&!source.parent?.visible?cellBatchHidden:cellBatchMatrix.copy(source.matrixWorld));
+  }
+  b.mesh.instanceMatrix.needsUpdate=true;
+ }
+}
 // Merge static miniature parts by material to keep the mobile draw count bounded.
 function compact(g:T.Group){
  g.updateMatrixWorld(true);const batches=new Map<T.Material,T.BufferGeometry[]>();
@@ -844,7 +872,7 @@ function stagePopups(world:T.Group){
  function update(p:number){
   if(restored)return;const timeline=popupTimeline(p);
   for(const n of nodes){
-   if(animated.has(n.o as T.InstancedMesh))continue;
+   if(animated.has(n.o as T.InstancedMesh)||n.kind==='cell-batch')continue;
    let rise=1;
    switch(n.kind){
     case 'folio':break;
@@ -866,10 +894,11 @@ function stagePopups(world:T.Group){
    }
    b.mesh.visible=p>=.22;b.mesh.instanceMatrix.needsUpdate=true;
   }
+  updateCellBatches(true);
  }
  function restore(){
   if(restored)return;restored=true;
-  nodes.forEach(n=>{n.o.visible=n.visible;n.o.scale.y=n.y;});
+  nodes.forEach(n=>{n.o.visible=n.visible;n.o.scale.y=n.y;});updateCellBatches(false);
   batches.forEach(b=>{b.mesh.count=b.count;b.mesh.frustumCulled=b.frustum;if(b.original){b.mesh.instanceMatrix.array.set(b.original);b.mesh.instanceMatrix.needsUpdate=true;}b.mesh.computeBoundingSphere();if(windBatches.some(w=>w.mesh===b.mesh)&&b.mesh.boundingSphere)b.mesh.boundingSphere.radius+=.05;});
  }
  return {update,restore,cells:nodes.filter(n=>n.kind==='cell').length,batches:batches.length};
@@ -973,7 +1002,7 @@ function atmosphere(root:T.Group,art:BoardArt,weather:AtmosphereArt,round:number
 }
 
 function disposeScene(){
- const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(tacticalMaterials?Object.values(tacticalMaterials):[]),textures=new Set<T.Texture>([...sceneTextures.values(),...encounterTextures.values(),...labelVariants.values(),...finishPlates.values()]);labelVariants.clear();finishPlates.clear();labelCacheHits=0;tacticalCells.clear();tacticalMaterials=null;visitedTrail=null;arrivalMarker=null;
+ const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(tacticalMaterials?Object.values(tacticalMaterials):[]),textures=new Set<T.Texture>([...sceneTextures.values(),...encounterTextures.values(),...labelVariants.values(),...finishPlates.values()]);labelVariants.clear();finishPlates.clear();labelCacheHits=0;tacticalCells.clear();tacticalMaterials=null;visitedTrail=null;arrivalMarker=null;cellBatches=[];
  scene?.traverse(o=>{if(o instanceof T.DirectionalLight)o.shadow.dispose();if(o instanceof T.InstancedMesh)o.dispose();if(o instanceof T.Mesh||o instanceof T.Sprite||o instanceof T.Points){if(o instanceof T.Mesh||o instanceof T.Points)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);for(const key of ['map','bumpMap','roughnessMap','normalMap','metalnessMap','emissiveMap','aoMap','alphaMap'] as const){const tex=(m as T.MeshStandardMaterial)[key];if(tex instanceof T.Texture)textures.add(tex);}}}});
  lastRenderAudit=-Infinity;lastAmbient=0;windBatches=[];windProfile=null;windOrnament=null;windClock=0;resetWanderer();turnStage='prep';turnPose=NEUTRAL_TURN_CAMERA;journeyFrame=null;journeyPitch=0;journeyHeight=0;journeyZoom=1;journeyLast=0;journeyShadow=0;bookStage=null;worldStage=null;shadowKey=null;encounterRig=null;cellNumbers=[];livingRigs=[];lastLiving=0;sceneTextures.clear();textures.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());geometries.forEach(x=>x.dispose());scene=null;pawn=null;pawnBody=null;camera=null;fx=null;ambient=null;waterShaders=[];encounterSlots=[];encounterCursor=0;encounterTextures.clear();pawnLegs=[];pawnWings=[];pawnArms=[];glowMeshes=[];destinationGlow=null;arrivalGlow=null;picks=[];
 }
@@ -1118,7 +1147,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
    renderer.domElement.addEventListener('click',e=>{
     if(leafTurning||performance.now()<ignoreClickUntil||cameraMoving||!host||!camera||!source||host.querySelector('.motion-stage')||document.querySelector('.modal'))return;
     const r=renderer!.domElement.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1),camera);
-    const hits=ray.intersectObjects(picks,false).filter(h=>h.object.visible);const hit=hits[0];if(hit)source.querySelector('[data-position="'+hit.object.userData.position+'"]')?.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+    const hits=ray.intersectObjects(picks,false).filter(h=>h.object.visible||h.object.userData.batchedPick===true);const hit=hits[0];if(hit)source.querySelector('[data-position="'+hit.object.userData.position+'"]')?.dispatchEvent(new MouseEvent('click',{bubbles:true}));
    });
   }
   if(stamp!==revision||!wrap.isConnected)return;
@@ -1151,6 +1180,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   const decorationCount=scenery(root,smooth,wood,leaf,stone,art,sites,biome,planting,round);scenicVignettes(root,sites,art,stone,leaf,brass,biome,weather,lighting,finish,surface,round);
   const roadCount=roadMesh(root,smooth,stone,dark,art);
   visitedTrail=new T.Mesh(new T.BufferGeometry(),mat(0xf6d289,.4,.35));visitedTrail.castShadow=true;visitedTrail.receiveShadow=true;root.add(visitedTrail);updateVisitedTrail(current,mirror);
+  const batchGroups=new Map<string,T.Mesh[]>();const queueCellBatch=(key:string,source:T.Mesh)=>{const group=batchGroups.get(key)??[];group.push(source);batchGroups.set(key,group);};
   const signMats:Record<string,T.Material>={grain:mat(0xc3a05b),water:mat(0x447e85),fire:mat(0xa55c42),stone:mat(0x87908a)};
   const ringMat=mat(art.accent,.55,.3),sealMat=mat(0x6daaa0,.4,.25),dangerMat=mat(0xe17759,.15,.4);tacticalMaterials={ring:ringMat,seal:sealMat,danger:dangerMat};
   const standardRing=new T.TorusGeometry(.235+.045,.025,8,24),specialRing=new T.TorusGeometry(.29+.045,.025,8,24),targetPlane=new T.PlaneGeometry(.98,.98);
@@ -1159,10 +1189,10 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   for(const el of svg.querySelectorAll('.atlas-cell')){
    const n=Number(el.getAttribute('data-position')),glyph=el.getAttribute('data-glyph')??'stone',tile=el.querySelector('.tile')!,p=points[n],g=new T.Group(),special=el.classList.contains('landmark');
    g.userData.popKind='cell';g.userData.popIndex=n-1;g.userData.popCount=63;g.userData.popLandmark=special;g.position.copy(world(p.x,p.y));root.add(g);const isActive=tile.classList.contains('active'),possible=tile.classList.contains('possible'),danger=tile.classList.contains('threatened'),sealed=tile.classList.contains('sealed');
-   const r=special?.29:.235,base=cylinder(g,brass,r,.13,0,.14,0);base.userData.position=n;picks.push(base);
-   const top=cylinder(g,special?stone:(signMats[glyph]??stone),r*.88,.055,0,.23,0);top.userData.position=n;picks.push(top);
+   const r=special?.29:.235,base=cylinder(g,brass,r,.13,0,.14,0);base.userData.position=n;picks.push(base);queueCellBatch('base:'+r,base);
+   const top=cylinder(g,special?stone:(signMats[glyph]??stone),r*.88,.055,0,.23,0);top.userData.position=n;picks.push(top);queueCellBatch('top:'+r+':'+top.material.uuid,top);
    if(special){landmarkCount++;landmarkTypes.add(glyph);let prototype=landmarkPrototypes.get(glyph);if(!prototype){prototype=monument(glyph,stone,brass,wood,roof,leaf,dark,palette);landmarkPrototypes.set(glyph,prototype);}const m=prototype.clone(true);m.position.z=-.055;g.add(m);registerLiving(m,n,p,current);m.traverse(o=>{if(o instanceof T.Mesh){o.userData.position=n;picks.push(o);}});}
-   else{const url=el.querySelector('.tile-art')?.getAttribute('href');if(url){artCount++;const disc=artDisc(g,url,r*.855,0,.262,0,stamp,()=>onArt(url),true);disc.userData.position=n;picks.push(disc);}const accent=torus(g,brass,url?r*.88:.115,url?.006:.014,0,.271,0);accent.userData.position=n;picks.push(accent);const icon=new T.Group();
+   else{const url=el.querySelector('.tile-art')?.getAttribute('href');if(url){artCount++;const disc=artDisc(g,url,r*.855,0,.262,0,stamp,()=>onArt(url),true);disc.userData.position=n;picks.push(disc);}const accent=torus(g,brass,url?r*.88:.115,url?.006:.014,0,.271,0);accent.userData.position=n;picks.push(accent);queueCellBatch('accent:'+r+':'+Boolean(url),accent);const icon=new T.Group();
     if(glyph==='grain'){for(const k of [-1,0,1]){const stalk=box(icon,brass,.012,.075,.018,k*.045,.32,0);stalk.rotation.z=k*-.2;for(let j=0;j<2;j++)sphere(icon,brass,.024,k*.045,.34+j*.025,0,.75,1,.65);}}
     else if(glyph==='water'){sphere(icon,stone,.066,0,.32,0,.75,1.1,.75);}
     else if(glyph==='fire'){const flame=mesh(new T.ConeGeometry(.066,.14,9),brass,0,.33,0);icon.add(flame);}
@@ -1172,6 +1202,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
    if(sealed){cylinder(g,sealMat,.087,.035,r*.82,.29,r*.48);torus(g,brass,.065,.011,r*.82,.317,r*.48);const url=el.querySelector('.seal-medallion')?.getAttribute('href');if(url){artCount++;artDisc(g,url,.069,r*.82,.318,r*.48,stamp,()=>onArt(url));}}
    const numPos=numbers[n-1],highlight=isActive||possible,plaque=new T.Mesh(new T.PlaneGeometry(.36,.215),new T.MeshBasicMaterial({map:labelTexture(n,highlight),transparent:true,depthTest:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));plaque.scale.setScalar(highlight?1.12:1);plaque.rotation.order='YXZ';plaque.rotation.x=-Math.PI/2;plaque.position.set((numPos.x-p.x)/40,.34,(numPos.y-p.y)/40);g.add(plaque);plaque.userData.position=n;picks.push(plaque);cellNumbers.push({mesh:plaque,n,highlight,x:numPos.x,y:numPos.y});
   }
+  buildCellBatches(root,batchGroups);
   const usedPalette=new Set<T.Material>();for(const prototype of landmarkPrototypes.values())prototype.traverse(o=>{if(o instanceof T.Mesh&&!Array.isArray(o.material))usedPalette.add(o.material);});for(const material of Object.values(palette))if(!usedPalette.has(material))material.dispose();
   const start=points[0],entry=new T.Group();entry.userData.popKind='entry';entry.position.copy(world(start.x,start.y));cylinder(entry,brass,.19,.12,0,.15,0);root.add(entry);
   pawn=new T.Group();const portrait=svg.querySelector('.pawn-art')?.getAttribute('href')??'',id=Number(portrait.match(/P0([1-6])/)?.[1]??1);
