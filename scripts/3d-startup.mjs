@@ -11,7 +11,7 @@ try{
  await page.reload();await page.locator('.cover-art').waitFor();
  await page.reload();await page.locator('.cover-art').waitFor();
  const saved=await page.evaluate(()=>JSON.stringify({...localStorage}));
- const module='**/src/ui/three-board-0506.js';await page.route(module,route=>route.abort('failed'));
+ const module='**/src/ui/three-board-0507.js';await page.route(module,route=>route.abort('failed'));
  await page.locator('[data-action="resume"]').click();
  const board=page.locator('.playable-board');await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-board-status')==='failed',{},{timeout:20000});
  assert.equal(await board.locator('svg.board').evaluate(el=>getComputedStyle(el).opacity),'0');
