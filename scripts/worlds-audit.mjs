@@ -20,7 +20,7 @@ try{
   const board=page.locator('.playable-board');
   const data=await board.evaluate(b=>Object.fromEntries(Object.entries(b.dataset)));
   assert.equal(data.chapterVista,expected[round-1]);assert.equal(data.worldAudit,'bounded-motion-v1');
-  assert.equal(data.meshCells,'63');assert.equal(data.cellBatchArt,'opaque-instance-v1');assert.ok(Number(data.cellBatchSources)>=126);assert.ok(Number(data.cellBatchSavings)>=110);assert.equal(data.numberPlaques,'63');assert.equal(data.lightCount,'4');assert.equal(data.shadowCasters,'1');assert.equal(data.shadowPolicy,'caster-dirty-v1');assert.ok(Number(data.shadowPasses)>=1);assert.equal(data.chapterVistaCount,'1');
+  assert.equal(data.meshCells,'63');assert.equal(data.chapterIdentity,['sunburst','ivy','ripples','oak','peaks','flame','crescent','constellation'][round-1]);assert.match(data.chapterPaper,/^#[0-9a-f]{6}$/i);assert.equal(data.cellBatchArt,'opaque-instance-v1');assert.ok(Number(data.cellBatchSources)>=126);assert.ok(Number(data.cellBatchSavings)>=110);assert.equal(data.numberPlaques,'63');assert.equal(data.lightCount,'4');assert.equal(data.shadowCasters,'1');assert.equal(data.shadowPolicy,'caster-dirty-v1');assert.ok(Number(data.shadowPasses)>=1);assert.equal(data.chapterVistaCount,'1');
   assert.equal(data.dioramaBatches,'0');assert.equal(data.dioramaOrnaments,'0');
   assert.ok(Number(data.botanicalTriangles)>0&&Number(data.botanicalTriangles)<=100);assert.ok(Number(data.atmosphereParticles)>0&&Number(data.atmosphereParticles)<=36);assert.ok(Number(data.vegetationBatches)<=4);
   for(const key of ['renderCalls','renderTriangles','renderTextures','renderGeometries','renderPixels'])assert.ok(Number.isFinite(Number(data[key]))&&Number(data[key])>0,key);
