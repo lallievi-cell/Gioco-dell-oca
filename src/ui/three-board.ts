@@ -1079,7 +1079,7 @@ export function active(svg:SVGSVGElement){return source===svg&&!!pawn&&host?.dat
 function idOffset(){return host?.dataset.pawnModel==='P01'?Math.PI/2:0;}
 /** Follow the ground, not the hopping body. The camera looks ahead to the next
  * destination, then settles on the actual landmark; the player's orbit is never mutated. */
-export function move(x:number,y:number,alpha:number,hop:number,burst:boolean,journey?:{x:number;y:number;special:boolean;settled:boolean;cell:number;jump?:boolean;cue?:Cue;holdMs?:number;remainingMs?:number;groundY?:number}){
+export function move(x:number,y:number,alpha:number,hop:number,burst:boolean,journey?:{x:number;y:number;special:boolean;settled:boolean;cell:number;jump?:boolean;cue?:Cue;holdMs?:number;remainingMs?:number;groundY?:number;lookahead?:Readonly<{x:number;y:number}>}){
  if(!pawn)return;
  const now=performance.now(),dt=journeyLast?journeyDelta(now-journeyLast):16;journeyLast=now;
  if(renderer&&now-journeyShadow>=90){renderer.shadowMap.needsUpdate=true;journeyShadow=now;}
@@ -1098,7 +1098,7 @@ export function move(x:number,y:number,alpha:number,hop:number,burst:boolean,jou
  if(fx){fx.position.copy(p);fx.position.y=.28;fx.visible=!!journey?.special&&journey.settled;}
  stageEncounterLight(journey?.cue,!!journey?.settled,journey?.holdMs??0,journey?.remainingMs??0,dt);
  const shot=encounterShot(journey,cameraMode,orbit.zoom,reducedMotion);
- if(journey&&host){host.dataset.journeyCell=String(journey.cell);host.dataset.journeyCamera=journey.special&&journey.settled?'hold':'track';host.dataset.encounterShot=shot.name;}
+ if(journey&&host){host.dataset.journeyCell=String(journey.cell);host.dataset.journeyCamera=journey.special&&journey.settled?'hold':'track';host.dataset.encounterShot=shot.name;host.dataset.routeAnticipation=journey.lookahead?'active':'none';}
  if(focus){
   turnPose=releaseTurnCamera(turnPose,dt);
   const blend=1-Math.exp(-dt/160);journeyPitch=T.MathUtils.lerp(journeyPitch,shot.pitch,blend);journeyHeight=T.MathUtils.lerp(journeyHeight,shot.height,blend);

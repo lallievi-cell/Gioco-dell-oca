@@ -111,3 +111,25 @@ import {pawnComposition} from '../src/ui/camera-layout.ts';
 test('focus framing biases outer cells into the book without displacing the pawn far from the aim',()=>{
  for(const [x,y] of [[0,0],[520,420],[260,0],[260,210],[120,300]]){const p=pawnComposition(x,y,'focus');assert.ok(Math.hypot(p.x-x,p.y-y)<=46+1e-8);assert.ok(Math.hypot(p.x-260,p.y-210)<=Math.hypot(x-260,y-210)+1e-8);assert.deepEqual(pawnComposition(x,y,'cinema'),{x,y});assert.deepEqual(pawnComposition(x,y,'overview'),{x,y});assert.ok(Math.hypot(pawnComposition(x,y,'focus',2).x-x,pawnComposition(x,y,'focus',2).y-y)<=23+1e-8);}
 });
+
+import {routeLookahead,trackingEnvelope} from '../src/ui/camera-layout.ts';
+test('route anticipation respects encounters, portals and sharp changes of direction',()=>{
+ const from={x:0,y:0},steps=[{x:20,y:0,cue:'step' as const,jump:false},{x:40,y:0,cue:'step' as const,jump:false},{x:60,y:0,cue:'step' as const,jump:false},{x:80,y:0,cue:'well' as const,jump:false}];
+ assert.deepEqual(routeLookahead(from,steps,0),{x:60,y:0});assert.deepEqual(routeLookahead(from,steps,1),{x:60,y:0});assert.equal(routeLookahead(from,steps,2),undefined);
+ assert.equal(routeLookahead(from,[steps[0],{...steps[1],x:0}],0),undefined);
+ assert.equal(routeLookahead(from,[steps[0],{...steps[1],jump:true}],0),undefined);
+ assert.equal(routeLookahead(from,steps,3),undefined);
+});
+test('high zoom tracking keeps pawn in a bounded envelope even after fast frames',()=>{
+ for(const mode of ['focus','cinema'] as const)for(const zoom of [1,2.4]){
+  const p=trackingEnvelope({x:0,y:0},120,90,mode,zoom),max=(mode==='cinema'?35:52)/zoom;
+  assert.ok(Math.hypot(p.x-120,p.y-90)<=max+1e-8);
+  const a=directJourney({x:0,y:0,zoom:1},120,90,{x:140,y:90,lookahead:{x:180,y:90},special:false,settled:false},16,mode,zoom);
+  assert.ok(Math.hypot(a.x-120,a.y-90)<=max+1e-8);assert.ok(a.zoom<1);
+ }
+});
+test('anticipated route never alters an encounter hold or reduced-motion shot',()=>{
+ const s={x:100,y:100,zoom:1},b={x:110,y:100,special:true,settled:true,cue:'well' as const};
+ assert.deepEqual(directJourney(s,110,100,{...b,lookahead:{x:300,y:100}},16,'cinema'),directJourney(s,110,100,b,16,'cinema'));
+ assert.deepEqual(directJourney(s,110,100,{...b,lookahead:{x:300,y:100}},16,'cinema',2,true),{x:110,y:100,zoom:1});
+});

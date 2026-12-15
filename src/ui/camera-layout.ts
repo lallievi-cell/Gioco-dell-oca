@@ -43,7 +43,28 @@ export function zoomedProjection(frame:Pick<ReturnType<typeof cameraFrame>,'left
  return {left:frame.left+dx,right:frame.right+dx,top:frame.top+dy,bottom:frame.bottom+dy};
 }
 export type DirectorState=Readonly<{x:number;y:number;zoom:number}>;
-export type DirectorBeat=Readonly<{x:number;y:number;special:boolean;settled:boolean;jump?:boolean;cue?:Cue;holdMs?:number;remainingMs?:number}>;
+export type DirectorBeat=Readonly<{x:number;y:number;special:boolean;settled:boolean;jump?:boolean;cue?:Cue;holdMs?:number;remainingMs?:number;lookahead?:Readonly<{x:number;y:number}>}>;
+/** Look ahead only along uninterrupted ordinary travel, at most two further cells.
+ * Never anticipate a teleport, reverse direction, or reveal an encounter early. */
+export function routeLookahead(from:Readonly<{x:number;y:number}>,beats:readonly Readonly<{x:number;y:number;cue:Cue;jump:boolean}>[],index:number){
+ const b=beats[index];if(!b||b.jump||b.cue!=='step')return undefined;
+ const previous= index===0?from:beats[index-1],dx=b.x-previous.x,dy=b.y-previous.y,d=Math.hypot(dx,dy);
+ if(d<1)return undefined;
+ let end=b;
+ for(let i=index+1;i<=index+2&&i<beats.length;i++){
+  const q=beats[i],vx=q.x-end.x,vy=q.y-end.y,dist=Math.hypot(vx,vy);
+  if(q.jump||q.cue!=='step'||dist<1||(vx*dx+vy*dy)/(dist*d)<.35)break;
+  end=q;
+ }
+ return end===b?undefined:{x:end.x,y:end.y};
+}
+/** A bounded tracking envelope prevents a fast pawn leaving the close shot.
+ * The limit tightens at high manual zoom; no change to user yaw or zoom setting. */
+export function trackingEnvelope(aim:Readonly<{x:number;y:number}>,x:number,y:number,mode:CameraMode,manualZoom=1){
+ const zoom=clamp(Number.isFinite(manualZoom)?manualZoom:1,.65,2.4);
+ const limit=(mode==='cinema'?35:mode==='focus'?52:100)/Math.max(1,zoom),dx=aim.x-x,dy=aim.y-y,d=Math.hypot(dx,dy);
+ return d>limit?{x:x+dx*limit/d,y:y+dy*limit/d}:aim;
+}
 /** Track ground coordinates only. Bounded lookahead, no spin or elastic overshoot.
  * Zoom out before long relocations, then settle on the destination during the reading hold. */
 export function directJourney(state:DirectorState,x:number,y:number,beat:DirectorBeat|undefined,dt:number,mode:CameraMode,manualZoom=1,reduced=false):DirectorState{
@@ -51,17 +72,20 @@ export function directJourney(state:DirectorState,x:number,y:number,beat:Directo
  if(!Number.isFinite(x)||!Number.isFinite(y))return state;
  if(reduced)return {x,y,zoom:1};
  const bx=beat?.x??x,by=beat?.y??y,dx=bx-x,dy=by-y,d=Math.hypot(dx,dy),settled=beat?.settled??false;
- const lead=settled||beat?.jump?0:Math.min(mode==='cinema'?22:30,d*.28),k=d>0?lead/d:0;
- const tx=x+dx*k,ty=y+dy*k,ex=tx-state.x,ey=ty-state.y,error=Math.hypot(ex,ey);
+ const ahead=!beat?.jump&&!beat?.special?beat?.lookahead:undefined;
+ const ax=(ahead?.x??bx)-x,ay=(ahead?.y??by)-y,ad=Math.hypot(ax,ay);
+ const lead=beat?.jump||settled&&!ahead?0:Math.min(mode==='cinema'?22:30,ad*(settled?.16:.28)),k=ad>0?lead/ad:0;
+ const tx=x+ax*k,ty=y+ay*k,ex=tx-state.x,ey=ty-state.y,error=Math.hypot(ex,ey);
  const zone=settled?0:(mode==='cinema'?5:9)/Math.max(1,manualZoom);
  const gain=error>zone?(error-zone)/Math.max(error,1e-6):0;
  // A portal's invisible relocation may cut; never sweep the camera across the whole book.
  const cut=!!beat?.jump&&Math.hypot(x-state.x,y-state.y)>94&&d<16;
  const blend=1-Math.exp(-ms/(settled?100:mode==='cinema'?155:180));
  const shot=encounterShot(beat,mode,manualZoom,reduced);
- const desired=settled&&beat?.special?shot.zoom:beat?.jump&&!settled?clamp(1-d/440,.72,1):1;
+ const desired=settled&&beat?.special?shot.zoom:beat?.jump&&!settled?clamp(1-d/440,.72,1):ahead?clamp(1-Math.max(0,ad-36)/420,.86,1):1;
  const z=state.zoom+(desired-state.zoom)*(1-Math.exp(-ms/210));
- return {x:cut?x:state.x+ex*gain*blend,y:cut?y:state.y+ey*gain*blend,zoom:clamp(z,.72,1.16)};
+ const aim=cut?{x,y}:trackingEnvelope({x:state.x+ex*gain*blend,y:state.y+ey*gain*blend},x,y,mode,manualZoom);
+ return {...aim,zoom:clamp(z,.72,1.16)};
 }
 
 /** Conservative projected book bounds, including binding and upright landmarks.
