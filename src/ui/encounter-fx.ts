@@ -60,3 +60,42 @@ export function encounterLight(cue:Cue|undefined,settled:boolean,holdMs:number,r
  return {name:w>0?p.name:'chapter-rest',tint:p.tint,fill:1+p.fill*w,rim:1+p.rim*w,mix:p.mix*w};
 }
 export function lightBlend(dt:number){return 1-Math.exp(-Math.max(0,Math.min(100,Number.isFinite(dt)?dt:0))/120);}
+
+/** Distinct ground choreography, using the existing two pooled ring meshes.
+ * All values are local to the landmark, not screen-space overlays. */
+type Stage=Readonly<{name:string;spread:number;aspect:number;turn:number;reverse:boolean;stagger:number;lift:number}>;
+export const ENCOUNTER_STAGES:Readonly<Record<Cue,Stage>>={
+ step:{name:'rest',spread:1,aspect:1,turn:0,reverse:false,stagger:0,lift:0},
+ goose:{name:'gilded-wings',spread:2.55,aspect:.62,turn:.24,reverse:false,stagger:.13,lift:.025},
+ bridge:{name:'crossing-ripples',spread:2.35,aspect:.38,turn:0,reverse:false,stagger:.16,lift:.008},
+ inn:{name:'hearth-embers',spread:1.75,aspect:.84,turn:.12,reverse:false,stagger:.19,lift:.06},
+ well:{name:'water-draw',spread:2.05,aspect:1,turn:.18,reverse:true,stagger:.16,lift:.012},
+ maze:{name:'compass-trace',spread:2.35,aspect:.68,turn:.78,reverse:false,stagger:.12,lift:.01},
+ prison:{name:'iron-binding',spread:1.95,aspect:.88,turn:.16,reverse:true,stagger:.09,lift:.045},
+ skeleton:{name:'bone-awakening',spread:2.15,aspect:.80,turn:.35,reverse:true,stagger:.13,lift:.08},
+ resurrection:{name:'returning-soul',spread:2.65,aspect:.85,turn:.55,reverse:false,stagger:.22,lift:.07},
+ garden:{name:'petal-coronation',spread:3.05,aspect:1,turn:.10,reverse:false,stagger:.22,lift:.06},
+ portal:{name:'folded-threshold',spread:2.70,aspect:.63,turn:.65,reverse:true,stagger:.14,lift:.04},
+ bounce:{name:'recoil-wave',spread:2.60,aspect:.42,turn:.40,reverse:false,stagger:.07,lift:.01},
+ seal:{name:'wax-imprint',spread:1.90,aspect:1,turn:.26,reverse:false,stagger:.10,lift:.025},
+ danger:{name:'closing-frontier',spread:2.45,aspect:.70,turn:.36,reverse:true,stagger:.08,lift:.02}
+};
+export function encounterRing(cue:Cue,index:number,progress:number){
+ const a=ENCOUNTER_STAGES[cue],p=clamp01(progress),delay=index? .13:0;
+ const t=clamp01((p-delay)/(1-delay)),ease=1-(1-t)*(1-t);
+ const radius=.82+(a.spread-.82)*(a.reverse?1-ease:ease);
+ return {visible:cue!=='step'&&p>delay&&p<1,x:radius,y:radius*a.aspect,angle:a.turn*(index?-1:1)*ease,height:.008+index*.018+a.lift*Math.sin(Math.PI*t),opacity:.58*easeLight(t/.16)*Math.pow(1-t,1.3)};
+}
+/** Stagger particles without allocating additional instances or requiring a
+ * custom shader: each particle has its own local phase and scale envelope. */
+export function stagedParticle(cue:Cue,index:number,progress:number){
+ const p=clamp01(progress),a=ENCOUNTER_STAGES[cue],delay=a.stagger*((index*7)%11)/10;
+ const local=clamp01((p-delay)/(1-delay)),pose=encounterParticle(ENCOUNTER_ART[cue],index,local);
+ return {...pose,size:pose.size*Math.sqrt(pose.fade),fade:pose.fade};
+}
+/** Logical journey clock: never advance effects during a skipped/hidden frame.
+ * Respect short reading windows and hide them exactly at the next beat. */
+export function encounterLifetime(cue:Cue,readingMs:number){
+ return Math.max(1,Math.min(ENCOUNTER_ART[cue].duration,Number.isFinite(readingMs)?readingMs:ENCOUNTER_ART[cue].duration));
+}
+export function encounterProgress(elapsed:number,lifetime:number){return clamp01(Math.max(0,Number.isFinite(elapsed)?elapsed:0)/Math.max(1,lifetime));}

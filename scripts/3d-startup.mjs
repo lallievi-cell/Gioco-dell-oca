@@ -9,7 +9,7 @@ try{
  await page.goto('http://127.0.0.1:4176/');await page.locator('.cover-art').waitFor();
  await page.evaluate(async()=>{const {newRun}=await import('./src/engine/run.js'),{save}=await import('./src/persist/save.js');save(localStorage,newRun('mobile-startup'));});
  const saved=await page.evaluate(()=>JSON.stringify({...localStorage}));
- const module='**/src/ui/three-board-0493.js';await page.route(module,route=>route.abort('failed'));
+ const module='**/src/ui/three-board-0494.js';await page.route(module,route=>route.abort('failed'));
  await page.locator('[data-action="resume"]').click();
  const board=page.locator('.playable-board');await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-board-status')==='failed',{},{timeout:20000});
  assert.equal(await board.locator('svg.board').evaluate(el=>getComputedStyle(el).opacity),'0');
