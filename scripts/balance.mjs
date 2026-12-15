@@ -8,6 +8,7 @@ import {resolveTurn} from '../src/engine/turn.ts';
 import {feather,seal,talisman} from '../src/engine/content.ts';
 import {BOARD} from '../src/engine/board.ts';
 import {assertBag} from '../src/engine/bag.ts';
+import {chooseBaro} from './pawn-agent.mjs';
 const policies=['baseline','speed','precision','score','mixed'];
 const curves={
  released:null,
@@ -91,7 +92,7 @@ export function play(seed,policy,config={}){
  while(!['won','lost'].includes(r.phase)&&commands++<2500){
   const before=r;
   if(r.phase==='prep'){r=prep(r);if(telemetry){telemetry.prepCoinDelta+=r.coins-before.coins;telemetry.talismansUsed+=Math.max(0,(before.talismans??[]).length-(r.talismans??[]).length);}const ids=select(r,policy,config);rolls++;selected+=ids.length;r=startRoll(r,ids);}
-  else if(r.phase==='adjust'){while(r.pending.unresolved.length)r=chooseWild(r,r.pending.unresolved[0],Math.min(6,Math.max(1,63-r.position)));r=confirmRoll(r);}
+  else if(r.phase==='adjust'){while(r.pending.unresolved.length)r=chooseWild(r,r.pending.unresolved[0],Math.min(6,Math.max(1,63-r.position)));if(config.pawnAware){const beforeBaro=r;r=chooseBaro(r);if(r!==beforeBaro)config.observeBaro?.(beforeBaro,r);}r=confirmRoll(r);}
   else if(r.phase==='choice'){const option=config.chooseEncounter?.(r,pickChoice(r.choice,r))??pickChoice(r.choice,r);config.observeEncounter?.(r,option);r=choose(r,r.choice.id,option);}
   else if(r.phase==='roundWon'){roundStats.push(roundSnapshot(r));bosses.push(r.rule);r=withCurve(shop(r,telemetry,config));r.feathers.forEach(id=>equipped.add(id));}
   if(telemetry&&r.last&&r.last!==before.last&&before.pending)recordTurn(telemetry,before.pending.input,r,before.feathers);
@@ -100,7 +101,7 @@ export function play(seed,policy,config={}){
  }
  if(commands>=2500)throw Error('command cap');
  roundStats.push(roundSnapshot(r));
- return {telemetry,won:r.phase==='won',completed:r.completed.length,rolls,selected,roundStats,equipped:[...equipped],failure:r.phase==='won'?null:{round:r.round,rule:r.rule,cause:r.last?.defeated?'reaper':r.score<r.target?'threshold':'gate'}};
+ return {telemetry,metrics:r.metrics,won:r.phase==='won',completed:r.completed.length,rolls,selected,roundStats,equipped:[...equipped],failure:r.phase==='won'?null:{round:r.round,rule:r.rule,cause:r.last?.defeated?'reaper':r.score<r.target?'threshold':'gate'}};
 }
 function quantile(values,p){if(!values.length)return null;const a=[...values].sort((x,y)=>x<y?-1:x>y?1:0);return String(a[Math.floor((a.length-1)*p)]);}
 function interval(k,n){const p=k/n,z=1.96,d=1+z*z/n,m=(p+z*z/(2*n))/d,h=z*Math.sqrt((p*(1-p)+z*z/(4*n))/n)/d;return [Math.max(0,m-h),Math.min(1,m+h)].map(x=>Math.round(x*10000)/100);}

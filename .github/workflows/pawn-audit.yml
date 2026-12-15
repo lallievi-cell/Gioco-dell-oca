@@ -1,0 +1,28 @@
+name: Pawn identity audit
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/pawn-*.mjs'
+      - 'scripts/balance.mjs'
+      - 'src/engine/**'
+      - 'src/ui/pawn-guide.ts'
+      - '.github/workflows/pawn-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  simulation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node --experimental-strip-types scripts/pawn-audit.mjs 200
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pawn-audit
+          path: reports/pawn-audit.json

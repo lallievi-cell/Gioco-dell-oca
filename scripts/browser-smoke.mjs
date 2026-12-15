@@ -67,6 +67,8 @@ try{
   await page.locator('[data-action="new"]').click();
   assert.equal(await page.locator('.pawn-tab').count(),6);assert.ok(await page.locator('.royal-pawn-panel .pawn-availability').isVisible());
   await page.locator('[data-action="inspect-pawn:P02"]').click();assert.ok(await page.locator('[data-action="pawn:P02"]').isDisabled());
+  assert.match(await page.locator('.pawn-role').textContent(),/Manipolatore/);
+  await page.locator('.pawn-strategy summary').click();assert.match(await page.locator('.pawn-strategy').textContent(),/capovolgimento/);await page.locator('.pawn-strategy summary').click();
   await page.locator('[data-action="inspect-pawn:P01"]').click();
   const panel=await page.locator('.pawn-panel').boundingBox(),play=await page.locator('.pawn-play').boundingBox();
   assert.ok(panel&&play&&play.y+play.height<=height+1,'pawn controls clipped');
