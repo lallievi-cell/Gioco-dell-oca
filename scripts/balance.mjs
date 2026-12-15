@@ -3,7 +3,7 @@ import {pathToFileURL} from 'node:url';
 import {newTelemetry,recordTurn,recordShop,mergeTelemetry,roundSnapshot} from './balance-telemetry.mjs';
 import {featherSlots} from '../src/engine/pawns.ts';
 import {TARGETS} from '../src/engine/score.ts';
-import {newRun,startRoll,chooseWild,confirmRoll,choose,nextRound,buyFeather,buySeal,forge,buyTalisman,useTalisman,selectionLimit,requiredDice,merchandisePrice,sealCost,talismanCapacity,standardCell,startChallenge,pawnOf,buildTurnInput,rollFaceAt} from '../src/engine/run.ts';
+import {newRun,startRoll,chooseWild,confirmRoll,choose,nextRound,buyFeather,buySeal,forge,buyTalisman,useTalisman,selectionLimit,requiredDice,merchandisePrice,sealCost,talismanCapacity,standardCell,startChallenge,pawnOf,buildTurnInput,rollFaceAt,upcomingRule} from '../src/engine/run.ts';
 import {resolveTurn} from '../src/engine/turn.ts';
 import {feather,seal,talisman} from '../src/engine/content.ts';
 import {BOARD} from '../src/engine/board.ts';
@@ -67,7 +67,7 @@ function shop(r,telemetry,config={}){
  }
  const sid=[...r.shop.seals].sort((a,b)=>sealPriority.indexOf(a)-sealPriority.indexOf(b)).find(x=>r.coins>=sealCost(r,seal(x).price)+3);
  if(sid){const cells=BOARD.filter(t=>standardCell(r,t.position)&&!r.seals[t.position]).sort((a,b)=>Math.abs(a.position-24)-Math.abs(b.position-24));const cell=config.chooseSealCell?config.chooseSealCell(r,sid,cells):cells[0];if(cell){if(!cells.includes(cell))throw Error('invalid simulated seal cell');config.observeSeal?.(r,sid,cell.position);r=buySeal(r,sid,cell.position);}}
- const tid=(r.shop.talismans??[]).find(id=>talPriority.includes(id)&&r.coins>=merchandisePrice(r,talisman(id).price));
+ const tid=(r.shop.talismans??[]).find(id=>(talPriority.includes(id)||config.cloakPolicy&&id==='T11'&&['silence','inquisitor','blackWax','chimes','highWater','brokenSpiral','judge','lastPrint'].includes(upcomingRule(r)))&&r.coins>=merchandisePrice(r,talisman(id).price));
  if(tid&&(r.talismans??[]).length<talismanCapacity(r))r=buyTalisman(r,tid);
  if(!r.shop.forged&&(!config.faithful||r.challengeId!=='C13'||!(r.forgeCount??0))&&r.coins>=merchandisePrice(r,5)+4){
   const dice=Object.values(r.bag.dice).filter(d=>!d.loan&&!r.bag.destroyed.includes(d.id)&&d.material==='wood');
@@ -77,12 +77,13 @@ function shop(r,telemetry,config={}){
  if(telemetry)recordShop(telemetry,before,r);
  return applyStartingTurns(nextRound(r),config);
 }
-function prep(r){
+function prep(r,config={}){
  // Common simple consumable policy; no future RNG or lookahead at hidden bag order.
  for(const id of [...(r.talismans??[])]){
   if(r.rule==='emptyFair')break;
-  const valid=id==='T03'&&r.turns<=5||id==='T10'&&r.score<r.target||id==='T14'&&r.blows<4||id==='T08'||id==='T09'&&r.contract||id==='T05'&&r.score<r.target&&!r.prepBonus?.blew;
-  if(valid&&!r.prepBonus?.used?.includes(id))r=useTalisman(r,id);
+  const useCloak=id==='T11'&&config.cloakPolicy&&(['chimes','brokenSpiral'].includes(r.rule)?((r.rollNumber??0)+1)%3===0:r.rule==='judge'?((r.rollNumber??0)+1)%2===0:r.rule==='blackWax'?Object.keys(r.seals).some(p=>Number(p)%2===0):['silence','inquisitor','highWater','lastPrint'].includes(r.rule)&&r.turns<=5);
+  const valid=useCloak||id==='T03'&&r.turns<=5||id==='T10'&&r.score<r.target||id==='T14'&&r.blows<4||id==='T08'||id==='T09'&&r.contract||id==='T05'&&r.score<r.target&&!r.prepBonus?.blew;
+  if(valid&&!r.prepBonus?.used?.includes(id)){const before=r;r=useTalisman(r,id);if(id==='T11')config.observeCloak?.(before,r);}
  }return r;
 }
 function applyStartingTurns(r,config){const bonus=config.galeottoTurnsBonus??0;if(!Number.isInteger(bonus)||bonus<0||bonus>2||(bonus&&r.pawnVersion))throw Error('invalid experiment bonus');return bonus&&pawnOf(r)==='P03'&&!r.challengeId?{...r,turns:r.turns+bonus}:r;}
@@ -93,7 +94,7 @@ export function play(seed,policy,config={}){
  const roundStats=[],equipped=new Set(r.feathers),bosses=[];
  while(!['won','lost'].includes(r.phase)&&commands++<2500){
   const before=r;
-  if(r.phase==='prep'){r=prep(r);if(telemetry){telemetry.prepCoinDelta+=r.coins-before.coins;telemetry.talismansUsed+=Math.max(0,(before.talismans??[]).length-(r.talismans??[]).length);}const ids=select(r,policy,config);rolls++;selected+=ids.length;r=startRoll(r,ids);}
+  if(r.phase==='prep'){r=prep(r,config);if(telemetry){telemetry.prepCoinDelta+=r.coins-before.coins;telemetry.talismansUsed+=Math.max(0,(before.talismans??[]).length-(r.talismans??[]).length);}const ids=select(r,policy,config);rolls++;selected+=ids.length;r=startRoll(r,ids);}
   else if(r.phase==='adjust'){while(r.pending.unresolved.length)r=chooseWild(r,r.pending.unresolved[0],Math.min(6,Math.max(1,63-r.position)));if(config.pawnAware){const beforeBaro=r;r=chooseBaro(r);if(r!==beforeBaro)config.observeBaro?.(beforeBaro,r);}r=confirmRoll(r);}
   else if(r.phase==='choice'){const ordinary=pickChoice(r.choice,r),suggested=config.galeottoAware?galeottoChoice(r,r.choice,ordinary):ordinary;const option=config.chooseEncounter?.(r,suggested)??suggested;config.observeEncounter?.(r,option);r=choose(r,r.choice.id,option);}
   else if(r.phase==='roundWon'){roundStats.push(roundSnapshot(r));bosses.push(r.rule);r=withCurve(shop(r,telemetry,config));r.feathers.forEach(id=>equipped.add(id));}

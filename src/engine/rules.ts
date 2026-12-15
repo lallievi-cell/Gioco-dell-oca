@@ -150,3 +150,6 @@ export function schedule(seed:string):readonly Rule[]{
 }
 export function threat(rule:Rule,roll:number){return rule==='reaper'&&roll>=3?Math.min(62,1+5*(roll-3)):null;}
 export function roundBlows(rule:Rule){return rule==='fog'?1:rule==='emptyFair'?3:2;}
+
+/** Mantello cancels only numeric rules and per-roll suppression, not structural constraints. */
+export const cloakEligible=(rule:Rule)=>!['none','fog','heavy','emptyFair','reaper'].includes(rule);

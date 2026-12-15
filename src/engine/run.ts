@@ -9,7 +9,7 @@ import type {FeatherId,SealId,Seals,TalismanId} from './content.ts';
 import {stock,extraStock} from './shop.ts';
 import {challenge,challengeRules,modeTarget,endlessRule,dailyPawn} from './modes.ts';
 import type {ChallengeId,Mode} from './modes.ts';
-import {schedule,roundBlows} from './rules.ts';
+import {schedule,roundBlows,cloakEligible} from './rules.ts';
 import {validateAscension,priceAt,sealPriceAt,turnsAt,blowsAt,slotsAt} from './ascension.ts';
 import {pawn,baseTurns,featherSlots,talismanSlots,sealPrice,emptyMetrics} from './pawns.ts';
 import type {PawnId,Metrics,PawnVersion} from './pawns.ts';
@@ -267,7 +267,7 @@ export function useTalisman(run:Run,id:TalismanId,target:TalismanTarget={}):Run{
  case 'T08':n={...n,coins:run.coins+3};break;
  case 'T09':if(!run.contract)throw Error('Nessun contratto');bonus({key:true});break;
  case 'T10':bonus({passi:(b.passi??0)+50});break;
- case 'T11':if(!['wind','inquisitor','silence','grainTax','wetPaper','winterToll','narrow','bells','brassTax','blackWax','notary','chimes','highWater','brokenSpiral','judge','lastPrint'].includes(run.rule))throw Error('Nessun malus neutralizzabile');bonus({cloak:true});break;
+ case 'T11':if(!cloakEligible(run.rule))throw Error('Nessun malus neutralizzabile');bonus({cloak:true});break;
  case 'T12':if(!die||die.material!=='glass')throw Error('Scegli un dado di vetro');bonus({salt:die.id});break;
  case 'T14':if(run.blows>=4)throw Error('Soffi già al massimo');n={...n,blows:run.blows+1};break;
  case 'T15':{

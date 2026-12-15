@@ -1,6 +1,6 @@
 import {upcomingRule} from '../engine/run.ts';
 import type {Run} from '../engine/run.ts';
-import {threat,ruleInfo} from '../engine/rules.ts';
+import {threat,ruleInfo,cloakEligible} from '../engine/rules.ts';
 import type {Rule} from '../engine/rules.ts';
 import {standardCell} from '../engine/run.ts';
 const tactics:Record<Exclude<Rule,'none'>,{plan:string;warning:string;cloak:boolean}>={
@@ -29,8 +29,9 @@ export function bossGuide(run:Run,upcoming=false){
  const rule=upcoming?upcomingRule(run):run.rule;if(rule==='none')return null;
  const t=tactics[rule],info=ruleInfo(rule)!;
  // Upcoming preview must not use the current Giro's roll counter or cloak.
- const roll=upcoming?1:(run.rollNumber??0)+1;
- const cloakActive=!upcoming&&!!run.prepBonus?.cloak&&t.cloak;
+ const resolving=!upcoming&&(run.phase==='adjust'||run.phase==='choice');
+ const roll=upcoming?1:(run.rollNumber??0)+(resolving?0:1);
+ const cloakActive=!upcoming&&!!(resolving?run.pending?.input.talismanBonus?.cloak:run.prepBonus?.cloak)&&cloakEligible(rule);
  const front=threat(rule,roll),after=threat(rule,Math.max(3,roll+1));
  const interval=rule==='chimes'||rule==='brokenSpiral'?3:rule==='judge'?2:null;
  const pulse=interval?{interval,active:roll%interval===0&&!cloakActive,next:Math.ceil(roll/interval)*interval}:null;
@@ -44,5 +45,17 @@ export function bossGuide(run:Run,upcoming=false){
  if(rule==='brokenSpiral')alerts.push('Piume equipaggiate: '+run.feathers.length+'. Il Mantello evita la soppressione del lancio, non riduce la soglia.');
  if(rule==='inquisitor'&&!upcoming&&run.previousMovement!==null)alerts.push('Movimento da non ripetere: '+run.previousMovement+'.');
  if(rule==='reaper')alerts.push(front===null?'Prima frontiera al lancio 3: casella 1.':'Prossima frontiera: '+front+'. Margine attuale: '+(run.position-front)+' caselle.');
- return {rule,tier:info.tier,plan:t.plan,warning:t.warning,cloak:t.cloak,cloakActive,cloakOwned:(run.talismans??[]).includes('T11'),roll,pulse,front,after,alerts};
+ return {rule,tier:info.tier,plan:t.plan,warning:t.warning,cloak:cloakEligible(rule),cloakActive,cloakOwned:(run.talismans??[]).includes('T11'),roll,pulse,front,after,alerts};
 }
+
+/** A compact turn-specific cue, not another permanent HUD row. */
+export function bossCue(run:Run){
+ if(run.phase!=='prep')return null;
+ const g=bossGuide(run);if(!g||g.tier==='Lieve')return null;
+ if(g.cloakActive)return {text:'Protetto',tone:'safe'} as const;
+ if(g.rule==='reaper'){const margin=g.front===null?null:run.position-g.front;return {text:g.front===null?'Insegue dal 3°':margin!==null&&margin<=0?'Pericolo immediato':'Margine '+margin,tone:margin!==null&&margin<=5?'danger':'watch'} as const;}
+ if(g.pulse)return {text:g.pulse.active?'Malus ora':'Malus al '+g.pulse.next+'°',tone:g.pulse.active?'danger':'watch'} as const;
+ if(g.rule==='inquisitor'&&run.previousMovement!==null)return {text:'Evita '+run.previousMovement,tone:'watch'} as const;
+ return null;
+}
+export function canUseBossCloak(run:Run){return run.phase==='prep'&&cloakEligible(run.rule)&&(run.talismans??[]).includes('T11')&&!run.prepBonus?.cloak&&!run.prepBonus?.used?.includes('T11');}
