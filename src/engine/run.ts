@@ -87,6 +87,13 @@ export function chooseWild(run:Run,id:string,value:number):Run {
   const p=run.pending;
   return {...run,pending:{...p,input:{...p.input,roll:p.input.roll.map(r=>r.id===id?{...r,resolved:value}:r)},unresolved:p.unresolved.filter(x=>x!==id)}};
 }
+/** Deterministic end-Giro payout shared with the choice forecast. */
+export function turnPayout(run:Run,result:TurnResult):number{
+ if(!result.entered)return 0;
+ const bases=[5,6,7,8,9,10,12,0];
+ const prize=reward(bases[run.round-1]??12,result.coins,result.turns,result.exact,run.score+result.score,run.target,levelOf(run));
+ return prize.total-(run.challengeId==='C10'?prize.interest:0);
+}
 function advance(run:Run,p:Pending):Run {
   const result=resolveTurn(p.input,p.choices);
   if(result.kind==='choice')return {...run,phase:'choice',pending:p,choice:result.choice};
@@ -129,9 +136,7 @@ function advance(run:Run,p:Pending):Run {
   metrics.glass+=broken.length;metrics.seals+=Object.keys(seals).length-Object.keys(run.seals).length;
   const nextScore=run.score+result.score;
   const completed=result.entered?[...run.completed,nextScore]:run.completed;
-  const bases=[5,6,7,8,9,10,12,0];
-  const prize=result.entered?reward(bases[run.round-1]??12,result.coins,result.turns,result.exact,nextScore,run.target,levelOf(run)):null;
-  const payout=prize?prize.total-(run.challengeId==='C10'?prize.interest:0):0;
+  const payout=turnPayout(run,result);
   let phase:Run['phase']=result.defeated?'lost':result.entered?(run.round>=maxRounds(run)?'won':'roundWon'):result.turns===0?'lost':'prep';
   let rng={...run.rng,effects};
   let bag=b;
