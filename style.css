@@ -1516,3 +1516,25 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 @media(hover:hover) and (prefers-reduced-motion:no-preference){
  .shell[data-design-system] button[data-codex-command]:not(:disabled):hover{filter:brightness(1.06)}
 }
+
+/* 02B — readable typographic hierarchy; keep the existing adaptive sizes and
+   line boxes. Serif names, sans-serif commands and tabular numeric ledgers. */
+.shell[data-type-system=codex-type-v1]{
+ --codex-display:Georgia,'Times New Roman',serif;
+ --codex-ui:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+ --codex-title-ink:#ffedc8;--codex-label-ink:#e0c58f;
+}
+.shell[data-type-system] :is(.hud-identity .brand,.market-title h2,.pawn-head h2,.epilogue-title h1,.panel[data-codex-panel] h2){font-family:var(--codex-display);font-weight:600;letter-spacing:0}
+.shell[data-type-system] :is(.hud-identity .eyebrow,.market-heading .eyebrow,.epilogue-title .eyebrow,.pawn-availability){font-family:var(--codex-ui);font-weight:650;letter-spacing:.065em;color:var(--codex-label-ink)}
+.shell[data-type-system] :is(.hud-button-label,.shop-tab,.hud-goal-label,.resume-meta,.dice-selection-meter,.market-purse span){font-family:var(--codex-ui);letter-spacing:0}
+.shell[data-type-system] :is(.royal-stat strong,.hud-score-target,.hud-location,.hud-last-turn strong,.market-purse strong,.epilogue-total strong,.epilogue-stat strong,.shop-tab small,.dice-selection-count,.odds-overview strong){font-variant-numeric:tabular-nums lining-nums}
+.shell[data-type-system] .royal-hud .hud-button-label{font-weight:650}
+.shell[data-type-system] .panel[data-codex-surface=paper] h2::before{font-family:var(--codex-ui);font-weight:700;letter-spacing:.12em;color:#795f38}
+.shell[data-type-system] .panel[data-codex-surface=paper] .codex-close{font-family:var(--codex-ui);font-weight:650}
+.shell[data-type-system] .epilogue-actions .royal-command{gap:4px;white-space:normal}
+.shell[data-type-system] .epilogue-actions .royal-command .engraved-glyph{width:13px;height:13px;flex-basis:13px}
+.shell[data-type-system] .engraved-glyph{vertical-align:middle;flex-shrink:0}
+@media(max-width:365px),(orientation:landscape) and (max-height:500px){
+ .shell[data-type-system] :is(.hud-identity .eyebrow,.market-heading .eyebrow){letter-spacing:.035em}
+ .shell[data-type-system] .epilogue-actions .royal-command .engraved-glyph{width:12px;height:12px;flex-basis:12px}
+}

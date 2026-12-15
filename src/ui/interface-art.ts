@@ -21,6 +21,13 @@ const icons={
  seal:'<path fill="currentColor" fill-opacity=".25" d="m12 2 3 2 4 1 1 4 2 3-2 3-1 4-4 1-3 2-3-2-4-1-1-4-2-3 2-3 1-4 4-1Z"/><path d="m12 6 5 6-5 6-5-6Z"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
  talisman:'<path d="M12 2v4M9 4h6"/><path fill="currentColor" fill-opacity=".24" d="m12 6 7 7-7 9-7-9Z"/><path d="m12 9 3 4-3 5-3-5Z"/>',
  forge:'<path fill="currentColor" fill-opacity=".22" d="M2 8h20l-5 5h-3v4h4v3H6v-3h4v-4H7Z"/><path d="m6 2 2 4m4-5v4m6-3-2 4"/>',
+ journey:'<path fill="currentColor" fill-opacity=".18" d="M12 2 4 7l8 5 8-5Z"/><path d="M12 12v9m-5-3 5 3 5-3M4 7v4m16-4v4"/><circle cx="12" cy="7" r="1" fill="currentColor"/>',
+ challenge:'<path fill="currentColor" fill-opacity=".2" d="M7 3h10v7a5 5 0 0 1-10 0Z"/><path d="M7 5H3v3a5 5 0 0 0 4 5m10-8h4v3a5 5 0 0 1-4 5m-5 2v5m-5 1h10"/><path d="m12 6 .8 1.6 1.8.2-1.3 1.3.3 1.8-1.6-.9-1.6.9.3-1.8-1.3-1.3 1.8-.2Z" fill="currentColor" stroke="none"/>',
+ calendar:'<path fill="currentColor" fill-opacity=".16" d="M4 5h16v16H4Z"/><path d="M4 9h16M8 3v4m8-4v4"/><path fill="currentColor" d="m12 11 1.5 3 3.3.5-2.4 2.3.6 3.2-3-1.5-3 1.5.6-3.2-2.4-2.3 3.3-.5Z" stroke="none"/>',
+ refresh:'<path d="M20 9a8 8 0 0 0-14-4L3 8m0-5v5h5m-4 7a8 8 0 0 0 14 4l3-3m0 5v-5h-5"/><path fill="currentColor" opacity=".18" d="m12 8 4 4-4 4-4-4Z"/>',
+ endless:'<path d="M12 12C8 5 3 5 3 12s5 7 9 0 9-7 9 0-5 7-9 0Z" fill="currentColor" fill-opacity=".14"/><path d="M12 3v2m0 14v2"/>',
+ guide:'<path fill="currentColor" fill-opacity=".16" d="M5 3h14v18H5Z"/><path d="M8 3v18m3-14h5m-5 4h5m-5 4h3"/><path d="m17 16 2 2 3-4" stroke-width="1.8"/>',
+ compass:'<circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".13"/><path d="m16 7-2 7-7 3 3-7Z" fill="currentColor" fill-opacity=".45"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2"/>',
  prev:'<path fill="currentColor" fill-opacity=".2" d="m14 4-8 8 8 8v-5h6V9h-6Z"/>',
  next:'<path fill="currentColor" fill-opacity=".2" d="m10 4 8 8-8 8v-5H4V9h6Z"/>'
 } as const;

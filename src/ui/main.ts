@@ -98,7 +98,7 @@ function syncBoard(retainInfo=false){
   if(threeMode&&!stage&&retainInfo&&'reattachForReading' in gpu&&gpu.reattachForReading(wrap,svg)){boardStatus(wrap,'ready');return;}
   if(threeMode)void loadBoard3D(wrap,svg,gpu);else void gpu.sync(wrap,svg);return;
  }
- gpuLoad??=threeMode?import('./three-board-0499.js'):import('./pixi-scene.js');
+ gpuLoad??=threeMode?import('./three-board-0500.js'):import('./pixi-scene.js');
  void gpuLoad.then(m=>{gpu=m;if(wrap.isConnected&&svg.isConnected){if(threeMode)void loadBoard3D(wrap,svg,m);else void m.sync(wrap,svg);}}).catch(e=>{console.warn('Renderer import',e);gpuLoad=null;if(wrap.isConnected){wrap.dataset.renderer='svg';boardStatus(wrap,'failed');}});
 }
 /** One automatic rebuild per mounted board; no reload loop, no engine writes.
@@ -180,7 +180,7 @@ function showDiceScene(){
  if(new URLSearchParams(location.search).get('dice')==='flat'){transfer?.scene.dispose();host.dataset.diceRenderer='fallback';finish();return;}
  diceTimeout=window.setTimeout(()=>{if(stamp!==diceEpoch)return;host.dataset.diceError='Animation timeout';if(diceScene){try{diceScene.skip();if(host.dataset.diceSettled==='true')return;}catch{}}host.dataset.diceRenderer='fallback';diceScene?.dispose();diceScene=null;finish();},9000);
  if(transfer){diceScene=transfer.scene;try{if(diceScene.launch(data,gesture,animate,finish,impact)){host.dataset.continuousThrow='true';return;}}catch(e){console.warn('Continuous launch fallback',e);}diceScene.dispose();diceScene=null;delete host.dataset.diceRenderer;}
- void import('./dice-scene.js?v=0499').then(m=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback')return;diceScene=m.mountDice(host,data,animate,finish,impact,gesture);}).catch(e=>{host.dataset.diceError=String(e);console.warn('Dice import fallback',e);host.dataset.diceRenderer='fallback';finish();});
+ void import('./dice-scene.js?v=0500').then(m=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback')return;diceScene=m.mountDice(host,data,animate,finish,impact,gesture);}).catch(e=>{host.dataset.diceError=String(e);console.warn('Dice import fallback',e);host.dataset.diceRenderer='fallback';finish();});
 }
 let inspectCell:number|null=null,oddsOpen=false,nextRuleOpen=false,diceGuideOpen=false,contractOpen=false;
 // Optional art manifests must never leave the startup screen waiting indefinitely.
@@ -586,7 +586,7 @@ function bindForgePreview(){
  const stamp=diceEpoch,index=forgeMode==='face'?forgeIndex:0,faces=[...die.faces];if(forgeMode==='face')faces[index]=run.shop.faceOffers[forgeOffer];
  const material=forgeMode==='material'?run.shop.materialOffers[forgeMat]:die.material;
  const data=[{id,faces,index,material}];
- void import('./dice-scene.js?v=0499').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
+ void import('./dice-scene.js?v=0500').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
 }
 function forgeGuideView(r:Run,id:string,change:Parameters<typeof forgeComparison>[2],label:string){
  const g=forgeComparison(r,id,change);if(!g)return '';
@@ -731,7 +731,7 @@ function bindThrowPad(){
  const stamp=diceEpoch,data=ids.map(id=>({id,faces:active.bag.dice[id].faces,index:0,material:active.bag.dice[id].material}));
  const label=pad.querySelector<HTMLElement>('.throw-label')!;
  let pointer=-1,samples:SwipeSample[]=[],travel=0,held:HoldInput|null=null;
- void import('./dice-scene.js?v=0499').then(m=>{if(stamp===diceEpoch&&host.isConnected){diceScene=m.mountDice(host,data,false,()=>{},()=>{},undefined,true);if(held)diceScene.hold(held);}}).catch(()=>{});
+ void import('./dice-scene.js?v=0500').then(m=>{if(stamp===diceEpoch&&host.isConnected){diceScene=m.mountDice(host,data,false,()=>{},()=>{},undefined,true);if(held)diceScene.hold(held);}}).catch(()=>{});
  const update=(e:PointerEvent)=>{
   const last=samples.at(-1),at=e.timeStamp;if(last)travel+=Math.hypot(e.clientX-last.x,e.clientY-last.y);
   samples.push({x:e.clientX,y:e.clientY,at});while(samples.length>3&&(at-samples[0].at>1000||samples.length>64))samples.shift();
@@ -823,7 +823,7 @@ function immersiveHUD(){
   const roll=bottom.querySelector<HTMLButtonElement>('.rollbar [data-action="roll"]');if(roll){roll.dataset.launchReady=String(ready);roll.dataset.selectionCount=String(selected.length);if(run.phase==='prep'&&!ready){roll.textContent=!selected.length?(needed===2?'Seleziona 2 dadi':'Seleziona i dadi'):needed===2&&selected.length===1?'Manca 1 dado':'Lancio non disponibile';roll.title=rollBlock(run,selected)??'';}else if(ready){roll.title='Apri il vassoio e lancia con un gesto';}}
  }
  for(const button of bottom.querySelectorAll<HTMLButtonElement>('.rollbar button')){if(button.dataset.action==='blow'){button.dataset.commandRole='secondary';if(run){const reason=blowBlock(run,selected);button.title=reason??'Cambia i dadi disponibili';}}else button.dataset.commandRole='primary';decorateHudButton(button,button.dataset.action==='roll'?'roll':'blow');}
- const utilities:Record<string,string>={'inspect-cell':'map',odds:'odds','dice-guide':'roll'};for(const button of bottom.querySelectorAll<HTMLButtonElement>('.action-summary button')){const key=utilities[button.dataset.action??''];if(key){button.classList.add('engraved-utility');decorateHudButton(button,key);}}
+ const utilities:Record<string,string>={'inspect-cell':'map',odds:'compass','dice-guide':'guide'};for(const button of bottom.querySelectorAll<HTMLButtonElement>('.action-summary button')){const key=utilities[button.dataset.action??''];if(key){button.classList.add('engraved-utility');decorateHudButton(button,key);}}
  const actionHint=bottom.querySelector<HTMLElement>('.action-hint');if(actionHint&&run&&!selected.length&&!run.prepBonus?.lock){actionHint.classList.add('hud-initial-hint');}
  const location=top.querySelector<HTMLElement>('.hud-location');if(location&&run){const current=document.createElement('div');current.className='hud-current-cell';const caption=document.createElement('span');caption.className='hud-cell-caption';const pos=displayedPosition(run);caption.textContent=pos===0?'Partenza':names[cellKind(run,pos)];current.append(location,caption);resources.prepend(current);}
  const hint=document.createElement('span');hint.className='hud-orbit-hint';hint.textContent='Ruota con un dito · zoom con due';bottom.prepend(hint);
@@ -843,7 +843,7 @@ function royalInterface(){
  const embellish=(button:HTMLButtonElement,key:string)=>{const label=button.textContent?.trim()??'';button.insertAdjacentHTML('afterbegin',hudGlyph(key));button.setAttribute('aria-label',label);button.classList.add('royal-command');};
  if(shell.classList.contains('home-shell')){
   shell.classList.add('royal-home');
-  const keys:Record<string,string>={resume:'book',new:'explore',challenges:'score',daily:'turns','tutorial-start':'help'};
+  const keys:Record<string,string>={resume:'book',new:'journey',challenges:'challenge',daily:'calendar','tutorial-start':'guide'};
   for(const button of shell.querySelectorAll<HTMLButtonElement>('.home-actions button')){const key=keys[button.dataset.action??''];if(key)embellish(button,key);}
   const resume=shell.querySelector<HTMLElement>('.home-actions [data-action="resume"]');
   if(resume&&saved&&!['won','lost'].includes(saved.phase)){
@@ -857,21 +857,22 @@ function royalInterface(){
   const available=unlocked(profile,activePawn),p=pawn(activePawn);
   const marker=document.createElement('span');marker.className='pawn-availability';marker.textContent=available?'VIANDANTE DISPONIBILE':'DA SBLOCCARE';info?.prepend(marker);
   for(const tab of picker.querySelectorAll<HTMLButtonElement>('.pawn-tab')){const id=tab.dataset.action?.split(':')[1] as PawnId;if(!id)continue;const isOpen=unlocked(profile,id);tab.title=pawn(id).name+(isOpen?'':' · Da sbloccare');tab.setAttribute('aria-label',tab.title);if(!isOpen){const lock=document.createElement('i');lock.className='pawn-lock-mark';lock.textContent='◆';lock.setAttribute('aria-hidden','true');tab.append(lock);}}
-  const play=picker.querySelector<HTMLButtonElement>('.pawn-play');if(play&&available)embellish(play,'explore');
+  const play=picker.querySelector<HTMLButtonElement>('.pawn-play');if(play&&available)embellish(play,'journey');
  }
  if(shell.classList.contains('market-shell')){
   shell.classList.add('royal-market');
   const tabs:Record<string,string>={feathers:'feather',seals:'seal',talismans:'talisman',forge:'forge'};
   for(const tab of shell.querySelectorAll<HTMLButtonElement>('.shop-tab')){const key=tabs[tab.dataset.action?.split(':')[1]??''];const emblem=tab.querySelector('.shop-tab-emblem');if(key&&emblem)emblem.innerHTML=hudGlyph(key);}
   const footer=shell.querySelector('.market-footer');if(footer){
-   for(const button of footer.querySelectorAll<HTMLButtonElement>('button'))embellish(button,button.dataset.action==='next'?'explore':'coins');
+   for(const button of footer.querySelectorAll<HTMLButtonElement>('button'))embellish(button,button.dataset.action==='next'?'journey':'refresh');
    const coin=document.createElement('div');coin.className='market-purse';coin.innerHTML=hudGlyph('coins')+'<strong>'+num(BigInt(run?.coins??0))+'</strong><span>Ducati</span>';footer.prepend(coin);
   }
  }
+ if(shell.classList.contains('triumph-shell')){for(const button of shell.querySelectorAll<HTMLButtonElement>('.epilogue-actions button:not(.story-teaser)')){const key=({new:'journey',endless:'endless','turn-detail':'book'} as Record<string,string>)[button.dataset.action??''];if(key)embellish(button,key);}}
  const storyPanel=shell.querySelector('.story-panel');if(storyPanel)storyPanel.classList.add('royal-story');
  decorateCodexPanels(shell);
  // Shared surface roles, deliberately limited to authored controls. Never restyle dice, physics or map layers.
- shell.dataset.designSystem='illuminated-codex-v1';
+ shell.dataset.designSystem='illuminated-codex-v1';shell.dataset.typeSystem='codex-type-v1';
  const primary='.home-actions .primary,.pawn-play,.rollbar .primary,.market-footer>.primary,.epilogue-actions .primary';
  const secondary='.home-actions .secondary,.home-modes button,.tutorial-entry,.rollbar [data-command-role=secondary],.epilogue-actions button:not(.primary),.hud-titlebar .iconbtn';
  for(const el of shell.querySelectorAll<HTMLButtonElement>(primary))el.dataset.codexCommand='primary';
@@ -927,10 +928,10 @@ function pawnStrategyView(id:PawnId){
 function render(){
  if(chapterSkip)chapterSkip();const previousScreen=screenSnapshot();clearDiceScene();const theme=audioTheme();soundscape.setTheme(theme);app.dataset.audioTheme=theme;
  if(tutorial||tutorialFinished){app.innerHTML=tutorialView();if(throwOpen)app.querySelector('.shell')?.insertAdjacentHTML('beforeend',throwDialog());syncBoard();showDiceScene();bindThrowPad();return;}
- let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.49.9</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
+ let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.50.0</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
  if(error)body+='<div class="error" role="alert">'+esc(error)+'</div>';
  if(showHome||!run){
-  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.49.9</span></footer></section>';
+  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.50.0</span></footer></section>';
  }else{
   const r=run;if(r.phase!=='won'&&r.phase!=='lost')body+='<div class="mini pawn-run-label">'+(portraitIds.has(pawnOf(r))?portrait(pawnOf(r),'pawn-hud'):'')+esc(pawn(pawnOf(r)).name)+' · '+(r.mode==='daily'?'Giornaliera locale, non classificata':r.mode==='challenge'?'Sfida '+r.challengeId:r.mode==='endless'?'Endless':'Piumaggio '+levelOf(r))+'</div>'+stats(r)+feathers(r);
   if(r.phase==='roundWon')body+=shopView(r);
@@ -1006,7 +1007,7 @@ app.addEventListener('click',e=>{
  if(!target){const cell=origin.closest('.playable-board .cell');if(cell&&run&&!showHome&&run.phase==='prep'&&!motionBusy&&!app.querySelector('.modal')){inspectCell=Number(cell.getAttribute('data-position'));render();}return;}
  if(target.disabled)return;
  const [action,a,b]=target.dataset.action!.split(':');
- if(action==='retry-board'){if(!motionBusy){const url=new URL(location.href);url.searchParams.set('quality','light');url.searchParams.set('v','0499');url.searchParams.delete('debugRenderer');if(url.href===location.href)location.reload();else location.href=url.href;}return;}
+ if(action==='retry-board'){if(!motionBusy){const url=new URL(location.href);url.searchParams.set('quality','light');url.searchParams.set('v','0500');url.searchParams.delete('debugRenderer');if(url.href===location.href)location.reload();else location.href=url.href;}return;}
  if(chapterSkip){if(action==='skip-chapter')chapterSkip();return;}
  if(throwOpen){if(action==='cancel-throw'){throwOpen=false;restoreThrowCamera=true;render();restoreThrowCamera=false;}else if(action==='accessible-throw')commitGesture(DEFAULT_THROW);return;}
  if(diceRolling){if(action==='skip-dice'){if(diceScene)diceScene.skip();else{clearDiceScene();render();}}return;}
@@ -1019,7 +1020,7 @@ app.addEventListener('click',e=>{
  if(action==='hud-explore'&&!motionBusy&&run?.phase==='prep'&&!app.querySelector('.modal')){toggleExplore();return;}
  if(audioPrefs.enabled&&soundscape.state!=='running')void soundscape.unlock();
  if(action==='graphics-settings'&&!motionBusy){help=false;graphicsOpen=true;render();return;}
- if(graphicsOpen){if(action==='graphics-close'){graphicsOpen=false;render();}else if(action==='graphics-quality'&&['full','ultra','light'].includes(a)){const url=new URL(location.href);if(a==='full')url.searchParams.delete('quality');else url.searchParams.set('quality',a);url.searchParams.set('v','0499');url.searchParams.delete('debugRenderer');if(url.href===location.href)location.reload();else location.href=url.href;}return;}
+ if(graphicsOpen){if(action==='graphics-close'){graphicsOpen=false;render();}else if(action==='graphics-quality'&&['full','ultra','light'].includes(a)){const url=new URL(location.href);if(a==='full')url.searchParams.delete('quality');else url.searchParams.set('quality',a);url.searchParams.set('v','0500');url.searchParams.delete('debugRenderer');if(url.href===location.href)location.reload();else location.href=url.href;}return;}
  if(action==='audio-settings'&&!motionBusy){help=false;audioOpen=true;render();return;}
  if(action==='die'||action==='tutorial-die'||action==='shop-tab'||action==='inspect-pawn')sound('tap');
  if(tutorial||tutorialFinished){
