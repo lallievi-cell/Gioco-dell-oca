@@ -440,11 +440,12 @@ document.addEventListener('visibilitychange',()=>perfAudit.interrupt());
 export function startPerformanceAudit(){perfAudit.reset();perfSnapshot={};perfBegun=performance.now();perfRecoveries=0;perfRecording=true;perfLastUI=-Infinity;requestDraw();}
 export function finishPerformanceAudit(){perfRecording=false;host?.querySelector('.perf-indicator')?.remove();return performanceReport();}
 export function performanceReport(){
- const phases=perfAudit.summary(),lines=['SPIRALE 63 · Alpha 0.51.0','Diagnostica locale · '+Math.round((performance.now()-perfBegun)/1000)+' s',...Object.entries(perfSnapshot).map(([k,v])=>k+': '+v),'Ripristini WebGL: '+perfRecoveries,'','Cadenza dei render (non FPS del display); CPU = tempo JS + invio comandi, non tempo GPU.','Riposo: aggiornamento intenzionalmente limitato. Intervalli >1 s e pause esclusi.'];
+ const phases=perfAudit.summary(),lines=['SPIRALE 63 · Alpha 0.52.7','Diagnostica locale · '+Math.round((performance.now()-perfBegun)/1000)+' s',...Object.entries(perfSnapshot).map(([k,v])=>k+': '+v),'Ripristini WebGL: '+perfRecoveries,'','Cadenza dei render (non FPS del display); CPU = tempo JS + invio comandi, non tempo GPU.','Riposo: aggiornamento intenzionalmente limitato. Intervalli >1 s e pause esclusi.'];
  const names:Record<RenderPhase,string>={idle:'Riposo',camera:'Telecamera',journey:'Movimento',book:'Libro',grip:'Presa dadi',roll:'Rotolamento dadi',result:'Risultato dadi',update:'Aggiornamenti'};
  for(const p of phases)lines.push(names[p.phase]+': '+p.frames+' render; '+p.intervalSamples+' intervalli; Hz '+(p.renderHz??'n/d')+'; p95 intervallo '+(p.p95IntervalMs??'n/d')+' ms; CPU media '+(p.cpuMeanMs??'n/d')+' ms; CPU p95 '+(p.cpuP95Ms??'n/d')+' ms');
  return lines.join('\n');
 }
+function namesForPerfPhase(phase:RenderPhase){return ({idle:'riposo',camera:'camera',journey:'viaggio',book:'libro',grip:'presa',roll:'lancio',result:'risultato',update:'update'})[phase];}
 function samplePerformance(start:number){
  if(!perfRecording||!renderer||!host)return;
  if(document.hidden||document.querySelector('.modal')){perfAudit.interrupt();return;}
@@ -455,7 +456,7 @@ function samplePerformance(start:number){
  perfSnapshot={'Profilo richiesto':requestedQuality,'Profilo attivo':host.dataset.boardQuality??requestedQuality,'Canvas':buffer.x+' × '+buffer.y,'DPR render':renderer.getPixelRatio(),'DPR dispositivo':devicePixelRatio||1,'Riflessi':host.dataset.boardEnvironment??'n/d','Draw call':info.render.calls,'Triangoli':info.render.triangles,'Texture GPU (numero)':info.memory.textures,'Geometrie GPU (numero)':info.memory.geometries,'Shadow pass':shadowPasses,'Render con ombre riutilizzate':shadowReuses,'Scene revision':revision,'Capitolo':source?.dataset.round??'n/d','Aggiornamenti accorpati':mergedDraws};
  let indicator=host.querySelector<HTMLElement>('.perf-indicator');if(!indicator){indicator=document.createElement('span');indicator.className='perf-indicator';indicator.setAttribute('aria-hidden','true');host.append(indicator);}
  const row=perfAudit.summary().find(p=>p.phase===phase);
- indicator.textContent='REC · '+(phase==='idle'?'riposo':phase==='camera'?'camera':phase==='journey'?'viaggio':phase==='book'?'libro':'update')+' · '+(row?.renderHz??'—')+' Hz';
+ indicator.textContent='REC · '+namesForPerfPhase(phase)+' · '+(row?.renderHz??'—')+' Hz';
 }
 
 /** Merge asynchronous texture/resize notifications; active animation draws consume the pending request. */
