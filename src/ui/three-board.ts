@@ -55,6 +55,27 @@ function scheduleReflection(){
 }
 let environment:T.WebGLRenderTarget|null=null,ambientRaf=0,ambient:T.Points|null=null,lastAmbient=0,animating=false;
 const imageCache=new Map<string,HTMLImageElement>(),sceneTextures=new Map<string,T.Texture>();
+// The decoded-image cache is bounded separately from the live scene's texture ownership.
+const IMAGE_CACHE_BUDGET=24*1024*1024,IMAGE_CACHE_LIMIT=24;
+function trimImageCache(){
+ let bytes=0;for(const im of imageCache.values())bytes+=im.naturalWidth*im.naturalHeight*4;
+ for(const [key,im] of imageCache){if(bytes<=IMAGE_CACHE_BUDGET&&imageCache.size<=IMAGE_CACHE_LIMIT)break;if(!im.complete)continue;bytes-=im.naturalWidth*im.naturalHeight*4;imageCache.delete(key);}
+}
+function cachedImage(url:string){
+ const old=imageCache.get(url);if(!old)return undefined;
+ imageCache.delete(url);if(old.complete&&!old.naturalWidth)return undefined;imageCache.set(url,old);return old;
+}
+function rememberImage(url:string,im:HTMLImageElement){
+ imageCache.set(url,im);im.addEventListener('load',trimImageCache,{once:true});im.addEventListener('error',()=>{if(imageCache.get(url)===im)imageCache.delete(url);},{once:true});trimImageCache();
+}
+// Procedural plates and lazily generated label variants belong to this scene.
+const labelVariants=new Map<string,T.CanvasTexture>();
+const finishPlates=new Map<string,T.CanvasTexture>();
+let labelCacheHits=0;
+function publishResourceAudit(){
+ if(!host)return;host.dataset.texturePool='scene-owned-v1';host.dataset.labelTextureCount=String(labelVariants.size);host.dataset.labelTextureHits=String(labelCacheHits);host.dataset.finishTextureCount=String(finishPlates.size);
+ host.dataset.decodedImageCount=String(imageCache.size);host.dataset.decodedImageBytes=String(Array.from(imageCache.values()).reduce((sum,im)=>sum+im.naturalWidth*im.naturalHeight*4,0));
+}
 let cameraMode:CameraMode='overview',cameraX=260,cameraY=210,cameraRaf=0,cameraMoving=false;
 let journeyZoom=1,journeyLast=0,journeyShadow=0,journeyPitch=0,journeyHeight=0;
 let journeyFrame:ReturnType<typeof cameraFrame>|null=null;
@@ -326,6 +347,7 @@ function scenery(root:T.Group,points:readonly {x:number;y:number}[],wood:T.Mater
 }
 
 function labelTexture(n:number,highlight:boolean){
+ const key=n+':'+Number(highlight),cached=labelVariants.get(key);if(cached){labelCacheHits++;return cached;}
  const c=document.createElement('canvas');c.width=128;c.height=76;const x=c.getContext('2d')!;
  const g=x.createLinearGradient(0,4,0,72);g.addColorStop(0,highlight?'#fff1c8':'#36554b');g.addColorStop(.52,highlight?'#e6bb65':'#203a33');g.addColorStop(1,highlight?'#ba823e':'#101f1b');
  x.fillStyle='#080d0caa';x.beginPath();x.roundRect(4,8,120,65,17);x.fill();
@@ -333,7 +355,7 @@ function labelTexture(n:number,highlight:boolean){
  x.strokeStyle=highlight?'#70451d99':'#e4c38166';x.lineWidth=1.2;x.beginPath();x.roundRect(11,9,106,54,11);x.stroke();
  x.fillStyle=highlight?'#6c431e':'#e9c988';for(const px of [16,112]){x.beginPath();x.moveTo(px,31);x.lineTo(px+3,36);x.lineTo(px,41);x.lineTo(px-3,36);x.fill();}
  x.fillStyle=highlight?'#21180f':'#fff6dc';x.font='bold 49px Georgia, serif';x.textAlign='center';x.textBaseline='middle';if(!highlight){x.shadowColor='#080c0a';x.shadowBlur=2;x.shadowOffsetY=1;}x.fillText(String(n),64,38);
- const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=textureAnisotropy();return tex;
+ const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=textureAnisotropy();labelVariants.set(key,tex);return tex;
 }
 function terrainTexture(){
  const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d')!;x.fillStyle='#49604b';x.fillRect(0,0,256,256);let s=251;
@@ -353,7 +375,7 @@ function stageEncounterLight(cue:Cue|undefined,settled:boolean,hold:number,remai
 }
 function draw(){if(renderer&&scene&&camera){updateWanderer();updateLivingMiniatures();updateNumbers();updateCelebration();const time=reducedMotion?0:windClock;for(const m of waterShaders){m.uniforms.time.value=time;camera.getWorldDirection(m.uniforms.viewDir.value).negate();}renderer.render(scene,camera);if(host&&!renderer.getContext().isContextLost()&&renderer.info.render.triangles>0){host.dataset.first3dFrame='true';scheduleReflection();}
  // Sample the renderer's actual counters after an existing render, not a second render or timer.
- const now=performance.now();if(host&&now-lastRenderAudit>=500){lastRenderAudit=now;const i=renderer.info;host.dataset.renderCalls=String(i.render.calls);host.dataset.renderTriangles=String(i.render.triangles);host.dataset.renderTextures=String(i.memory.textures);host.dataset.renderGeometries=String(i.memory.geometries);renderer.getDrawingBufferSize(renderSize);host.dataset.renderPixels=String(renderSize.x*renderSize.y);}
+ const now=performance.now();if(host&&now-lastRenderAudit>=500){lastRenderAudit=now;const i=renderer.info;host.dataset.renderCalls=String(i.render.calls);host.dataset.renderTriangles=String(i.render.triangles);host.dataset.renderTextures=String(i.memory.textures);host.dataset.renderGeometries=String(i.memory.geometries);renderer.getDrawingBufferSize(renderSize);host.dataset.renderPixels=String(renderSize.x*renderSize.y);publishResourceAudit();}
 }}
 /** Existing articulated groups only: the base, position and heading are unchanged. */
 function updateWanderer(){
@@ -463,8 +485,8 @@ function artwork(url:string,stamp:number,onReady:()=>void){
  const cached=sceneTextures.get(url);if(cached)return cached;
  const tex=new T.Texture();sceneTextures.set(url,tex);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=textureAnisotropy();
  const ready=(im:HTMLImageElement)=>{if(stamp!==revision){tex.dispose();return;}tex.image=im;tex.needsUpdate=true;onReady();};
- const old=imageCache.get(url);if(old?.complete&&old.naturalWidth)ready(old);else{
-  const im=old??new Image();im.addEventListener('load',()=>ready(im),{once:true});if(!old){imageCache.set(url,im);im.src=url;}
+ const old=cachedImage(url);if(old?.complete&&old.naturalWidth)ready(old);else{
+  const im=old??new Image();im.addEventListener('load',()=>ready(im),{once:true});if(!old){rememberImage(url,im);im.src=url;}
  }return tex;
 }
 function artDisc(group:T.Group,url:string,r:number,x:number,y:number,z:number,stamp:number,onReady:()=>void,paintedTile=false){
@@ -475,6 +497,7 @@ function artDisc(group:T.Group,url:string,r:number,x:number,y:number,z:number,st
 /** Subtle micro-roughness in linear data space; shared bump/roughness
  * texture for metal and ceramic, no additional geometry or render pass. */
 function finishTexture(kind:'stone'|'wood'|'brass'|'roof'){
+ const cached=finishPlates.get(kind);if(cached)return cached;
  const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d')!;
  let seed=kind==='stone'?137:kind==='wood'?529:kind==='brass'?881:713;
  const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -486,10 +509,10 @@ function finishTexture(kind:'stone'|'wood'|'brass'|'roof'){
   if(kind==='roof')for(let j=0;j<7;j++){const y=9+j*18;x.fillStyle='#70707044';x.fillRect(0,y,128,1.3);x.fillStyle='#ffffff66';x.fillRect(0,y+1.3,128,.8);}
  }
  for(let i=0;i<1800;i++){x.fillStyle=i%2?'#5353531e':'#ffffff46';x.fillRect(rnd()*128,rnd()*128,kind==='brass'?2.4:1,1);}
- const tex=new T.CanvasTexture(c);tex.colorSpace=T.NoColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;return tex;
+ const tex=new T.CanvasTexture(c);tex.colorSpace=T.NoColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;finishPlates.set(kind,tex);return tex;
 }
 function surfaceRelief(m:T.MeshStandardMaterial,kind:'wood'|'stone'|'terrain',ground:string){
- const map=surfaceTexture(kind,ground);m.map=map;
+ if(kind!=='terrain')m.map=surfaceTexture(kind,ground); // terrain gets its painted folio immediately
  const bump=surfaceTexture(kind,ground,true);m.bumpMap=bump;m.bumpScale=kind==='terrain'?.035:kind==='wood'?.018:.028;if(kind!=='terrain')m.roughnessMap=finishTexture(kind);
 }
 // A handcrafted presentation stage: engraved brass trim, corner rosettes,
@@ -950,7 +973,7 @@ function atmosphere(root:T.Group,art:BoardArt,weather:AtmosphereArt,round:number
 }
 
 function disposeScene(){
- const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(tacticalMaterials?Object.values(tacticalMaterials):[]),textures=new Set<T.Texture>([...sceneTextures.values(),...encounterTextures.values()]);tacticalCells.clear();tacticalMaterials=null;visitedTrail=null;arrivalMarker=null;
+ const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(tacticalMaterials?Object.values(tacticalMaterials):[]),textures=new Set<T.Texture>([...sceneTextures.values(),...encounterTextures.values(),...labelVariants.values(),...finishPlates.values()]);labelVariants.clear();finishPlates.clear();labelCacheHits=0;tacticalCells.clear();tacticalMaterials=null;visitedTrail=null;arrivalMarker=null;
  scene?.traverse(o=>{if(o instanceof T.DirectionalLight)o.shadow.dispose();if(o instanceof T.InstancedMesh)o.dispose();if(o instanceof T.Mesh||o instanceof T.Sprite||o instanceof T.Points){if(o instanceof T.Mesh||o instanceof T.Points)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);for(const key of ['map','bumpMap','roughnessMap','normalMap','metalnessMap','emissiveMap','aoMap','alphaMap'] as const){const tex=(m as T.MeshStandardMaterial)[key];if(tex instanceof T.Texture)textures.add(tex);}}}});
  lastRenderAudit=-Infinity;lastAmbient=0;windBatches=[];windProfile=null;windOrnament=null;windClock=0;resetWanderer();turnStage='prep';turnPose=NEUTRAL_TURN_CAMERA;journeyFrame=null;journeyPitch=0;journeyHeight=0;journeyZoom=1;journeyLast=0;journeyShadow=0;bookStage=null;worldStage=null;shadowKey=null;encounterRig=null;cellNumbers=[];livingRigs=[];lastLiving=0;sceneTextures.clear();textures.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());geometries.forEach(x=>x.dispose());scene=null;pawn=null;pawnBody=null;camera=null;fx=null;ambient=null;waterShaders=[];encounterSlots=[];encounterCursor=0;encounterTextures.clear();pawnLegs=[];pawnWings=[];pawnArms=[];glowMeshes=[];destinationGlow=null;arrivalGlow=null;picks=[];
 }
@@ -1049,7 +1072,7 @@ function refreshTacticalTargets(svg:SVGSVGElement){
  for(const [n,c] of tacticalCells){const possible=targets.has(n),active=n===position;if(c.possible===possible&&c.active===active)continue;c.possible=possible;c.active=active;changed++;
   c.ring.visible=c.active||possible||c.danger||c.sealed;c.ring.material=c.danger?tacticalMaterials.danger:c.sealed&&!possible&&!c.active?tacticalMaterials.seal:tacticalMaterials.ring;
   c.aura.visible=possible&&!c.danger;
-  const number=cellNumbers[n-1];if(number&&number.n===n){const highlight=c.active||possible;if(number.highlight!==highlight){number.highlight=highlight;number.mesh.material.map?.dispose();number.mesh.material.map=labelTexture(n,highlight);number.mesh.scale.setScalar(highlight?1.12:1);number.mesh.material.needsUpdate=true;}}
+  const number=cellNumbers[n-1];if(number&&number.n===n){const highlight=c.active||possible;if(number.highlight!==highlight){number.highlight=highlight;number.mesh.material.map=labelTexture(n,highlight);number.mesh.scale.setScalar(highlight?1.12:1);number.mesh.material.needsUpdate=true;}}
  }
  if(changed&&renderer)renderer.shadowMap.needsUpdate=true;return changed;
 }
@@ -1066,7 +1089,7 @@ export function reattachForReading(wrap:HTMLElement,svg:SVGSVGElement){
  for(const [key,value] of Object.entries(old.dataset))if(value!==undefined)wrap.dataset[key]=value;
  host=wrap;source=svg;wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';wrap.dataset.readingHandoff='retained';
  if(moving){settleRetainedPawn(position,svg.dataset.mirror==='true');wrap.dataset.turnCamera='prep';wrap.dataset.cameraHandoff=handoff?'arrival':'none';wrap.dataset.retainedPosition=String(position);}
- const changed=refreshTacticalTargets(svg);wrap.dataset.sceneHandoff=moving?'movement':changed?'tactical':'unchanged';wrap.dataset.sceneReuseCount=String(Number(wrap.dataset.sceneReuseCount??0)+1);wrap.dataset.tacticalChanges=String(changed);wrap.dataset.destinationLights=String(glowMeshes.filter(m=>m.visible).length);
+ const changed=refreshTacticalTargets(svg);wrap.dataset.sceneHandoff=moving?'movement':changed?'tactical':'unchanged';wrap.dataset.sceneReuseCount=String(Number(wrap.dataset.sceneReuseCount??0)+1);wrap.dataset.tacticalChanges=String(changed);wrap.dataset.destinationLights=String(glowMeshes.filter(m=>m.visible).length);publishResourceAudit();
  observer?.observe(wrap);const shell=wrap.closest('.immersive-shell');for(const el of shell?.querySelectorAll('.hud-top,.hud-bottom')??[])observer?.observe(el);
  lastRenderAudit=-Infinity;publishOrbit();size();if(moving&&handoff&&!reducedMotion&&canHandoff(handoff.identity,{round:svg.dataset.round??'',mirror:svg.dataset.mirror??'',mode:cameraMode,position},true))updateCamera(true,handoff.camera);return true;
 }
@@ -1111,8 +1134,8 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   surfaceRelief(wood,'wood',art.ground);surfaceRelief(stone,'stone',art.ground);wood.bumpScale=surface.woodBump;stone.bumpScale=surface.stoneBump;brass.roughnessMap=brass.bumpMap=finishTexture('brass');brass.bumpScale=.0045;roof.roughnessMap=roof.bumpMap=finishTexture('roof');roof.bumpScale=.014;
   presentation(stage,art,brass,wood,lighting,surface);const root=new T.Group();stage.add(root);worldStage=root;
   const mirror=svg.getAttribute('data-mirror')==='true',points=routePoints(mirror),smooth=routeSamples(points),current=Number(svg.getAttribute('data-current-position'));
-  const sites=composeScenicSites(scenicSites(smooth,round),round),biome=biomeForRound(round),terrain=mat(0xffffff),numbers=numberPlaques(points),planting=composePlanting(vegetationLayout(smooth,sites,biome,numbers),sites,round);surfaceRelief(terrain,'terrain','#f0e2c3');terrain.map?.dispose();const landscapeURL=svg.querySelector('.atlas-landscape')?.getAttribute('href')??'';
-  const cachedPainting=landscapeURL?imageCache.get(landscapeURL):undefined,paintedNow=!!(cachedPainting?.complete&&cachedPainting.naturalWidth);
+  const sites=composeScenicSites(scenicSites(smooth,round),round),biome=biomeForRound(round),terrain=mat(0xffffff),numbers=numberPlaques(points),planting=composePlanting(vegetationLayout(smooth,sites,biome,numbers),sites,round);surfaceRelief(terrain,'terrain','#f0e2c3');const landscapeURL=svg.querySelector('.atlas-landscape')?.getAttribute('href')??'';
+  const cachedPainting=landscapeURL?cachedImage(landscapeURL):undefined,paintedNow=!!(cachedPainting?.complete&&cachedPainting.naturalWidth);
   terrain.map=codexPaper(art,round,points,planting,lighting,paintedNow?cachedPainting:undefined,sites);terrain.bumpScale=surface.folioBump;terrain.roughness=surface.paperRoughness;
   wrap.dataset.paintedFolio=paintedNow?'ready':landscapeURL?'loading':'fallback';
   if(landscapeURL&&!paintedNow){
@@ -1122,7 +1145,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
     host.dataset.paintedFolio='ready';if(host.classList.contains('three-ready'))draw();
    };
    image.addEventListener('load',applyPainting,{once:true});image.addEventListener('error',()=>{if(stamp===revision&&host)host.dataset.paintedFolio='fallback';},{once:true});
-   if(!cachedPainting){imageCache.set(landscapeURL,image);image.src=landscapeURL;}
+   if(!cachedPainting){rememberImage(landscapeURL,image);image.src=landscapeURL;}
    else if(image.complete&&!image.naturalWidth)wrap.dataset.paintedFolio='fallback';
   }const folio=reliefMesh(smooth,art,terrain,sites);folio.userData.popKind='folio';root.add(folio);
   const decorationCount=scenery(root,smooth,wood,leaf,stone,art,sites,biome,planting,round);scenicVignettes(root,sites,art,stone,leaf,brass,biome,weather,lighting,finish,surface,round);

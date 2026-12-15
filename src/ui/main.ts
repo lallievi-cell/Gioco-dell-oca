@@ -100,7 +100,7 @@ function syncBoard(retainInfo=false){
   if(threeMode&&!stage&&(retainInfo||['prep','choice'].includes((tutorial?.run??run)?.phase??''))&&'reattachForReading' in gpu&&gpu.reattachForReading(wrap,svg)){boardStatus(wrap,'ready');return;}
   if(threeMode)void loadBoard3D(wrap,svg,gpu);else void gpu.sync(wrap,svg);return;
  }
- gpuLoad??=threeMode?import('./three-board-0504.js'):import('./pixi-scene.js');
+ gpuLoad??=threeMode?import('./three-board-0505.js'):import('./pixi-scene.js');
  void gpuLoad.then(m=>{gpu=m;if(wrap.isConnected&&svg.isConnected){if(threeMode)void loadBoard3D(wrap,svg,m);else void m.sync(wrap,svg);}}).catch(e=>{console.warn('Renderer import',e);gpuLoad=null;if(wrap.isConnected){wrap.dataset.renderer='svg';boardStatus(wrap,'failed');}});
 }
 /** One automatic rebuild per mounted board; no reload loop, no engine writes.
@@ -182,7 +182,7 @@ function showDiceScene(){
  if(new URLSearchParams(location.search).get('dice')==='flat'){transfer?.scene.dispose();host.dataset.diceRenderer='fallback';finish();return;}
  diceTimeout=window.setTimeout(()=>{if(stamp!==diceEpoch)return;host.dataset.diceError='Animation timeout';if(diceScene){try{diceScene.skip();if(host.dataset.diceSettled==='true')return;}catch{}}host.dataset.diceRenderer='fallback';diceScene?.dispose();diceScene=null;finish();},9000);
  if(transfer){diceScene=transfer.scene;try{if(diceScene.launch(data,gesture,animate,finish,impact)){host.dataset.continuousThrow='true';return;}}catch(e){console.warn('Continuous launch fallback',e);}diceScene.dispose();diceScene=null;delete host.dataset.diceRenderer;}
- void import('./dice-scene.js?v=0504').then(m=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback')return;diceScene=m.mountDice(host,data,animate,finish,impact,gesture);}).catch(e=>{host.dataset.diceError=String(e);console.warn('Dice import fallback',e);host.dataset.diceRenderer='fallback';finish();});
+ void import('./dice-scene.js?v=0505').then(m=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback')return;diceScene=m.mountDice(host,data,animate,finish,impact,gesture);}).catch(e=>{host.dataset.diceError=String(e);console.warn('Dice import fallback',e);host.dataset.diceRenderer='fallback';finish();});
 }
 let inspectCell:number|null=null,oddsOpen=false,nextRuleOpen=false,diceGuideOpen=false,contractOpen=false;
 // Optional art manifests must never leave the startup screen waiting indefinitely.
@@ -593,7 +593,7 @@ function bindForgePreview(){
  const stamp=diceEpoch,index=forgeMode==='face'?forgeIndex:0,faces=[...die.faces];if(forgeMode==='face')faces[index]=run.shop.faceOffers[forgeOffer];
  const material=forgeMode==='material'?run.shop.materialOffers[forgeMat]:die.material;
  const data=[{id,faces,index,material}];
- void import('./dice-scene.js?v=0504').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
+ void import('./dice-scene.js?v=0505').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
 }
 function forgeGuideView(r:Run,id:string,change:Parameters<typeof forgeComparison>[2],label:string){
  const g=forgeComparison(r,id,change);if(!g)return '';
@@ -738,7 +738,7 @@ function bindThrowPad(){
  const stamp=diceEpoch,data=ids.map(id=>({id,faces:active.bag.dice[id].faces,index:0,material:active.bag.dice[id].material}));
  const label=pad.querySelector<HTMLElement>('.throw-label')!;
  let pointer=-1,samples:SwipeSample[]=[],travel=0,held:HoldInput|null=null;
- void import('./dice-scene.js?v=0504').then(m=>{if(stamp===diceEpoch&&host.isConnected){diceScene=m.mountDice(host,data,false,()=>{},()=>{},undefined,true);if(held)diceScene.hold(held);}}).catch(()=>{});
+ void import('./dice-scene.js?v=0505').then(m=>{if(stamp===diceEpoch&&host.isConnected){diceScene=m.mountDice(host,data,false,()=>{},()=>{},undefined,true);if(held)diceScene.hold(held);}}).catch(()=>{});
  const update=(e:PointerEvent)=>{
   const last=samples.at(-1),at=e.timeStamp;if(last)travel+=Math.hypot(e.clientX-last.x,e.clientY-last.y);
   samples.push({x:e.clientX,y:e.clientY,at});while(samples.length>3&&(at-samples[0].at>1000||samples.length>64))samples.shift();
@@ -935,10 +935,10 @@ function pawnStrategyView(id:PawnId){
 function render(){
  if(chapterSkip)chapterSkip();const previousScreen=screenSnapshot();clearDiceScene();const theme=audioTheme();soundscape.setTheme(theme);app.dataset.audioTheme=theme;
  if(tutorial||tutorialFinished){app.innerHTML=tutorialView();if(throwOpen)app.querySelector('.shell')?.insertAdjacentHTML('beforeend',throwDialog());syncBoard();showDiceScene();bindThrowPad();return;}
- let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.50.4</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
+ let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.50.5</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
  if(error)body+='<div class="error" role="alert">'+esc(error)+'</div>';
  if(showHome||!run){
-  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.50.4</span></footer></section>';
+  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.50.5</span></footer></section>';
  }else{
   const r=run;if(r.phase!=='won'&&r.phase!=='lost')body+='<div class="mini pawn-run-label">'+(portraitIds.has(pawnOf(r))?portrait(pawnOf(r),'pawn-hud'):'')+esc(pawn(pawnOf(r)).name)+' · '+(r.mode==='daily'?'Giornaliera locale, non classificata':r.mode==='challenge'?'Sfida '+r.challengeId:r.mode==='endless'?'Endless':'Piumaggio '+levelOf(r))+'</div>'+stats(r)+feathers(r);
   if(r.phase==='roundWon')body+=shopView(r);
@@ -1014,7 +1014,7 @@ app.addEventListener('click',e=>{
  if(!target){const cell=origin.closest('.playable-board .cell');if(cell&&run&&!showHome&&run.phase==='prep'&&!motionBusy&&!app.querySelector('.modal')){inspectCell=Number(cell.getAttribute('data-position'));render();}return;}
  if(target.disabled)return;
  const [action,a,b]=target.dataset.action!.split(':');
- if(action==='retry-board'||action==='retry-board-light'){if(!motionBusy){const url=new URL(location.href);if(action==='retry-board-light'){url.searchParams.set('quality','light');url.searchParams.set('qualityChoice','explicit');}url.searchParams.set('v','0504');url.searchParams.delete('debugRenderer');if(url.href===location.href)location.reload();else location.href=url.href;}return;}
+ if(action==='retry-board'||action==='retry-board-light'){if(!motionBusy){const url=new URL(location.href);if(action==='retry-board-light'){url.searchParams.set('quality','light');url.searchParams.set('qualityChoice','explicit');}url.searchParams.set('v','0505');url.searchParams.delete('debugRenderer');if(url.href===location.href)location.reload();else location.href=url.href;}return;}
  if(chapterSkip){if(action==='skip-chapter')chapterSkip();return;}
  if(throwOpen){if(action==='cancel-throw'){throwOpen=false;restoreThrowCamera=true;render();restoreThrowCamera=false;}else if(action==='accessible-throw')commitGesture(DEFAULT_THROW);return;}
  if(diceRolling){if(action==='skip-dice'){if(diceScene)diceScene.skip();else{clearDiceScene();render();}}return;}
@@ -1027,7 +1027,7 @@ app.addEventListener('click',e=>{
  if(action==='hud-explore'&&!motionBusy&&run?.phase==='prep'&&!app.querySelector('.modal')){toggleExplore();return;}
  if(audioPrefs.enabled&&soundscape.state!=='running')void soundscape.unlock();
  if(action==='graphics-settings'&&!motionBusy){help=false;graphicsOpen=true;render();return;}
- if(graphicsOpen){if(action==='graphics-close'){graphicsOpen=false;render();}else if(action==='graphics-quality'&&['full','ultra','light'].includes(a)){const url=new URL(location.href);if(a==='full'){url.searchParams.delete('quality');url.searchParams.delete('qualityChoice');}else{url.searchParams.set('quality',a);url.searchParams.set('qualityChoice','explicit');}url.searchParams.set('v','0504');url.searchParams.delete('debugRenderer');if(url.href===location.href)location.reload();else location.href=url.href;}return;}
+ if(graphicsOpen){if(action==='graphics-close'){graphicsOpen=false;render();}else if(action==='graphics-quality'&&['full','ultra','light'].includes(a)){const url=new URL(location.href);if(a==='full'){url.searchParams.delete('quality');url.searchParams.delete('qualityChoice');}else{url.searchParams.set('quality',a);url.searchParams.set('qualityChoice','explicit');}url.searchParams.set('v','0505');url.searchParams.delete('debugRenderer');if(url.href===location.href)location.reload();else location.href=url.href;}return;}
  if(action==='audio-settings'&&!motionBusy){help=false;audioOpen=true;render();return;}
  if(action==='die'||action==='tutorial-die'||action==='shop-tab'||action==='inspect-pawn')sound('tap');
  if(tutorial||tutorialFinished){
