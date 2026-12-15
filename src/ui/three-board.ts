@@ -21,6 +21,8 @@ let cellNumbers:{mesh:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>;n:number;highl
 // Persistent tactical overlays; their visibility changes without rebuilding the world.
 const tacticalCells=new Map<number,{ring:T.Mesh<T.TorusGeometry,T.MeshStandardMaterial>;aura:T.Mesh;active:boolean;danger:boolean;sealed:boolean;possible:boolean}>();
 let tacticalMaterials:{ring:T.MeshStandardMaterial;seal:T.MeshStandardMaterial;danger:T.MeshStandardMaterial}|null=null;
+let visitedTrail:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>|null=null;
+let arrivalMarker:T.Mesh|null=null;
 // Recovery preserves the requested fidelity instead of permanently disabling AA/reflections.
 // Full-definition default on all devices. On touch devices defer the costly
 // reflection bake until after the first real frame. Light is explicit/recovery only.
@@ -948,7 +950,7 @@ function atmosphere(root:T.Group,art:BoardArt,weather:AtmosphereArt,round:number
 }
 
 function disposeScene(){
- const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(tacticalMaterials?Object.values(tacticalMaterials):[]),textures=new Set<T.Texture>([...sceneTextures.values(),...encounterTextures.values()]);tacticalCells.clear();tacticalMaterials=null;
+ const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(tacticalMaterials?Object.values(tacticalMaterials):[]),textures=new Set<T.Texture>([...sceneTextures.values(),...encounterTextures.values()]);tacticalCells.clear();tacticalMaterials=null;visitedTrail=null;arrivalMarker=null;
  scene?.traverse(o=>{if(o instanceof T.DirectionalLight)o.shadow.dispose();if(o instanceof T.InstancedMesh)o.dispose();if(o instanceof T.Mesh||o instanceof T.Sprite||o instanceof T.Points){if(o instanceof T.Mesh||o instanceof T.Points)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);for(const key of ['map','bumpMap','roughnessMap','normalMap','metalnessMap','emissiveMap','aoMap','alphaMap'] as const){const tex=(m as T.MeshStandardMaterial)[key];if(tex instanceof T.Texture)textures.add(tex);}}}});
  lastRenderAudit=-Infinity;lastAmbient=0;windBatches=[];windProfile=null;windOrnament=null;windClock=0;resetWanderer();turnStage='prep';turnPose=NEUTRAL_TURN_CAMERA;journeyFrame=null;journeyPitch=0;journeyHeight=0;journeyZoom=1;journeyLast=0;journeyShadow=0;bookStage=null;worldStage=null;shadowKey=null;encounterRig=null;cellNumbers=[];livingRigs=[];lastLiving=0;sceneTextures.clear();textures.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());geometries.forEach(x=>x.dispose());scene=null;pawn=null;pawnBody=null;camera=null;fx=null;ambient=null;waterShaders=[];encounterSlots=[];encounterCursor=0;encounterTextures.clear();pawnLegs=[];pawnWings=[];pawnArms=[];glowMeshes=[];destinationGlow=null;arrivalGlow=null;picks=[];
 }
@@ -1019,13 +1021,32 @@ export function reattachForModal(wrap:HTMLElement,svg:SVGSVGElement,stage:TurnCa
  else if(stage==='prep'){turnPose=NEUTRAL_TURN_CAMERA;observer?.observe(wrap);const shell=wrap.closest('.immersive-shell');for(const el of shell?.querySelectorAll('.hud-top,.hud-bottom')??[])observer?.observe(el);updateCamera(true);}
  return true;
 }
-/** Only the `possible` token is mutable here. Any changed chapter, pawn, hazard,
- * seal, illustration, route or position requires the normal scene rebuild. */
+/** Tactical and arrival updates must preserve all static content. */
 function tacticalSignature(svg:SVGSVGElement){return svg.innerHTML.replace(/class="([^"]*)"/g,(_match:string,classes:string)=>'class="'+classes.split(/\s+/).filter(x=>x!=='possible').join(' ')+'"');}
+function movementSignature(svg:SVGSVGElement){
+ const copy=svg.cloneNode(true) as SVGSVGElement;
+ copy.querySelectorAll('.motion-token').forEach(el=>el.remove());
+ const token=copy.querySelector('.atlas-pawn');token?.removeAttribute('transform');token?.removeAttribute('visibility');
+ copy.querySelector('.route-progress')?.removeAttribute('d');const footer=copy.querySelector('.atlas-footer text:last-child');if(footer)footer.textContent='';
+ for(const el of copy.querySelectorAll('[class]')){const cls=(el.getAttribute('class')??'').split(/\s+/).filter(x=>!['possible','active','motion-visit'].includes(x)).join(' ');el.setAttribute('class',cls);}
+ return copy.innerHTML;
+}
+function updateVisitedTrail(position:number,mirror:boolean){
+ if(!visitedTrail)return;const visited=routeSamples(routePoints(mirror).slice(0,position+1));visitedTrail.geometry.dispose();visitedTrail.visible=visited.length>1;
+ visitedTrail.geometry=visited.length>1?new T.TubeGeometry(new T.CatmullRomCurve3(visited.map(p=>world(p.x,p.y,.16))),Math.min(180,visited.length),.025,5,false):new T.BufferGeometry();
+}
+function settleRetainedPawn(position:number,mirror:boolean){
+ const p=routePoints(mirror)[position];if(!p||!pawn)return;
+ pawn.position.copy(world(p.x,p.y));pawn.scale.setScalar(1);resetWanderer();if(fx)fx.visible=false;
+ if(arrivalMarker){arrivalMarker.position.copy(world(p.x,p.y,.185));const width=(arrivalMarker.geometry as T.PlaneGeometry).parameters.width;arrivalMarker.scale.setScalar((position===0?.9:1.08)/width);}
+ updateVisitedTrail(position,mirror);for(const rig of livingRigs){rig.reactionAt=-1;rig.rested=false;if(rig.kind==='gate'){rig.open=rig.cell===position;rig.part.rotation.y=livingPose(rig.kind,0,0,rig.sign,-1,rig.open,true).ry;}}
+ cameraX=p.x;cameraY=p.y;turnStage='prep';turnPose=NEUTRAL_TURN_CAMERA;journeyZoom=1;journeyPitch=0;journeyHeight=0;resetEncounterLight();if(renderer)renderer.shadowMap.needsUpdate=true;
+}
 function refreshTacticalTargets(svg:SVGSVGElement){
  if(!tacticalMaterials)return 0;let changed=0;
  const targets=new Set(Array.from(svg.querySelectorAll('.atlas-cell:has(.tile.possible)'),el=>Number(el.getAttribute('data-position'))));
- for(const [n,c] of tacticalCells){const possible=targets.has(n);if(c.possible===possible)continue;c.possible=possible;changed++;
+ const position=Number(svg.getAttribute('data-current-position'));
+ for(const [n,c] of tacticalCells){const possible=targets.has(n),active=n===position;if(c.possible===possible&&c.active===active)continue;c.possible=possible;c.active=active;changed++;
   c.ring.visible=c.active||possible||c.danger||c.sealed;c.ring.material=c.danger?tacticalMaterials.danger:c.sealed&&!possible&&!c.active?tacticalMaterials.seal:tacticalMaterials.ring;
   c.aura.visible=possible&&!c.danger;
   const number=cellNumbers[n-1];if(number&&number.n===n){const highlight=c.active||possible;if(number.highlight!==highlight){number.highlight=highlight;number.mesh.material.map?.dispose();number.mesh.material.map=labelTexture(n,highlight);number.mesh.scale.setScalar(highlight?1.12:1);number.mesh.material.needsUpdate=true;}}
@@ -1034,17 +1055,20 @@ function refreshTacticalTargets(svg:SVGSVGElement){
 }
 /** Retain the renderer for HUD-only and tactical preview updates. */
 export function reattachForReading(wrap:HTMLElement,svg:SVGSVGElement){
- if(!host||!source||!renderer||!scene||!camera||!pawn||animating||leafTurning||turnStage!=='prep'||renderer.getContext().isContextLost())return false;
- const same=source.innerHTML===svg.innerHTML;if(!same&&tacticalSignature(source)!==tacticalSignature(svg))return false;
+ if(!host||!source||!renderer||!scene||!camera||!pawn||animating||leafTurning||renderer.getContext().isContextLost())return false;
+ const position=Number(svg.dataset.currentPosition),oldPosition=Number(source.dataset.currentPosition),moving=position!==oldPosition||turnStage==='journey'||turnStage==='result'||turnStage==='roll';
+ if(!Number.isInteger(position)||position<0||position>63||(!moving&&turnStage!=='prep'))return false;
+ const same=source.innerHTML===svg.innerHTML;if(!same&&(moving?movementSignature(source)!==movementSignature(svg):tacticalSignature(source)!==tacticalSignature(svg)))return false;
  const oldData=Object.entries(source.dataset),newData=Object.entries(svg.dataset);
- if(oldData.length!==newData.length||oldData.some(([k,v])=>svg.dataset[k]!==v))return false;
+ if(oldData.length!==newData.length||oldData.some(([k,v])=>!(moving&&k==='currentPosition')&&svg.dataset[k]!==v))return false;
  if(wrap.dataset.camera!==cameraMode)return false;
- const old=host;observer?.disconnect();stopCamera();touches.clear();dragged=false;
+ const handoff=arrivalHandoff;arrivalHandoff=null;const old=host;observer?.disconnect();stopCamera();touches.clear();dragged=false;
  for(const [key,value] of Object.entries(old.dataset))if(value!==undefined)wrap.dataset[key]=value;
  host=wrap;source=svg;wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';wrap.dataset.readingHandoff='retained';
- const changed=refreshTacticalTargets(svg);wrap.dataset.sceneHandoff=changed?'tactical':'unchanged';wrap.dataset.sceneReuseCount=String(Number(wrap.dataset.sceneReuseCount??0)+1);wrap.dataset.tacticalChanges=String(changed);wrap.dataset.destinationLights=String(glowMeshes.filter(m=>m.visible).length);
+ if(moving){settleRetainedPawn(position,svg.dataset.mirror==='true');wrap.dataset.turnCamera='prep';wrap.dataset.cameraHandoff=handoff?'arrival':'none';wrap.dataset.retainedPosition=String(position);}
+ const changed=refreshTacticalTargets(svg);wrap.dataset.sceneHandoff=moving?'movement':changed?'tactical':'unchanged';wrap.dataset.sceneReuseCount=String(Number(wrap.dataset.sceneReuseCount??0)+1);wrap.dataset.tacticalChanges=String(changed);wrap.dataset.destinationLights=String(glowMeshes.filter(m=>m.visible).length);
  observer?.observe(wrap);const shell=wrap.closest('.immersive-shell');for(const el of shell?.querySelectorAll('.hud-top,.hud-bottom')??[])observer?.observe(el);
- lastRenderAudit=-Infinity;publishOrbit();size();return true;
+ lastRenderAudit=-Infinity;publishOrbit();size();if(moving&&handoff&&!reducedMotion&&canHandoff(handoff.identity,{round:svg.dataset.round??'',mirror:svg.dataset.mirror??'',mode:cameraMode,position},true))updateCamera(true,handoff.camera);return true;
 }
 export function captureArrival(position:number){
  if(!camera||!source||!host||reducedMotion||turnStage!=='journey')return;
@@ -1103,7 +1127,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   }const folio=reliefMesh(smooth,art,terrain,sites);folio.userData.popKind='folio';root.add(folio);
   const decorationCount=scenery(root,smooth,wood,leaf,stone,art,sites,biome,planting,round);scenicVignettes(root,sites,art,stone,leaf,brass,biome,weather,lighting,finish,surface,round);
   const roadCount=roadMesh(root,smooth,stone,dark,art);
-  const visited=routeSamples(points.slice(0,current+1));if(visited.length>1){const curve=new T.CatmullRomCurve3(visited.map(p=>world(p.x,p.y,.16)));root.add(mesh(new T.TubeGeometry(curve,Math.min(180,visited.length),.025,5,false),mat(0xf6d289,.4,.35)));}
+  visitedTrail=new T.Mesh(new T.BufferGeometry(),mat(0xf6d289,.4,.35));visitedTrail.castShadow=true;visitedTrail.receiveShadow=true;root.add(visitedTrail);updateVisitedTrail(current,mirror);
   const signMats:Record<string,T.Material>={grain:mat(0xc3a05b),water:mat(0x447e85),fire:mat(0xa55c42),stone:mat(0x87908a)};
   const ringMat=mat(art.accent,.55,.3),sealMat=mat(0x6daaa0,.4,.25),dangerMat=mat(0xe17759,.15,.4);tacticalMaterials={ring:ringMat,seal:sealMat,danger:dangerMat};
   const standardRing=new T.TorusGeometry(.235+.045,.025,8,24),specialRing=new T.TorusGeometry(.29+.045,.025,8,24),targetPlane=new T.PlaneGeometry(.98,.98);
@@ -1121,7 +1145,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
     else if(glyph==='fire'){const flame=mesh(new T.ConeGeometry(.066,.14,9),brass,0,.33,0);icon.add(flame);}
     else{const rock=mesh(new T.IcosahedronGeometry(.09,0),stone,0,.32,0);icon.add(rock);}if(!url)g.add(compact(icon));else{icon.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose();});}}
    const ring=new T.Mesh(special?specialRing:standardRing,danger?dangerMat:sealed&&!possible&&!isActive?sealMat:ringMat);ring.position.y=.24;ring.rotation.x=-Math.PI/2;ring.castShadow=true;ring.receiveShadow=true;ring.visible=isActive||possible||danger||sealed;g.add(ring);
-   const aura=new T.Mesh(targetPlane,destinationGlow);aura.position.copy(world(p.x,p.y,.185));aura.rotation.x=-Math.PI/2;aura.renderOrder=2;aura.visible=possible&&!danger;root.add(aura);glowMeshes.push(aura);tacticalCells.set(n,{ring,aura,active:isActive,danger,sealed,possible});if(isActive)groundAura(root,arrivalGlow,p.x,p.y,.54);
+   const aura=new T.Mesh(targetPlane,destinationGlow);aura.position.copy(world(p.x,p.y,.185));aura.rotation.x=-Math.PI/2;aura.renderOrder=2;aura.visible=possible&&!danger;root.add(aura);glowMeshes.push(aura);tacticalCells.set(n,{ring,aura,active:isActive,danger,sealed,possible});if(isActive)arrivalMarker=groundAura(root,arrivalGlow,p.x,p.y,.54);
    if(sealed){cylinder(g,sealMat,.087,.035,r*.82,.29,r*.48);torus(g,brass,.065,.011,r*.82,.317,r*.48);const url=el.querySelector('.seal-medallion')?.getAttribute('href');if(url){artCount++;artDisc(g,url,.069,r*.82,.318,r*.48,stamp,()=>onArt(url));}}
    const numPos=numbers[n-1],highlight=isActive||possible,plaque=new T.Mesh(new T.PlaneGeometry(.36,.215),new T.MeshBasicMaterial({map:labelTexture(n,highlight),transparent:true,depthTest:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));plaque.scale.setScalar(highlight?1.12:1);plaque.rotation.order='YXZ';plaque.rotation.x=-Math.PI/2;plaque.position.set((numPos.x-p.x)/40,.34,(numPos.y-p.y)/40);g.add(plaque);plaque.userData.position=n;picks.push(plaque);cellNumbers.push({mesh:plaque,n,highlight,x:numPos.x,y:numPos.y});
   }
@@ -1130,7 +1154,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   pawn=new T.Group();const portrait=svg.querySelector('.pawn-art')?.getAttribute('href')??'',id=Number(portrait.match(/P0([1-6])/)?.[1]??1);
   cylinder(pawn,dark,.235,.085,0,.205,0,.222);cylinder(pawn,brass,.220,.018,0,.17,0);cylinder(pawn,stone,.203,.021,0,.256,0);torus(pawn,ringMat,.217,.015,0,.251,0);compact(pawn);pawnId=id;resetWanderer();pawnBody=characterBody(id,stone,brass,dark,groundPigment);pawn.add(pawnBody);pawnHeading=0;
   if(portrait){const cameo=artDisc(pawn,portrait,.074,0,.256,.14,stamp,()=>onArt(portrait));artCount++;}pawn.userData.popKind='pawn';root.add(pawn);
-  const p=points[current]??points[0];pawn.position.copy(world(p.x,p.y));if(!current)groundAura(root,arrivalGlow,p.x,p.y,.45);stride=0;
+  const p=points[current]??points[0];pawn.position.copy(world(p.x,p.y));if(!current)arrivalMarker=groundAura(root,arrivalGlow,p.x,p.y,.45);stride=0;
   if(!glowMeshes.some(m=>m.material===destinationGlow))destinationGlow.dispose();if(!glowMeshes.some(m=>m.material===arrivalGlow))arrivalGlow.dispose();if(!glowMeshes.length)glowTex.dispose();
   fx=mesh(new T.TorusGeometry(.32,.021,8,28),new T.MeshBasicMaterial({color:0xffe6a1,transparent:true,opacity:.85}));fx.rotation.x=-Math.PI/2;fx.visible=false;root.add(fx);createCelebration(root);
   wrap.prepend(renderer.domElement);wrap.classList.add('three-ready');wrap.dataset.renderer='three-webgl';wrap.dataset.boardQuality=mobileQuality?'mobile':requestedQuality;wrap.dataset.boardEnvironment=environment?'room':deferredEnvironment&&!lightQuality()&&!reflectionAttempted?'pending':'direct';wrap.dataset.boardDpr=String(renderer.getPixelRatio());wrap.dataset.boardAntialias=String(!lightQuality());wrap.dataset.boardAnisotropy=String(textureAnisotropy());wrap.dataset.meshCells=String(svg.querySelectorAll('.atlas-cell').length);wrap.dataset.decorations=String(decorationCount.trees);wrap.dataset.understory=String(decorationCount.understory);wrap.dataset.vegetationBatches=String(decorationCount.batches);wrap.dataset.vegetationArt='sculpted-grove-v1';wrap.dataset.botanicalArt=botanicalForRound(round).name;wrap.dataset.dioramaMotion=dioramaWindForRound(round).name;wrap.dataset.dioramaBatches=String(windBatches.length);wrap.dataset.dioramaOrnaments=String(windOrnament?1:0);wrap.dataset.dioramaTick='0';wrap.dataset.botanicalTriangles=String(decorationCount.botanicalTriangles);wrap.dataset.artTheme=art.name;wrap.dataset.lighting=lighting.name;wrap.dataset.cinematicLighting=rig.name;wrap.dataset.lightRig='four-source-v2';wrap.dataset.encounterLighting='cue-envelope-v1';wrap.dataset.lightingAudit='renderer-counters-v1';wrap.dataset.lightCount=String(scene.children.filter(o=>o instanceof T.Light).length);wrap.dataset.shadowCasters=String(scene.children.filter(o=>o instanceof T.DirectionalLight&&o.castShadow).length);wrap.dataset.encounterLight='chapter-rest';wrap.dataset.shadowMaps='1';wrap.dataset.shadowFraming='book-light-space-v1';wrap.dataset.contactShading='baked-folio';wrap.dataset.contactDepth='directional-lobes-v1';wrap.dataset.materialArt='atelier-pbr-v1';wrap.dataset.surfaceFinish=surface.name;wrap.dataset.materialRefinement='restored-surfaces-v1';wrap.dataset.waterArt='analytic-fresnel-v2';wrap.dataset.biome=biome.id;wrap.dataset.grove=biome.grove;wrap.dataset.scenicFeature=biome.feature;wrap.dataset.chapterVista=vistaForRound(round).name;wrap.dataset.chapterComposition=compositionForRound(round).name;wrap.dataset.compositionArt='focal-clearings-v1';wrap.dataset.worldAudit='bounded-motion-v1';wrap.dataset.compositionFocus=sites[0]?Math.round(sites[0].x)+','+Math.round(sites[0].y):'none';wrap.dataset.chapterVistaCount=String(sites.length?1:0);wrap.dataset.chapterVistaParts=String(sites.length?vistaForRound(round).parts.length:0);wrap.dataset.atmosphere=weather.motif;wrap.dataset.atmosphereParticles=String(weather.count);wrap.dataset.presentation='open-codex-v1';wrap.dataset.cameraDirector='director-v7';wrap.dataset.cameraAudit='projection-and-plaques-v1';wrap.dataset.playerFraming='inward-focus-v1';wrap.dataset.cameraContinuity='book-and-arrival-v1';wrap.dataset.encounterCamera='authored-shots-v1';wrap.dataset.popupArt='staggered-v1';wrap.dataset.folioArt='illuminated-v1';wrap.dataset.numberLayout='edge-plaques';wrap.dataset.numberPlaques=String(cellNumbers.length);wrap.dataset.surfaceArt='atlas-materials-v2';wrap.dataset.illustrationArt='painted-inlays-v1';wrap.dataset.landmarkArt='collector-v2';wrap.dataset.landmarkPrototypes=String(landmarkPrototypes.size);wrap.dataset.landmarkFinish='polychrome';wrap.dataset.livingArt='articulated-v2';wrap.dataset.landmarkReaction='none';wrap.dataset.landmarkReactionParts='0';wrap.dataset.encounterArt='choreographed-v2';wrap.dataset.encounterStage='rest';wrap.dataset.encounterSlots=String(encounterSlots.length);wrap.dataset.livingParts=String(livingRigs.length);wrap.dataset.livingKinds=String(new Set(livingRigs.map(r=>r.kind)).size);wrap.dataset.landmarkCount=String(landmarkCount);wrap.dataset.landmarkTypes=String(landmarkTypes.size);wrap.dataset.pavingStones=String(roadCount);wrap.dataset.articulatedParts=String(pawnLegs.length+pawnWings.length+pawnArms.length);wrap.dataset.pawnArt='travellers-v2';wrap.dataset.wandererArt='living-v1';wrap.dataset.wandererProfile=wandererProfile(id).name;wrap.dataset.miniatureFinish=miniatureDesign(id).name;wrap.dataset.miniatureMaterial=miniatureFinish(id).name;wrap.dataset.miniatureSilhouette=silhouetteFinish(id,groundPigment).name;wrap.dataset.landmarkSilhouette='pigment-separation-v1';wrap.dataset.miniatureDetails=String(miniatureDesign(id).details.length);wrap.dataset.destinationLights=String(glowMeshes.filter(m=>m.visible).length);wrap.dataset.sceneHandoff='fresh';wrap.dataset.sceneReuseCount='0';wrap.dataset.tacticalChanges='0';wrap.dataset.scenicSites=String(sites.length);wrap.dataset.scenicKind=sites[0]?.kind??'none';wrap.dataset.pawnModel='P0'+id;wrap.dataset.sceneRevision=String(stamp);wrap.dataset.artSurfaces=String(artCount);wrap.dataset.artTextures=String(loaded.size);atmosphere(root,art,weather,round,smooth,numbers);renderer.shadowMap.needsUpdate=true;
