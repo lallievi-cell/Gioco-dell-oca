@@ -32,3 +32,6 @@ Display serif for world/page titles, functional sans for action labels, tabular 
 
 ## Hotfix 0.50.1 — Restore physical codex awakening
 User-reported opening skipped and cover upside down. Replace the 950 ms renderer deadline with a separate bounded startup wait and playback watchdog, remove silent CSS substitution, rotate the cover locally to correct both projected axes, and advance opening time by bounded frame deltas rather than skipping after a slow frame. Browser smoke now requires real Three.js opening and chapter turning, checks projected cover orientation and natural completion. HD/Ultra, saved state and chapter contents unchanged. CI and device visual review pending.
+
+## Hotfix 0.50.2 — Fidelity preservation
+User reported low 3D fidelity after opening recovery. Removed automatic sticky light downgrade on renderer failure, preserve HD/Ultra on rebuild and ordinary Retry, request high-performance GPU for HD/Ultra, migrate old forced-light URLs, and retain light only as an explicit choice. Keep 1.7x HD and 2.25x Ultra DPR budgets, shadows, anisotropy and optional reflections unchanged. Tests assert HD after recovery and legacy URL migration. Actual user device/profile not directly inspected; CI pending.

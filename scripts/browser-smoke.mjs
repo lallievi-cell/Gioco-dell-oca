@@ -455,7 +455,7 @@ try{
   const idleSave=await page.evaluate(()=>JSON.stringify({...localStorage}));
   await page.evaluate(()=>{window.__retiredBoardCanvas=document.querySelector('.three-board-canvas');window.__retiredBoardCanvas.dispatchEvent(new Event('webglcontextlost',{cancelable:true}));});
   await page.waitForFunction(()=>{const b=document.querySelector('.playable-board');return b?.getAttribute('data-board-status')==='ready'&&b.getAttribute('data-auto-retry')==='attempted'&&b.getAttribute('data-renderer')==='three-webgl';},{},{timeout:30000});
-  assert.equal(await page.locator('.playable-board').getAttribute('data-board-quality'),'recovery');
+  assert.equal(await page.locator('.playable-board').getAttribute('data-board-quality'),'full');assert.equal(await page.locator('.playable-board').getAttribute('data-board-antialias'),'true');
   assert.equal(await page.locator('.playable-board>.board').evaluate(el=>getComputedStyle(el).opacity),'0');
   await page.evaluate(()=>window.__retiredBoardCanvas.dispatchEvent(new Event('webglcontextlost',{cancelable:true})));
   assert.equal(await page.locator('.playable-board').getAttribute('data-renderer'),'three-webgl');

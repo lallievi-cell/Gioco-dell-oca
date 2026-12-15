@@ -11,12 +11,18 @@ try{
  await page.reload();await page.locator('.cover-art').waitFor();
  await page.reload();await page.locator('.cover-art').waitFor();
  const saved=await page.evaluate(()=>JSON.stringify({...localStorage}));
- const module='**/src/ui/three-board-0501.js';await page.route(module,route=>route.abort('failed'));
+ const module='**/src/ui/three-board-0502.js';await page.route(module,route=>route.abort('failed'));
  await page.locator('[data-action="resume"]').click();
  const board=page.locator('.playable-board');await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-board-status')==='failed',{},{timeout:20000});
  assert.equal(await board.locator('svg.board').evaluate(el=>getComputedStyle(el).opacity),'0');
  assert.equal(await page.evaluate(()=>JSON.stringify({...localStorage})),saved);
  await page.unroute(module);await page.locator('[data-action="retry-board"]').click();
+ await page.locator('[data-action="resume"]').click();
+ await page.waitForFunction(()=>{const b=document.querySelector('.playable-board');return b?.dataset.boardStatus==='ready'&&b.dataset.boardQuality==='full';},{},{timeout:35000});
+ assert.equal(await board.getAttribute('data-board-dpr'),'1.7');assert.equal(await board.getAttribute('data-board-antialias'),'true');
+ await page.goto('http://127.0.0.1:4176/?quality=light&v=0501');await page.locator('[data-action="resume"]').click();
+ await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-board-status')==='ready',{},{timeout:35000});assert.equal(await board.getAttribute('data-board-quality'),'full');assert.equal(new URL(page.url()).searchParams.has('quality'),false);
+ await page.goto('http://127.0.0.1:4176/?quality=light&qualityChoice=explicit');
  await page.locator('[data-action="resume"]').click();
  await page.waitForFunction(()=>{const b=document.querySelector('.playable-board');return b?.dataset.boardStatus==='ready'&&b.dataset.renderer==='three-webgl'&&b.dataset.first3dFrame==='true';},{},{timeout:35000});
  assert.equal(await board.getAttribute('data-board-quality'),'mobile');assert.equal(await board.getAttribute('data-board-environment'),'direct');assert.equal(await board.getAttribute('data-mesh-cells'),'63');
@@ -41,5 +47,5 @@ try{
  await page.waitForFunction(()=>{const b=document.querySelector('.playable-board');return b?.dataset.boardStatus==='ready'&&b.dataset.boardQuality==='ultra';},{},{timeout:35000});
  assert.equal(await board.getAttribute('data-board-dpr'),'2.25');assert.equal(await board.getAttribute('data-board-antialias'),'true');
  assert.equal(await page.evaluate(()=>JSON.stringify({...localStorage})),saved);
- console.log('Mobile startup: real first frame, explicit light recovery, HD deferred reflections, optional Ultra; save unchanged');
+ console.log('Mobile startup: real first frame, HD recovery, explicit light, HD deferred reflections, optional Ultra; save unchanged');
 }finally{await browser?.close();server.kill();}
