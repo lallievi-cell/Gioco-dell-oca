@@ -12,8 +12,11 @@ export function collisionInk(w:number,h:number){
 }
 /** Soft local shadow follows the projected die contact, without stale shadow-map
  * positions. Quaternion is the actual visible cube orientation. */
-export function dieContactStyle(y:number,q:{x:number;y:number;z:number;w:number}){
+export function cubeVerticalSupport(q:{x:number;y:number;z:number;w:number}){
  const rowX=2*(q.x*q.y+q.w*q.z),rowY=1-2*(q.x*q.x+q.z*q.z),rowZ=2*(q.y*q.z-q.w*q.x);
- const support=.5*(Math.abs(rowX)+Math.abs(rowY)+Math.abs(rowZ)),gap=Math.max(0,y-support);
+ return .5*(Math.abs(rowX)+Math.abs(rowY)+Math.abs(rowZ));
+}
+export function dieContactStyle(y:number,q:{x:number;y:number;z:number;w:number}){
+ const gap=Math.max(0,y-cubeVerticalSupport(q));
  return {gap,opacity:.42*Math.exp(-gap*.95),size:1.23+Math.min(gap,2.4)*.43,offset:Math.min(gap,2.4)*.17};
 }

@@ -441,7 +441,7 @@ document.addEventListener('visibilitychange',()=>perfAudit.interrupt());
 export function startPerformanceAudit(){perfAudit.reset();perfSnapshot={};perfBegun=performance.now();perfRecoveries=0;perfRecording=true;perfLastUI=-Infinity;requestDraw();}
 export function finishPerformanceAudit(){perfRecording=false;host?.querySelector('.perf-indicator')?.remove();return performanceReport();}
 export function performanceReport(){
- const phases=perfAudit.summary(),lines=['SPIRALE 63 · Alpha 0.52.8','Diagnostica locale · '+Math.round((performance.now()-perfBegun)/1000)+' s',...Object.entries(perfSnapshot).map(([k,v])=>k+': '+v),'Ripristini WebGL: '+perfRecoveries,'','Cadenza dei render (non FPS del display); CPU = tempo JS + invio comandi, non tempo GPU.','Riposo: aggiornamento intenzionalmente limitato. Intervalli >1 s e pause esclusi.'];
+ const phases=perfAudit.summary(),lines=['SPIRALE 63 · Alpha 0.52.9','Diagnostica locale · '+Math.round((performance.now()-perfBegun)/1000)+' s',...Object.entries(perfSnapshot).map(([k,v])=>k+': '+v),'Ripristini WebGL: '+perfRecoveries,'','Cadenza dei render (non FPS del display); CPU = tempo JS + invio comandi, non tempo GPU.','Riposo: aggiornamento intenzionalmente limitato. Intervalli >1 s e pause esclusi.'];
  const names:Record<RenderPhase,string>={idle:'Riposo',camera:'Telecamera',journey:'Movimento',book:'Libro',grip:'Presa dadi',roll:'Rotolamento dadi',result:'Risultato dadi',update:'Aggiornamenti'};
  for(const p of phases)lines.push(names[p.phase]+': '+p.frames+' render; '+p.intervalSamples+' intervalli; Hz '+(p.renderHz??'n/d')+'; p95 intervallo '+(p.p95IntervalMs??'n/d')+' ms; CPU media '+(p.cpuMeanMs??'n/d')+' ms; CPU p95 '+(p.cpuP95Ms??'n/d')+' ms');
  return lines.join('\n');

@@ -7,7 +7,7 @@ self.onmessage=(e:MessageEvent<{indices:number[];seed:number;gesture?:ThrowGestu
   const {indices,seed,gesture,materials}=e.data;
   let sim=simulateThrow(indices,seed,gesture,materials);
   if(!sim){sim=simulateThrow(indices,9137,gesture);if(sim&&materials)sim.recovery='uniform';}
-  if(!sim){sim=simulateThrow(indices,9137);if(sim)sim.recovery='neutral';}
+  if(!sim){const softer=gesture?{...gesture,strength:Math.min(.35,gesture.strength),spin:Math.min(.4,gesture.spin)}:undefined;sim=simulateThrow(indices,9137,softer);if(sim)sim.recovery='neutral';}
   self.postMessage(sim?{...sim,offsets:sim.offsets.map(q=>q.toArray())}:null);
  }catch{self.postMessage(null);}
 };

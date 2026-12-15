@@ -1,3 +1,4 @@
+import {edgeLaunchScale,insideField,supportedHeight} from './dice-release.ts';
 import {DICE_FIELD} from './dice-field-layout.ts';
 import {Quaternion,Vector3,Euler} from 'three';
 import {World,Body,Box,Vec3,Material as ContactMaterial} from 'cannon-es';
@@ -50,9 +51,10 @@ function attempt(count:number,seed:number,gesture?:ThrowGesture,materials?:reado
   // Equal finger gesture, slightly different launch response. Collision impulse still
   // follows the actual relative body masses rather than a scripted bounce.
   const response=materials?Math.pow(physics.mass,-.18):1;
-  const g=gesture,force=g?(2.3+g.strength*3.4)*response:0,spin=g?.spin??.5;
+  const g=gesture,rawForce=g?(2.3+g.strength*3.4)*response:0,spin=g?.spin??.5;
+  const force=g&&held&&materials?rawForce*edgeLaunchScale(held.position[0],held.position[2],g.x*rawForce,g.z*rawForce):rawForce;
   const body=new Body({mass:physics.mass,material:materials?new ContactMaterial({friction:physics.friction,restitution:physics.restitution}):undefined,shape:new Box(new Vec3(.5,.5,.5)),position:held?new Vec3(...held.position):new Vec3(x-(g?.x??0)*.65,1.45+i*.12,g?-.9*g.z:-1.2),velocity:g?new Vec3(g.x*force-x*.2+(rnd()-.5)*.4,(.65+g.strength*1.6)*response,g.z*force+(rnd()-.5)*.4):new Vec3(-x*.45+(rnd()-.5)*1.6,1.1+rnd(),3.4+rnd()*1.1),angularVelocity:g?new Vec3(g.z*(7+spin*9)+(rnd()-.5)*3,(rnd()-.5)*(7+spin*8),-g.x*(7+spin*9)+(rnd()-.5)*3):new Vec3(8+rnd()*6,3+rnd()*9,5+rnd()*7),linearDamping:physics.linearDamping,angularDamping:physics.angularDamping,allowSleep:true,sleepSpeedLimit:.18,sleepTimeLimit:.22});
-  if(held)body.quaternion.set(...held.quaternion);else body.quaternion.setFromEuler(rnd()*6.28,rnd()*6.28,rnd()*6.28);
+  if(held){body.quaternion.set(...held.quaternion);if(materials)body.position.y=supportedHeight(body.position.y,body.quaternion);}else body.quaternion.setFromEuler(rnd()*6.28,rnd()*6.28,rnd()*6.28);
   world.addBody(body);return body;
  });
  const frames:Pose[][]=[capture(bodies)];const impacts:DiceImpact[]=[];let frame=1;
@@ -65,7 +67,7 @@ function attempt(count:number,seed:number,gesture?:ThrowGesture,materials?:reado
   if(last&&last.frame===frame&&last.kind===kind){if(strength>last.strength)impacts[impacts.length-1]=hit;}else impacts.push(hit);
  });
  for(let i=0;i<360;i++){
-  frame=i+1;world.step(1/120);world.step(1/120);frames.push(capture(bodies));
+  frame=i+1;world.step(1/120);world.step(1/120);if(materials&&bodies.some(b=>!insideField(b.position.x,b.position.y,b.position.z)))return null;frames.push(capture(bodies));
   if(i>=100&&bodies.every(b=>b.position.y<.56&&b.velocity.length()<.10&&b.angularVelocity.length()<.12&&normal(topIndex(new Quaternion(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w))).applyQuaternion(new Quaternion(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w)).y>.997))return {frames,impacts};
  }
  return null;
@@ -105,5 +107,6 @@ export function playbackPose(sim:Throw,die:number,fraction:number,held?:HeldPose
   const correction=initialVisual.invert().multiply(new Quaternion(...held.quaternion));
   quaternion.multiply(correction.slerp(new Quaternion(),e)).normalize();
  }
+ if(sim.physicsProfile==='material-v1'&&fraction>0&&fraction<1)position.y=supportedHeight(position.y,quaternion);
  return {position,quaternion};
 }
