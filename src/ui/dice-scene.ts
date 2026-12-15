@@ -1,3 +1,4 @@
+import {RollClock} from './roll-clock.ts';
 import {atlasPlaybackDuration} from './dice-material-physics.ts';
 import {DiceGripMotion} from './dice-grip.ts';
 import * as THREE from 'three';
@@ -17,7 +18,7 @@ function calculateThrow(indices:readonly number[],seed:number,gesture:ThrowGestu
   const cancel=()=>done(null);
   if(signal.aborted){done(null);return;}
   try{
-   worker=new Worker(new URL('./dice-worker.js?v=0525',import.meta.url),{type:'module'});
+   worker=new Worker(new URL('./dice-worker.js?v=0526',import.meta.url),{type:'module'});
    worker.onmessage=e=>{try{const data=e.data;if(!data){done(null);return;}done({...data,offsets:data.offsets.map((q:[number,number,number,number])=>new THREE.Quaternion(...q))});}catch{done(null);}};
    worker.onerror=()=>done(null);worker.onmessageerror=()=>done(null);
    signal.addEventListener('abort',cancel,{once:true});timer=window.setTimeout(cancel,4000);
@@ -255,8 +256,8 @@ export function mountAtlasDice(host:HTMLElement,field:AtlasDiceField,dice:readon
  function launch(results:readonly VisualDie[],g:ThrowGesture|undefined,play:boolean,done:()=>void,impact:(hit:DiceImpact)=>void){
   if(disposed||!field.valid()||!sameDice(dice,results))return false;pending?.abort();cancelAnimationFrame(raf);stopGrip();const ordered=results.map(d=>groups[dice.findIndex(x=>x.id===d.id)]);groups.splice(0,groups.length,...ordered);dice=results;interactive=false;ended=false;sim=null;onDone=done;onImpact=impact;gesture=g;release=dice.map(d=>gesture?.held?.find(p=>p.id===d.id));host.dataset.grabbed='false';delete host.dataset.diceSettled;delete host.dataset.topIndices;if(g?.held)host.dataset.launchFrom=JSON.stringify(g.held.map(p=>p.position));
   if(!play){final();return true;}const task=new AbortController();pending=task;host.dataset.physicsPending='true';const seed=dice.reduce((s,d)=>s+d.id.split('').reduce((n,c)=>n+c.charCodeAt(0),0)*17+d.index*113,9137);
-  void calculateThrow(dice.map(d=>d.index),seed,g,task.signal,dice.map(d=>d.material)).then(result=>{if(disposed||ended||task.signal.aborted||pending!==task)return;pending=null;delete host.dataset.physicsPending;sim=result;if(!sim){host.dataset.physicsRecovery='static';final();return;}host.dataset.physicsProfile=sim.physicsProfile??'uniform-v1';if(sim.recovery)host.dataset.physicsRecovery=sim.recovery;const duration=atlasPlaybackDuration(sim.frames.length);host.dataset.physicsFrames=String(sim.frames.length);host.dataset.physicsDuration=String(Math.round(duration));const start=performance.now();let prior=0,lastHit=-100;frame(0);draw();
-   const tick=(now:number)=>{if(disposed||ended)return;if(!field.valid()){host.dataset.diceRenderer='fallback';final();return;}const f=playbackFraction(now,start,duration);frame(f);const hit=impactBetween(sim!,prior,f);prior=f;if(hit&&now-lastHit>65){lastHit=now;field.impact(hit);onImpact(hit);}draw();if(f>=1)final();else raf=requestAnimationFrame(tick);};raf=requestAnimationFrame(tick);
+  void calculateThrow(dice.map(d=>d.index),seed,g,task.signal,dice.map(d=>d.material)).then(result=>{if(disposed||ended||task.signal.aborted||pending!==task)return;pending=null;delete host.dataset.physicsPending;sim=result;if(!sim){host.dataset.physicsRecovery='static';final();return;}host.dataset.physicsProfile=sim.physicsProfile??'uniform-v1';if(sim.recovery)host.dataset.physicsRecovery=sim.recovery;const duration=atlasPlaybackDuration(sim.frames.length);host.dataset.physicsFrames=String(sim.frames.length);host.dataset.physicsDuration=String(Math.round(duration));const clock=new RollClock();let prior=0,lastHit=-100;frame(0);draw();
+   const tick=(now:number)=>{if(disposed||ended)return;if(!field.valid()){host.dataset.diceRenderer='fallback';final();return;}if(document.hidden){clock.advance(now,true);raf=requestAnimationFrame(tick);return;}const f=Math.min(1,clock.advance(now)/duration);frame(f);const hit=impactBetween(sim!,prior,f);prior=f;if(hit&&now-lastHit>65){lastHit=now;field.impact(hit);onImpact(hit);}draw();if(f>=1){host.dataset.rollTiming=JSON.stringify(clock.report());final();}else raf=requestAnimationFrame(tick);};raf=requestAnimationFrame(tick);
   });return true;
  }
  if(interactive){applyGrip();host.dataset.grabbed='false';host.dataset.gripMotion='settled';draw();onDone();}else launch(dice,gesture,animate,onDone,onImpact);

@@ -1,6 +1,6 @@
-export type RenderPhase='idle'|'camera'|'journey'|'book'|'update';
+export type RenderPhase='idle'|'camera'|'journey'|'book'|'grip'|'roll'|'result'|'update';
 type Bucket={frames:number;intervals:number[];cpu:number[]};
-const PHASES:RenderPhase[]=['idle','camera','journey','book','update'];
+const PHASES:RenderPhase[]=['idle','camera','journey','book','grip','roll','result','update'];
 const LIMIT=600;
 function push(a:number[],n:number){if(a.length===LIMIT)a.shift();a.push(n);}
 function percentile(a:number[],p:number){if(!a.length)return null;const sorted=[...a].sort((x,y)=>x-y);return Math.round(sorted[Math.max(0,Math.ceil(p*sorted.length)-1)]*10)/10;}

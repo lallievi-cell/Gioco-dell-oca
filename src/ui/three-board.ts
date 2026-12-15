@@ -441,14 +441,14 @@ export function startPerformanceAudit(){perfAudit.reset();perfSnapshot={};perfBe
 export function finishPerformanceAudit(){perfRecording=false;host?.querySelector('.perf-indicator')?.remove();return performanceReport();}
 export function performanceReport(){
  const phases=perfAudit.summary(),lines=['SPIRALE 63 · Alpha 0.51.0','Diagnostica locale · '+Math.round((performance.now()-perfBegun)/1000)+' s',...Object.entries(perfSnapshot).map(([k,v])=>k+': '+v),'Ripristini WebGL: '+perfRecoveries,'','Cadenza dei render (non FPS del display); CPU = tempo JS + invio comandi, non tempo GPU.','Riposo: aggiornamento intenzionalmente limitato. Intervalli >1 s e pause esclusi.'];
- const names:Record<RenderPhase,string>={idle:'Riposo',camera:'Telecamera',journey:'Movimento',book:'Libro',update:'Aggiornamenti'};
+ const names:Record<RenderPhase,string>={idle:'Riposo',camera:'Telecamera',journey:'Movimento',book:'Libro',grip:'Presa dadi',roll:'Rotolamento dadi',result:'Risultato dadi',update:'Aggiornamenti'};
  for(const p of phases)lines.push(names[p.phase]+': '+p.frames+' render; '+p.intervalSamples+' intervalli; Hz '+(p.renderHz??'n/d')+'; p95 intervallo '+(p.p95IntervalMs??'n/d')+' ms; CPU media '+(p.cpuMeanMs??'n/d')+' ms; CPU p95 '+(p.cpuP95Ms??'n/d')+' ms');
  return lines.join('\n');
 }
 function samplePerformance(start:number){
  if(!perfRecording||!renderer||!host)return;
  if(document.hidden||document.querySelector('.modal')){perfAudit.interrupt();return;}
- const phase:RenderPhase=leafTurning?'book':animating?'journey':cameraMoving||touches.size?'camera':turnStage==='prep'?'idle':'update';
+ const phase:RenderPhase=diceFieldReframe?(turnStage==='grip'?'grip':turnStage==='result'?'result':'roll'):leafTurning?'book':animating?'journey':cameraMoving||touches.size?'camera':turnStage==='prep'?'idle':'update';
  const now=performance.now();perfAudit.record(phase,start,now-start);
  if(now-perfLastUI<500)return;perfLastUI=now;
  const buffer=renderer.getDrawingBufferSize(renderSize),info=renderer.info;
@@ -470,7 +470,7 @@ function draw(){if(queuedDraw){cancelAnimationFrame(queuedDraw);queuedDraw=0;mer
 }}
 /** Existing articulated groups only: the base, position and heading are unchanged. */
 function updateWanderer(){
- if(!pawnBody||!host||leafTurning||document.hidden||document.querySelector('.modal'))return;
+ if(!pawnBody||!host||diceFieldReframe||leafTurning||document.hidden||document.querySelector('.modal'))return;
  const now=performance.now(),p=wandererPose({id:pawnId,time:now*.001,stride,moving:pawnMoving&&animating,hop:pawnHop,alpha:pawnAlpha,reaction:pawnReaction,reactionAge:pawnReactionAt<0?-1:(now-pawnReactionAt)*.001,landingAge:pawnLandingAt<0?-1:(now-pawnLandingAt)*.001,reduced:reducedMotion});
  pawnBody.rotation.x=p.bodyX;pawnBody.rotation.z=p.bodyZ;pawnBody.position.y=p.bodyY;
  for(let i=0;i<pawnLegs.length;i++){const leg=pawnLegs[i];leg.rotation.x=pawnId===1?0:p.leg*(i?1:-1);leg.rotation.z=pawnId===1?p.leg*(i?1:-1):0;}
@@ -482,7 +482,7 @@ function resetWanderer(){pawnMoving=false;pawnHop=0;pawnAlpha=1;pawnReaction=nul
 /** Reuse the existing draw/atmosphere loop. Limit updates to nearby miniatures
  * (or an explicitly triggered reaction), with no separate animation scheduler. */
 function updateLivingMiniatures(){
- if(!livingRigs.length||leafTurning||document.hidden||cameraMoving||touches.size||document.querySelector('.modal'))return;
+ if(!livingRigs.length||diceFieldReframe||leafTurning||document.hidden||cameraMoving||touches.size||document.querySelector('.modal'))return;
  const now=performance.now();if(!animating&&now-lastLiving<72)return;lastLiving=now;
  for(const r of livingRigs){
   const elapsed=r.reactionAt<0?-1:(now-r.reactionAt)/1000;
@@ -1112,7 +1112,7 @@ export function awakenCodex(onDone:()=>void):(()=>void)|null{
 }
 const plaqueDirection=new T.Vector3();
 function updateNumbers(){
- if(!camera)return;
+ if(!camera||diceFieldReframe)return;
  // Orthographic rays are parallel: every plaque should face the same direction.
  camera.getWorldDirection(plaqueDirection);const yaw=Math.atan2(-plaqueDirection.x,-plaqueDirection.z);
  const current=turnStage==='journey'?Number(host?.dataset.journeyCell):-1,pitch=Math.asin(T.MathUtils.clamp(-plaqueDirection.y,-1,1));
@@ -1187,18 +1187,19 @@ function blendCamera(out:T.OrthographicCamera,from:T.OrthographicCamera,to:T.Ort
 }
 function stopCamera(){cancelAnimationFrame(cameraRaf);cameraMoving=false;if(host)host.dataset.cameraMoving='false';}
 function updateCamera(smooth=false,from?:T.OrthographicCamera){
- if(!camera)return;const target=targetCamera(!smooth||reducedMotion?immediateTarget:undefined);if(!target)return;stopCamera();
+ if(!camera||diceFieldReframe)return;const target=targetCamera(!smooth||reducedMotion?immediateTarget:undefined);if(!target)return;stopCamera();
  if(!smooth||reducedMotion){camera.copy(target);camera.updateProjectionMatrix();camera.updateMatrixWorld();draw();return;}
  const old=from??camera.clone();
  function apply(t:number){if(!camera)return;blendCamera(camera,old,target!,t);draw();}
  if(from)apply(0);
  cameraMoving=true;if(host)host.dataset.cameraMoving='true';const started=performance.now(),tick=(now:number)=>{if(!cameraMoving)return;const p=Math.max(0,Math.min(1,(now-started)/620));apply(cameraEase(p));if(p<1)cameraRaf=requestAnimationFrame(tick);else stopCamera();};cameraRaf=requestAnimationFrame(tick);
 }
-function size(){journeyFrame=null;if(!host||!renderer||!camera)return;const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);const prior=renderer.getSize(new T.Vector2()),changed=prior.x!==w||prior.y!==h;if(changed)renderer.setSize(w,h,false);if(diceFieldReframe){diceFieldReframe();return;}if(leafTurning)return;if(cameraMoving&&!changed)return;updateCamera();}
+const sizeProbe=new T.Vector2();
+function size(){if(!host||!renderer||!camera)return;const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);const prior=renderer.getSize(sizeProbe),changed=prior.x!==w||prior.y!==h;if(changed){renderer.setSize(w,h,false);journeyFrame=null;}if(diceFieldReframe){diceFieldReframe();requestDraw();return;}if(leafTurning||animating)return;if(cameraMoving&&!changed)return;updateCamera();}
 export function setCamera(mode:CameraMode,x:number,y:number,smooth=false){if(mode!==cameraMode||smooth)orbit=orbitPreset(mode);cameraMode=mode;focus=mode!=='overview';cameraX=x;cameraY=y;publishOrbit();updateCamera(smooth);}
 export function setFocus(enabled:boolean,x:number,y:number){setCamera(enabled?'focus':'overview',x,y);}
 function publishOrbit(){if(!host)return;host.dataset.camera=cameraMode;host.dataset.orbitYaw=orbit.yaw.toFixed(4);host.dataset.orbitPitch=orbit.pitch.toFixed(4);host.dataset.orbitZoom=orbit.zoom.toFixed(4);}
-function orbitAllowed(){return !!host?.isConnected&&!!camera&&!animating&&!leafTurning&&!host.querySelector('.motion-stage')&&!document.querySelector('.modal');}
+function orbitAllowed(){return !!host?.isConnected&&!!camera&&!diceFieldReframe&&turnStage==='prep'&&!animating&&!leafTurning&&!host.querySelector('.motion-stage')&&!document.querySelector('.modal');}
 function beginOrbit(){stopCamera();journeyFrame=null;}
 function queueOrbit(){publishOrbit();if(!orbitRaf)orbitRaf=requestAnimationFrame(()=>{orbitRaf=0;if(orbitAllowed())updateCamera();});}
 function bindOrbit(canvas:HTMLCanvasElement){
@@ -1227,7 +1228,8 @@ export function reattachForModal(wrap:HTMLElement,svg:SVGSVGElement,stage:TurnCa
  const previous=turnStage;turnStage=stage;wrap.dataset.turnCamera=stage;
  if(stage==='grip'&&previous==='prep'){turnPose=turnCameraPose(stage,cameraMode,orbit.zoom,reducedMotion);updateCamera();}
  else if(stage==='prep'){turnPose=NEUTRAL_TURN_CAMERA;observer?.observe(wrap);const shell=wrap.closest('.immersive-shell');for(const el of shell?.querySelectorAll('.hud-top,.hud-bottom')??[])observer?.observe(el);updateCamera(true);}
- if(diceFieldReframe){diceFieldReframe();draw();}
+ if(stage!=='prep'){observer?.observe(wrap);for(const el of wrap.closest('.immersive-shell')?.querySelectorAll('.hud-top,.hud-bottom')??[])observer?.observe(el);}
+ if(diceFieldReframe){diceFieldReframe();draw();}else if(stage!=='prep')size();
  return true;
 }
 /** Tactical and arrival updates must preserve all static content. */
@@ -1287,6 +1289,7 @@ export function captureArrival(position:number){
  * Fold only intersecting decorative pieces; restore exact visibility and matrices on exit. */
 export function mountDiceField(){
  if(!scene||!worldStage||!camera||!renderer||!host||renderer.getContext().isContextLost())return null;
+ diceFieldClose?.();stopCamera();cancelAnimationFrame(orbitRaf);orbitRaf=0;touches.clear();dragged=false;
  const owner=scene,stamp=revision,root=new T.Group(),scale=ROLL_LEAF.scale,baseY=.42;
  root.position.set(0,baseY,0);root.scale.setScalar(scale);owner.add(root);
  const round=Number(source?.dataset.round??1),identity=identityForRound(round),paper=mat(new T.Color(identity.edge).getHex(),0,.93);
@@ -1307,16 +1310,17 @@ export function mountDiceField(){
    if(changed){instances.push({o,data});o.instanceMatrix.needsUpdate=true;}
   }else if(new T.Box3().setFromObject(o).intersectsBox(bounds)){hidden.push({o,visible:o.visible});o.visible=false;}
  }
- const saved=camera.clone();let shot:DiceCameraPose|null=null,subjects:DiceCameraPoint[]=[],rollProgress=0,shotTime=-1;
- function reframe(){if(!camera||!renderer||!host)return;const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight),aspect=w/h;
+ const saved=camera.clone();let shot:DiceCameraPose|null=null,subjects:DiceCameraPoint[]=[],rollProgress=0,shotTime=-1,viewW=0,viewH=0;
+ function reframe(){if(!camera||!renderer||!host||!host.isConnected)return;const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight),aspect=w/h;
+ if(viewW!==w||viewH!==h){viewW=w;viewH=h;const actual=renderer.getSize(sizeProbe);if(actual.x!==w||actual.y!==h)renderer.setSize(w,h,false);host.dataset.diceViewport=w+'x'+h;shot=null;}
  const target=diceCameraPose(subjects,rollProgress,aspect,reducedMotion),now=performance.now();shot=shot&&rollProgress>0&&!reducedMotion?blendDiceCamera(shot,target,subjects,aspect,shotTime<0?1/60:(now-shotTime)/1000):target;shotTime=now;
  const halfH=shot.halfH,halfW=halfH*aspect;Object.assign(camera,{left:-halfW,right:halfW,top:halfH,bottom:-halfH,zoom:1});const distance=16.2;camera.position.set(shot.x,shot.y+Math.sin(shot.pitch)*distance,shot.z+Math.cos(shot.pitch)*distance);camera.lookAt(shot.x,shot.y,shot.z);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);host.dataset.diceField='atlas-leaf-v1';host.dataset.diceCamera='subject-fit-v1';host.dataset.diceCameraBeat=rollProgress===0?'grip':rollProgress<.65?'follow':rollProgress<1?'reveal':'result';host.dataset.diceCameraExtent=halfH.toFixed(3);
  }
  diceFieldReframe=reframe;reframe();
  host.dataset.diceField='atlas-leaf-v1';host.dataset.diceFieldFolded=String(hidden.length+instances.length);let disposed=false,lastShadow=-Infinity;
- const field={root,valid:()=>!disposed&&stamp===revision&&!!renderer&&!renderer.getContext().isContextLost(),track(points:readonly DiceCameraPoint[],progress:number,settled=false){if(disposed||stamp!==revision)return;subjects=points.map(p=>({x:p.x*scale,y:baseY+p.y*scale,z:p.z*scale}));rollProgress=progress;if(settled){shot=null;contactRing.visible=false;contactAt=-Infinity;}reframe();},impact(hit:{strength:number;point?:readonly [number,number,number]}){if(disposed||reducedMotion||!hit.point||hit.strength<.23)return;contactRing.position.set(T.MathUtils.clamp(hit.point[0],-3.5,3.5),.008,T.MathUtils.clamp(hit.point[2],-2.1,2.1));contactAt=performance.now();contactStrength=hit.strength;contactRing.visible=true;if(host)host.dataset.diceContact='local-ring-v1';},draw(){if(disposed||stamp!==revision||!renderer)return;const now=performance.now();if(contactRing.visible){const pulse=contactHalo(contactStrength,now-contactAt);contactRing.material.opacity=pulse.opacity;contactRing.scale.setScalar(pulse.scale);if(pulse.done)contactRing.visible=false;}if(now-lastShadow>=85){lastShadow=now;renderer.shadowMap.needsUpdate=true;}draw();},dispose(){if(disposed)return;disposed=true;if(diceFieldClose===field.dispose){diceFieldClose=null;diceFieldReframe=null;}owner.remove(root);
+ const field={root,valid:()=>!disposed&&stamp===revision&&!!renderer&&!renderer.getContext().isContextLost(),track(points:readonly DiceCameraPoint[],progress:number,settled=false){if(disposed||stamp!==revision)return;subjects=points.map(p=>({x:p.x*scale,y:baseY+p.y*scale,z:p.z*scale}));rollProgress=progress;if(settled){contactRing.visible=false;contactAt=-Infinity;}reframe();},impact(hit:{strength:number;point?:readonly [number,number,number]}){if(disposed||reducedMotion||!hit.point||hit.strength<.23)return;contactRing.position.set(T.MathUtils.clamp(hit.point[0],-3.5,3.5),.008,T.MathUtils.clamp(hit.point[2],-2.1,2.1));contactAt=performance.now();contactStrength=hit.strength;contactRing.visible=true;if(host)host.dataset.diceContact='local-ring-v1';},draw(){if(disposed||stamp!==revision||!renderer)return;const now=performance.now();if(contactRing.visible){const pulse=contactHalo(contactStrength,now-contactAt);contactRing.material.opacity=pulse.opacity;contactRing.scale.setScalar(pulse.scale);if(pulse.done)contactRing.visible=false;}if(now-lastShadow>=85){lastShadow=now;renderer.shadowMap.needsUpdate=true;}draw();},dispose(){if(disposed)return;disposed=true;if(diceFieldClose===field.dispose){diceFieldClose=null;diceFieldReframe=null;}owner.remove(root);
   const geos=new Set<T.BufferGeometry>(),mats=new Set<T.Material>(),textures=new Set<T.Texture>();root.traverse(o=>{if(o instanceof T.Mesh){geos.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){mats.add(m);for(const v of Object.values(m))if(v instanceof T.Texture)textures.add(v);}}});textures.forEach(t=>t.dispose());mats.forEach(m=>m.dispose());geos.forEach(g=>g.dispose());
-  if(stamp!==revision)return;for(const h of hidden)h.o.visible=h.visible;for(const i of instances){i.o.instanceMatrix.array.set(i.data);i.o.instanceMatrix.needsUpdate=true;}if(camera){camera.copy(saved);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);}if(host){delete host.dataset.diceField;delete host.dataset.diceFieldFolded;delete host.dataset.rollLeafArt;delete host.dataset.rollLeafPixels;delete host.dataset.rollLeafMotif;delete host.dataset.diceCamera;delete host.dataset.diceCameraBeat;delete host.dataset.diceCameraExtent;delete host.dataset.diceContact;}if(renderer)renderer.shadowMap.needsUpdate=true;draw();
+  if(stamp!==revision)return;for(const h of hidden)h.o.visible=h.visible;for(const i of instances){i.o.instanceMatrix.array.set(i.data);i.o.instanceMatrix.needsUpdate=true;}if(camera){camera.copy(saved);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);}if(host){delete host.dataset.diceField;delete host.dataset.diceFieldFolded;delete host.dataset.rollLeafArt;delete host.dataset.rollLeafPixels;delete host.dataset.rollLeafMotif;delete host.dataset.diceCamera;delete host.dataset.diceCameraBeat;delete host.dataset.diceCameraExtent;delete host.dataset.diceContact;delete host.dataset.diceViewport;}if(renderer)renderer.shadowMap.needsUpdate=true;draw();
  }};diceFieldClose=field.dispose;return field;
 }
 export function diceFieldPointer(clientX:number,clientY:number,bounded=true){if(!diceFieldReframe||!camera||!host)return null;const rect=host.getBoundingClientRect();if(!rect.width||!rect.height)return null;const ray=new T.Raycaster();ray.setFromCamera(new T.Vector2((clientX-rect.left)/rect.width*2-1,1-(clientY-rect.top)/rect.height*2),camera);const p=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-.42),new T.Vector3());return p?{x:bounded?T.MathUtils.clamp(p.x/3.04,-1,1):p.x/3.04,z:bounded?T.MathUtils.clamp(p.z/1.92,-1,1):p.z/1.92}:null;}

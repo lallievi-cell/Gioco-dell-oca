@@ -1,3 +1,4 @@
+import {fitOrderedGrip} from './roll-clock.ts';
 import {Quaternion} from 'three';
 import {heldPoses} from './dice-physics.ts';
 import type {HeldPose,HoldInput} from './throw-gesture.ts';
@@ -41,6 +42,7 @@ export class DiceGripMotion{
    if(q.angleTo(dest)<.004)q.copy(dest);else moving=true;
    return {id:p.id,position,quaternion:[q.x,q.y,q.z,q.w]};
   });
+  const ordered=fitOrderedGrip(this.poses.map(p=>p.position[0]));this.poses.forEach((p,i)=>{if(Math.abs(ordered[i]-p.position[0])>1e-9){p.position[0]=ordered[i];this.velocities[i][0]=0;moving=true;}});
   return moving;
  }
 }

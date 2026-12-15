@@ -18,5 +18,5 @@ test('light wood follows sooner than lead and snapshots do not jump to the targe
 test('three dice retain individual pose and stay within the physical floor through rapid reversals',()=>{
  const g=new DiceGripMotion([{id:'a',material:'wood'},{id:'b',material:'brass'},{id:'c',material:'lead'}]);
  for(let i=0;i<120;i++){const s=i%12<6?1:-1;g.set({x:s,z:-s,twist:i*.3,lift:1,vx:s,vz:-s});g.step(1/60);for(const p of g.snapshot()){assert.ok(Math.abs(p.position[0])<=2.88+1e-10&&Math.abs(p.position[2])<=1.43+1e-10&&p.position[1]>=.5&&p.position[1]<=1.7);assert.ok(Math.abs(new Quaternion(...p.quaternion).length()-1)<1e-10);}}
- assert.equal(new Set(g.snapshot().map(p=>p.quaternion.join(','))).size,3);
+ assert.equal(new Set(g.snapshot().map(p=>p.quaternion.join(','))).size,3);const p=g.snapshot();for(let i=1;i<p.length;i++)assert.ok(p[i].position[0]-p[i-1].position[0]>=1.28-1e-9);
 });

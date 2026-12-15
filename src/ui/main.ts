@@ -64,7 +64,7 @@ type BoardRenderer=typeof import('./pixi-scene.js')|typeof import('./three-board
 let gpu:BoardRenderer|null=null,gpuLoad:Promise<BoardRenderer>|null=null;
 function requestBoardRenderer(){
  if(gpu)return Promise.resolve(gpu);
- if(!gpuLoad){const pending=threeMode?import('./three-board-0525.js'):import('./pixi-scene.js');gpuLoad=pending;void pending.then(m=>{gpu=m;},()=>{if(gpuLoad===pending)gpuLoad=null;});}
+ if(!gpuLoad){const pending=threeMode?import('./three-board-0526.js'):import('./pixi-scene.js');gpuLoad=pending;void pending.then(m=>{gpu=m;},()=>{if(gpuLoad===pending)gpuLoad=null;});}
  return gpuLoad!;
 }
 
@@ -159,13 +159,13 @@ function dropGrip(){gripTransfer?.scene.dispose();gripTransfer=null;}
 function clearDiceScene(){++diceEpoch;clearTimeout(diceTimeout);diceScene?.dispose();diceScene=null;diceRolling=false;}
 function atlasDiceMode(){return threeMode&&!tutorial&&new URLSearchParams(location.search).get('dice')!=='canvas'&&new URLSearchParams(location.search).get('dice')!=='flat';}
 async function mountGameDice(host:HTMLElement,data:Parameters<typeof import('./dice-scene.js').mountDice>[1],animate:boolean,done:()=>void,impact:Parameters<typeof import('./dice-scene.js').mountDice>[4],gesture?:ThrowGesture,interactive=false){
- const module=await import('./dice-scene.js?v=0525');if(!host.isConnected)return null;
+ const epoch=diceEpoch,module=await import('./dice-scene.js?v=0526');const valid=()=>host.isConnected&&epoch===diceEpoch&&host.dataset.diceRenderer!=='fallback';if(!valid())return null;
  if(!atlasDiceMode())return module.mountDice(host,data,animate,done,impact,gesture,interactive);
- const start=performance.now();while(host.isConnected&&performance.now()-start<5000){
+ const start=performance.now();while(valid()&&performance.now()-start<5000){
   const svg=app.querySelector<SVGSVGElement>('.playable-board svg.board');if(svg&&gpu?.active(svg)&&'mountDiceField' in gpu){const field=gpu.mountDiceField();if(field)return module.mountAtlasDice(host,field,data,animate,done,impact,gesture,interactive);}
   await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
  }
- if(host.isConnected){host.dataset.diceRenderer='fallback';done();}return null;
+ if(valid()){host.dataset.diceRenderer='fallback';done();}return null;
 }
 /** Reuse the established dice controls, but place grip on the actual atlas and
  * the result/adjustments in a compact non-modal HUD dock. */
@@ -209,7 +209,7 @@ function showDiceScene(){
  diceRolling=animate;if(animate){panel?.classList.add('dice-is-rolling');const controls=panel?.querySelector<HTMLElement>('.choices')??host.parentElement?.querySelector<HTMLElement>('.choices');if(controls)controls.inert=true;}
  const data=p.input.roll.map(x=>({id:x.id,faces:x.faces??active!.bag.dice[x.id].faces,index:x.index??(x.faces??active!.bag.dice[x.id].faces).indexOf(x.face),material:x.material}));
  if(new URLSearchParams(location.search).get('dice')==='flat'){transfer?.scene.dispose();host.dataset.diceRenderer='fallback';finish();return;}
- diceTimeout=window.setTimeout(()=>{if(stamp!==diceEpoch)return;host.dataset.diceError='Animation timeout';if(diceScene){try{diceScene.skip();if(host.dataset.diceSettled==='true')return;}catch{}}host.dataset.diceRenderer='fallback';diceScene?.dispose();diceScene=null;finish();},9000);
+ diceTimeout=window.setTimeout(()=>{if(stamp!==diceEpoch)return;if(document.hidden){diceTimeout=window.setTimeout(()=>{if(stamp===diceEpoch&&host.isConnected&&!finished){diceScene?.skip();if(!finished){host.dataset.diceRenderer='fallback';diceScene?.dispose();diceScene=null;finish();}}},18000);return;}host.dataset.diceError='Animation timeout';if(diceScene){try{diceScene.skip();if(host.dataset.diceSettled==='true')return;}catch{}}host.dataset.diceRenderer='fallback';diceScene?.dispose();diceScene=null;finish();},16000);
  if(transfer){diceScene=transfer.scene;try{if(diceScene.launch(data,gesture,animate,finish,impact)){host.dataset.continuousThrow='true';return;}}catch(e){console.warn('Continuous launch fallback',e);}diceScene.dispose();diceScene=null;delete host.dataset.diceRenderer;}
  void mountGameDice(host,data,animate,finish,impact,gesture).then(handle=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback'){handle?.dispose();return;}diceScene=handle;}).catch(e=>{host.dataset.diceError=String(e);console.warn('Dice import fallback',e);host.dataset.diceRenderer='fallback';finish();});
 }
@@ -368,7 +368,7 @@ function animateTurn(before:Run,after:Run):boolean{
  const steps=beatTimeline(segment.beats).flatMap(beat=>{const q=point(beat.position);return q?[{...q,...beat,cell:beat.position}]:[];});
  if(!steps.length)return false;
  motionBusy=true;
- clearDiceScene();app.querySelectorAll('.modal,.atlas-roll-dock,.atlas-dice-stage,.atlas-grip').forEach(x=>x.remove());app.querySelector('.atlas-roll-active')?.classList.remove('atlas-roll-active');
+ clearDiceScene();app.querySelectorAll('.modal,.atlas-roll-dock,.atlas-dice-stage,.atlas-grip,.atlas-roll-strip').forEach(x=>x.remove());app.querySelector('.atlas-roll-active')?.classList.remove('atlas-roll-active');
  if(threeMode&&gpu&&!gpu.active(svg))void gpu.sync(wrap,svg);
  svg.querySelectorAll('.atlas-pawn').forEach(x=>x.setAttribute('visibility','hidden'));
  const token=document.createElementNS(ns,'g');token.setAttribute('class','motion-token');
@@ -641,7 +641,7 @@ function bindForgePreview(){
  const stamp=diceEpoch,index=forgeMode==='face'?forgeIndex:0,faces=[...die.faces];if(forgeMode==='face')faces[index]=run.shop.faceOffers[forgeOffer];
  const material=forgeMode==='material'?run.shop.materialOffers[forgeMat]:die.material;
  const data=[{id,faces,index,material}];
- void import('./dice-scene.js?v=0525').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
+ void import('./dice-scene.js?v=0526').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
 }
 function forgeGuideView(r:Run,id:string,change:Parameters<typeof forgeComparison>[2],label:string){
  const g=forgeComparison(r,id,change);if(!g)return '';
@@ -785,15 +785,16 @@ function bindThrowPad(){
  const pad=app.querySelector<HTMLElement>('.throw-pad'),host=pad?.querySelector<HTMLElement>('.throw-preview'),active=tutorial?.run??run,ids=tutorial?.selected??selected;if(!pad||!host||!active)return;
  const stamp=diceEpoch,data=ids.map(id=>({id,faces:active.bag.dice[id].faces,index:0,material:active.bag.dice[id].material}));
  const label=pad.querySelector<HTMLElement>('.throw-label')!;
+ const instruction=app.querySelector<HTMLElement>('.atlas-roll-instruction');if(instruction)instruction.textContent='Preparazione dei dadi…';
  let pointer=-1,samples:SwipeSample[]=[],travel=0,held:HoldInput|null=null;
- void mountGameDice(host,data,false,()=>{},()=>{},undefined,true).then(handle=>{if(stamp===diceEpoch&&host.isConnected){diceScene=handle;if(held)diceScene?.hold(held);}else handle?.dispose();}).catch(()=>{});
+ void mountGameDice(host,data,false,()=>{},()=>{},undefined,true).then(handle=>{if(stamp===diceEpoch&&host.isConnected){diceScene=handle;if(instruction)instruction.textContent=handle?'Tieni premuto, trascina e rilascia.':'Usa Lancia ora per continuare.';if(held)diceScene?.hold(held);}else handle?.dispose();}).catch(()=>{if(host.isConnected&&instruction)instruction.textContent='Usa Lancia ora per continuare.';});
  const update=(e:PointerEvent)=>{
   const last=samples.at(-1),at=e.timeStamp;if(last)travel+=Math.hypot(e.clientX-last.x,e.clientY-last.y);
   samples.push({x:e.clientX,y:e.clientY,at});while(samples.length>3&&(at-samples[0].at>1000||samples.length>64))samples.shift();
   const r=pad.getBoundingClientRect(),mapped=atlasDiceMode()&&gpu&&'diceFieldPointer' in gpu?gpu.diceFieldPointer(e.clientX,e.clientY):null;held={...normalizedHold(e.clientX-r.left,e.clientY-r.top,r.width,r.height,travel),...(mapped??{}),...gripVelocity(samples)};diceScene?.hold(held);
  };
- const reset=()=>{pointer=-1;held=null;samples=[];travel=0;pad.classList.remove('aiming');pad.dataset.gripState='ready';label.textContent='TIENI PREMUTO E LANCIA';host.dataset.grabbed='false';diceScene?.hold(null);};
- pad.addEventListener('pointerdown',e=>{if(pointer!==-1||!e.isPrimary||e.button!==0)return;e.preventDefault();pointer=e.pointerId;samples=[];travel=0;pad.setPointerCapture(pointer);pad.classList.add('aiming');pad.dataset.gripState='held';label.textContent='MUOVI I DADI · RILASCIA PER LANCIARE';update(e);});
+ const reset=()=>{pointer=-1;held=null;samples=[];travel=0;pad.classList.remove('aiming');pad.dataset.gripState='ready';label.textContent='TIENI PREMUTO E LANCIA';if(instruction)instruction.textContent='Tieni premuto, trascina e rilascia.';host.dataset.grabbed='false';diceScene?.hold(null);};
+ pad.addEventListener('pointerdown',e=>{if(pointer!==-1||!e.isPrimary||e.button!==0||(atlasDiceMode()&&!diceScene))return;e.preventDefault();pointer=e.pointerId;samples=[];travel=0;pad.setPointerCapture(pointer);pad.classList.add('aiming');pad.dataset.gripState='held';label.textContent='MUOVI I DADI · RILASCIA PER LANCIARE';if(instruction)instruction.textContent='Muovi i dadi, poi rilascia.';update(e);});
  pad.addEventListener('pointermove',e=>{if(e.pointerId!==pointer)return;const batch=e.getCoalescedEvents?.()??[];for(const sample of batch)update(sample);const last=batch.at(-1);if(!last||last.clientX!==e.clientX||last.clientY!==e.clientY||last.timeStamp!==e.timeStamp)update(e);});
  pad.addEventListener('pointercancel',reset);pad.addEventListener('lostpointercapture',()=>{if(pointer!==-1)reset();});
  pad.addEventListener('pointerup',e=>{if(e.pointerId!==pointer)return;update(e);const gesture=gestureFromSamples(samples,pad.clientWidth);if(!gesture){reset();return;}
@@ -984,10 +985,10 @@ function pawnStrategyView(id:PawnId){
 function render(){
  if(chapterSkip)chapterSkip();const previousScreen=screenSnapshot();clearDiceScene();const theme=audioTheme();soundscape.setTheme(theme);app.dataset.audioTheme=theme;
  if(tutorial||tutorialFinished){app.innerHTML=tutorialView();if(throwOpen)app.querySelector('.shell')?.insertAdjacentHTML('beforeend',throwDialog());syncBoard();showDiceScene();bindThrowPad();return;}
- let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.52.5</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
+ let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.52.6</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
  if(error)body+='<div class="error" role="alert">'+esc(error)+'</div>';
  if(showHome||!run){
-  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.52.5</span></footer></section>';
+  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.52.6</span></footer></section>';
  }else{
   const r=run;if(r.phase!=='won'&&r.phase!=='lost')body+='<div class="mini pawn-run-label">'+(portraitIds.has(pawnOf(r))?portrait(pawnOf(r),'pawn-hud'):'')+esc(pawn(pawnOf(r)).name)+' · '+(r.mode==='daily'?'Giornaliera locale, non classificata':r.mode==='challenge'?'Sfida '+r.challengeId:r.mode==='endless'?'Endless':'Piumaggio '+levelOf(r))+'</div>'+stats(r)+feathers(r);
   if(r.phase==='roundWon')body+=shopView(r);
@@ -1063,7 +1064,7 @@ app.addEventListener('click',e=>{
  if(!target){const cell=origin.closest('.playable-board .cell');if(cell&&run&&!showHome&&run.phase==='prep'&&!motionBusy&&!app.querySelector('.modal')){inspectCell=Number(cell.getAttribute('data-position'));render();}return;}
  if(target.disabled)return;
  const [action,a,b]=target.dataset.action!.split(':');
- if(action==='retry-board'||action==='retry-board-light'){if(!motionBusy){const url=new URL(location.href);if(action==='retry-board-light'){url.searchParams.set('quality','light');url.searchParams.set('qualityChoice','explicit');}url.searchParams.set('v','0525');url.searchParams.delete('debugRenderer');if(url.href===location.href)location.reload();else location.href=url.href;}return;}
+ if(action==='retry-board'||action==='retry-board-light'){if(!motionBusy){const url=new URL(location.href);if(action==='retry-board-light'){url.searchParams.set('quality','light');url.searchParams.set('qualityChoice','explicit');}url.searchParams.set('v','0526');url.searchParams.delete('debugRenderer');if(url.href===location.href)location.reload();else location.href=url.href;}return;}
  if(chapterSkip){if(action==='skip-chapter')chapterSkip();return;}
  if(throwOpen){if(action==='cancel-throw'){throwOpen=false;restoreThrowCamera=true;render();restoreThrowCamera=false;}else if(action==='accessible-throw')commitGesture(DEFAULT_THROW);return;}
  if(diceRolling){if(action==='skip-dice'){if(diceScene)diceScene.skip();else{clearDiceScene();render();}}return;}
@@ -1077,7 +1078,7 @@ app.addEventListener('click',e=>{
  if(action==='hud-explore'&&!motionBusy&&run?.phase==='prep'&&!app.querySelector('.modal')){toggleExplore();return;}
  if(audioPrefs.enabled&&soundscape.state!=='running')void soundscape.unlock();
  if(action==='graphics-settings'&&!motionBusy){help=false;graphicsOpen=true;render();return;}
- if(graphicsOpen){if(action==='graphics-diagnostic'&&gpu&&'startPerformanceAudit' in gpu){if(diagnosticRecording){diagnosticReport=gpu.finishPerformanceAudit();diagnosticRecording=false;render();}else{diagnosticReport='';diagnosticRecording=true;gpu.startPerformanceAudit();graphicsOpen=false;render();}return;}else if(action==='graphics-copy'){const area=app.querySelector<HTMLTextAreaElement>('.graphics-report');if(area){area.focus();area.select();const copied=()=>{target.textContent='Copiato';};if(navigator.clipboard)void navigator.clipboard.writeText(area.value).then(copied,()=>{try{if(document.execCommand('copy'))copied();}catch{}});else{try{if(document.execCommand('copy'))copied();}catch{}}}return;}else if(action==='graphics-close'){graphicsOpen=false;render();}else if(action==='graphics-quality'&&['full','ultra','light'].includes(a)){const url=new URL(location.href);if(a==='full'){url.searchParams.delete('quality');url.searchParams.delete('qualityChoice');}else{url.searchParams.set('quality',a);url.searchParams.set('qualityChoice','explicit');}url.searchParams.set('v','0525');url.searchParams.delete('debugRenderer');if(url.href===location.href)location.reload();else location.href=url.href;}return;}
+ if(graphicsOpen){if(action==='graphics-diagnostic'&&gpu&&'startPerformanceAudit' in gpu){if(diagnosticRecording){diagnosticReport=gpu.finishPerformanceAudit();diagnosticRecording=false;render();}else{diagnosticReport='';diagnosticRecording=true;gpu.startPerformanceAudit();graphicsOpen=false;render();}return;}else if(action==='graphics-copy'){const area=app.querySelector<HTMLTextAreaElement>('.graphics-report');if(area){area.focus();area.select();const copied=()=>{target.textContent='Copiato';};if(navigator.clipboard)void navigator.clipboard.writeText(area.value).then(copied,()=>{try{if(document.execCommand('copy'))copied();}catch{}});else{try{if(document.execCommand('copy'))copied();}catch{}}}return;}else if(action==='graphics-close'){graphicsOpen=false;render();}else if(action==='graphics-quality'&&['full','ultra','light'].includes(a)){const url=new URL(location.href);if(a==='full'){url.searchParams.delete('quality');url.searchParams.delete('qualityChoice');}else{url.searchParams.set('quality',a);url.searchParams.set('qualityChoice','explicit');}url.searchParams.set('v','0526');url.searchParams.delete('debugRenderer');if(url.href===location.href)location.reload();else location.href=url.href;}return;}
  if(action==='audio-settings'&&!motionBusy){help=false;audioOpen=true;render();return;}
  if(action==='die'||action==='tutorial-die'||action==='shop-tab'||action==='inspect-pawn')sound('tap');
  if(tutorial||tutorialFinished){

@@ -10,11 +10,12 @@ export function diceCameraPose(points:readonly DiceCameraPoint[],progress:number
  const neutral={x:0,y:.55,z:0,halfH:wide,pitch:Math.atan2(14-.55,9)};
  if(reduced||!points.length||p<=.06)return neutral;
  const minX=Math.min(...points.map(q=>q.x)),maxX=Math.max(...points.map(q=>q.x)),minY=Math.min(...points.map(q=>q.y)),maxY=Math.max(...points.map(q=>q.y)),minZ=Math.min(...points.map(q=>q.z)),maxZ=Math.max(...points.map(q=>q.z));
- const follow=ease((p-.06)/.28),reveal=ease((p-.65)/.35),weight=follow*(.58+.42*reveal);
+ // Resist the temptation to chase fast bounces: use a wide, stable release and only tighten as energy drops.
+ const follow=ease((p-.18)/.47),reveal=ease((p-.72)/.28),weight=follow*(.28+.72*reveal);
  const x=(minX+maxX)/2*weight,y=.55+((minY+maxY)/2-.55)*weight,z=(minZ+maxZ)/2*weight;
  const pitch=neutral.pitch+.13*reveal;
  const fit=requiredDiceHalfHeight(points,{x,y,z,pitch},a);
- const preferred=wide*(1-.18*follow-.39*reveal);
+ const preferred=wide*(1-.08*follow-.30*reveal);
  return {x,y,z,pitch,halfH:Math.max(fit,Math.min(wide,preferred),1.25)};
 }
 export function requiredDiceHalfHeight(points:readonly DiceCameraPoint[],pose:Pick<DiceCameraPose,'x'|'y'|'z'|'pitch'>,aspect:number){
