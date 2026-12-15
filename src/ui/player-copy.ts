@@ -413,7 +413,7 @@ export const RULE_COPY=[
 export const PAWN_COPY:Readonly<Record<PawnId,string>>={
   "P01": "Hai 13 lanci a ogni Giro: un tentativo in più rispetto alla maggior parte dei Viandanti.",
   "P02": "Inizi con un dado modificato. Una volta per Giro puoi capovolgere gratuitamente un dado appena lanciato.",
-  "P03": "Hai solo 10 lanci per Giro, ma puoi equipaggiare 6 Piume. Fallire un contratto non azzera il punteggio del turno.",
+  "P03": "Hai 12 lanci per Giro e puoi equipaggiare 6 Piume. Fallire un contratto non azzera il punteggio del turno.",
   "P04": "Inizi con 3 Sigilli diversi e paghi i Sigilli il 25% in meno (prezzo arrotondato per difetto, minimo 1 Ducato).",
   "P05": "Anche la casella 35 ti fa rinascere. Ogni resurrezione moltiplica per 1,15 i lanci futuri, per tutta la partita.",
   "P06": "Inizi con 2 dadi di Vetro e puoi tenere 3 Talismani. Ricevi un Talismano gratis dopo i Giri 4, 6 e 7, se hai spazio."

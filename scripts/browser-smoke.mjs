@@ -69,6 +69,8 @@ try{
   await page.locator('[data-action="inspect-pawn:P02"]').click();assert.ok(await page.locator('[data-action="pawn:P02"]').isDisabled());
   assert.match(await page.locator('.pawn-role').textContent(),/Manipolatore/);
   await page.locator('.pawn-strategy summary').click();assert.match(await page.locator('.pawn-strategy').textContent(),/capovolgimento/);await page.locator('.pawn-strategy summary').click();
+  await page.locator('[data-action="inspect-pawn:P03"]').click();
+  assert.match(await page.locator('.pawn-resource-line').textContent(),/12 lanci6 Piume/);
   await page.locator('[data-action="inspect-pawn:P01"]').click();
   const panel=await page.locator('.pawn-panel').boundingBox(),play=await page.locator('.pawn-play').boundingBox();
   assert.ok(panel&&play&&play.y+play.height<=height+1,'pawn controls clipped');

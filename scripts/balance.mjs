@@ -85,9 +85,9 @@ function prep(r){
   if(valid&&!r.prepBonus?.used?.includes(id))r=useTalisman(r,id);
  }return r;
 }
-function applyStartingTurns(r,config){const bonus=config.galeottoTurnsBonus??0;if(!Number.isInteger(bonus)||bonus<0||bonus>2)throw Error('invalid experiment bonus');return bonus&&pawnOf(r)==='P03'&&!r.challengeId?{...r,turns:r.turns+bonus}:r;}
+function applyStartingTurns(r,config){const bonus=config.galeottoTurnsBonus??0;if(!Number.isInteger(bonus)||bonus<0||bonus>2||(bonus&&r.pawnVersion))throw Error('invalid experiment bonus');return bonus&&pawnOf(r)==='P03'&&!r.challengeId?{...r,turns:r.turns+bonus}:r;}
 export function play(seed,policy,config={}){
- let r=withCurve(config.challenge?startChallenge(seed,config.challenge):newRun(seed,config.pawn??'P01',config.ascension??0,curveName==='released'?'gradual':'legacy',config.marketVersion)),commands=0,rolls=0,selected=0;
+ let r=withCurve(config.challenge?startChallenge(seed,config.challenge):newRun(seed,config.pawn??'P01',config.ascension??0,curveName==='released'?'gradual':'legacy',config.marketVersion,config.pawnVersion)),commands=0,rolls=0,selected=0;
  r=applyStartingTurns(r,config);
  const telemetry=config.telemetry?newTelemetry():null;
  const roundStats=[],equipped=new Set(r.feathers),bosses=[];

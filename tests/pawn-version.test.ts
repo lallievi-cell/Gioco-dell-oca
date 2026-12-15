@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {newRun,nextRound,runTurns,startChallenge,startDaily} from '../src/engine/run.ts';
+import {PAWNS,featherSlots} from '../src/engine/pawns.ts';
+import {stock} from '../src/engine/shop.ts';
+import {encode,decode} from '../src/persist/save.ts';
+import {pawnGuide} from '../src/ui/pawn-guide.ts';
+test('only versioned Galeotto receives two additional turns, at all ascensions',()=>{for(const p of PAWNS)for(let l=0;l<=10;l++){const a=newRun('v',p.id,l),b=newRun('v',p.id,l,'gradual','guided-v1','galeotto-v1');assert.equal(b.turns-a.turns,p.id==='P03'?2:0);assert.equal(runTurns(b),b.turns);assert.equal(pawnGuide(p.id,l,'galeotto-v1').turns,b.turns);assert.deepEqual(a.rng,b.rng);assert.deepEqual(a.bag,b.bag);}assert.equal(featherSlots('P03'),6);});
+test('existing saves, future rounds and endless retain their original pawn version',()=>{for(const version of [undefined,'galeotto-v1'] as const){const r=newRun('legacy','P03',3,'gradual','guided-v1',version),saved=decode(encode({...r,phase:'roundWon',turns:1,shop:stock(r.rng.shop,[],[]).shop}));assert.equal(saved.turns,1);assert.equal(nextRound(saved).turns,version?11:9);assert.equal(runTurns({...saved,mode:'endless'}),version?11:9);assert.equal(runTurns({...saved,mode:'daily'}),9);assert.equal(runTurns({...saved,mode:'challenge',challengeId:'C08'}),9);}});
+test('daily and challenge creation retain legacy rules',()=>{assert.equal(startChallenge('v','C08').turns,10);assert.equal(startChallenge('v','C08').pawnVersion,undefined);assert.equal(startDaily('v','2026-12-15').pawnVersion,undefined);});

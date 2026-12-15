@@ -8,9 +8,11 @@ const policies=[
  {name:'current10',pawn:'P03'},
  {name:'contracts10',pawn:'P03',galeottoAware:true},
  {name:'contracts11',pawn:'P03',galeottoAware:true,galeottoTurnsBonus:1},
- {name:'contracts12',pawn:'P03',galeottoAware:true,galeottoTurnsBonus:2}
+ {name:'contracts12',pawn:'P03',galeottoAware:true,galeottoTurnsBonus:2},
+ {name:'released12',pawn:'P03',galeottoAware:true,pawnVersion:'galeotto-v1'},
+ {name:'released12ordinary',pawn:'P03',pawnVersion:'galeotto-v1'}
 ];
-const report={version:JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version,n,seedPrefix,limitations:['Only simulation starting turns change; live pawn unchanged.','Prison choice prefers contract for Galeotto, reflected in both preview and execution.','No claim of optimal play; common shop and selection heuristics.','Compare paired seeds to current10 and referenceClassic.'],policies:{}};
+const report={version:JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version,n,seedPrefix,limitations:['Compare simulated 12-turn configuration with the identical versioned live engine and with ordinary prison decisions.','Prison choice prefers contract for Galeotto, reflected in both preview and execution.','No claim of optimal play; common shop and selection heuristics.','Compare paired seeds to current10 and referenceClassic.'],policies:{}};
 const outcomes={};let errors=0;
 for(const {name,...config} of policies){
  let wins=0,valid=0,prisonContracts=0,prisonBails=0,attempted=0,succeeded=0,rolls=0,spend=0;
@@ -22,4 +24,4 @@ for(const {name,...config} of policies){
  outcomes[name]=samples;const result={wins,valid,n,cleared,pairedClassic:name==='referenceClassic'?null:pairedWins(outcomes.referenceClassic,samples),pairedCurrent:outcomes.current10&&name!=='current10'?pairedWins(outcomes.current10,samples):null,prisonContracts,prisonBails,attempted,succeeded,rolls,spend,examples};
  report.policies[name]=result;console.log('GALEOTTO '+JSON.stringify({name,...result}));
 }
-mkdirSync('reports',{recursive:true});writeFileSync('reports/galeotto-audit.json',JSON.stringify(report,null,2));if(errors)process.exitCode=1;
+mkdirSync('reports',{recursive:true});writeFileSync('reports/galeotto-audit.json',JSON.stringify(report,null,2));if(errors||JSON.stringify(outcomes.contracts12)!==JSON.stringify(outcomes.released12))process.exitCode=1;

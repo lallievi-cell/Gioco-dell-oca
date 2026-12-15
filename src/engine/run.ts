@@ -12,7 +12,7 @@ import type {ChallengeId,Mode} from './modes.ts';
 import {schedule,roundBlows} from './rules.ts';
 import {validateAscension,priceAt,sealPriceAt,turnsAt,blowsAt,slotsAt} from './ascension.ts';
 import {pawn,baseTurns,featherSlots,talismanSlots,sealPrice,emptyMetrics} from './pawns.ts';
-import type {PawnId,Metrics} from './pawns.ts';
+import type {PawnId,Metrics,PawnVersion} from './pawns.ts';
 import type {Shop} from './shop.ts';
 import {roundTarget,reward} from './score.ts';
 import type {BalanceVersion} from './score.ts';
@@ -22,13 +22,13 @@ import type {TurnInput,TurnResult,TurnPending,RollFace,Contract,LandEcho} from '
 type Rule=NonNullable<TurnInput['rule']>;
 export type PrepBonus=NonNullable<TurnInput['talismanBonus']>&Readonly<{lock?:{id:string;index:number};used?:readonly TalismanId[];blew?:boolean}>;
 type Pending=Readonly<{adjusted?:boolean;input:TurnInput;choices:readonly string[];unresolved:readonly string[]}>;
-export type Run=Readonly<{seed:string;phase:'prep'|'adjust'|'choice'|'roundWon'|'won'|'lost';round:number;position:number;score:bigint;target:bigint;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;previousMovement:number|null;rule:Rule;bag:Bag;rng:Streams;completed:readonly bigint[];pending:Pending|null;choice:TurnPending['choice']|null;last:TurnResult|null;feathers:readonly FeatherId[];retired:readonly FeatherId[];seals:Seals;shop:Shop|null;blows:number;counters?:Readonly<Partial<Record<FeatherId,number>>>;usedMeridians?:readonly number[];previousEcho?:LandEcho;talismans?:readonly TalismanId[];prepBonus?:PrepBonus;pawn?:PawnId;metrics?:Metrics;baroUsed?:boolean;runResets?:number;ruleSchedule?:readonly Rule[];rollNumber?:number;ascension?:number;extraPrison?:number;mode?:Mode;challengeId?:ChallengeId;dailyDate?:string;extraGeese?:readonly number[];extraMazes?:readonly number[];baroCount?:number;forgeCount?:number;balanceVersion?:BalanceVersion;marketVersion?:'guided-v1'}>;
+export type Run=Readonly<{seed:string;phase:'prep'|'adjust'|'choice'|'roundWon'|'won'|'lost';round:number;position:number;score:bigint;target:bigint;turns:number;coins:number;roundBonus:number;resets:number;contract:Contract|null;previousMovement:number|null;rule:Rule;bag:Bag;rng:Streams;completed:readonly bigint[];pending:Pending|null;choice:TurnPending['choice']|null;last:TurnResult|null;feathers:readonly FeatherId[];retired:readonly FeatherId[];seals:Seals;shop:Shop|null;blows:number;counters?:Readonly<Partial<Record<FeatherId,number>>>;usedMeridians?:readonly number[];previousEcho?:LandEcho;talismans?:readonly TalismanId[];prepBonus?:PrepBonus;pawn?:PawnId;metrics?:Metrics;baroUsed?:boolean;runResets?:number;ruleSchedule?:readonly Rule[];rollNumber?:number;ascension?:number;extraPrison?:number;mode?:Mode;challengeId?:ChallengeId;dailyDate?:string;extraGeese?:readonly number[];extraMazes?:readonly number[];baroCount?:number;forgeCount?:number;balanceVersion?:BalanceVersion;marketVersion?:'guided-v1';pawnVersion?:PawnVersion}>;
 export const trayCapacity=(run:Run)=>run.feathers.includes('F020')?4:3;
 export const selectionLimit=(run:Run)=>run.challengeId==='C05'?1:run.rule==='heavy'||run.challengeId==='C06'?2:run.feathers.includes('F020')?3:2;
 export const requiredDice=(run:Run)=>run.rule==='heavy'||run.challengeId==='C06'?2:0;
 export const maxRounds=(run:Run)=>run.mode==='endless'?1000:run.challengeId?challenge(run.challengeId).rounds:8;
 export const baroAvailable=(run:Run)=>pawnOf(run)==='P02'&&(run.baroCount??(run.baroUsed?1:0))<(run.challengeId==='C04'?2:1);
-export const runTurns=(run:Run)=>run.challengeId==='C03'?7:run.challengeId==='C05'?18:run.challengeId==='C09'?8:run.challengeId==='C14'?15:turnsAt(pawnOf(run),levelOf(run));
+export const runTurns=(run:Run)=>run.challengeId==='C03'?7:run.challengeId==='C05'?18:run.challengeId==='C09'?8:run.challengeId==='C14'?15:turnsAt(pawnOf(run),levelOf(run),(!run.mode||run.mode==='classic'||run.mode==='endless')&&!run.challengeId?run.pawnVersion:undefined);
 export const upcomingRule=(run:Run)=>run.round>=8&&run.mode==='endless'?endlessRule(run.seed,run.round+1):(run.ruleSchedule??schedule(run.seed))[run.round]??'none';
 export const pawnOf=(run:Run)=>run.pawn??'P01';
 export const levelOf=(run:Run)=>run.ascension??0;
@@ -36,7 +36,7 @@ export const merchandisePrice=(run:Run,base:number)=>priceAt(base,levelOf(run))+
 export const sealCost=(run:Run,base:number)=>sealPriceAt(pawnOf(run),base+(run.challengeId==='C11'?2:0),levelOf(run));
 export const talismanCapacity=(run:Run)=>slotsAt(pawnOf(run),levelOf(run));
 export const standardCell=(run:Run,p:number)=>Number.isInteger(p)&&p>=1&&p<=62&&tileAt(p).kind==='standard'&&!(pawnOf(run)==='P05'&&p===35)&&run.extraPrison!==p&&!run.extraGeese?.includes(p)&&!run.extraMazes?.includes(p);
-export function newRun(seed:string,pawnId:PawnId='P01',ascension=0,balanceVersion:BalanceVersion='gradual',marketVersion?:'guided-v1'):Run {
+export function newRun(seed:string,pawnId:PawnId='P01',ascension=0,balanceVersion:BalanceVersion='gradual',marketVersion?:'guided-v1',pawnVersion?:PawnVersion):Run {
   pawn(pawnId);validateAscension(ascension);
   let rng=createStreams(seed);const start=startingBag(rng.bag);
   const dice={...start.bag.dice},seals:Record<number,SealId>={};
@@ -49,7 +49,7 @@ export function newRun(seed:string,pawnId:PawnId='P01',ascension=0,balanceVersio
     for(let i=0;i<3;i++){const a=bounded(rng.setup,cells.length),b=bounded(a.state,pool.length);rng={...rng,setup:b.state};seals[cells.splice(a.value,1)[0]]=pool.splice(b.value,1)[0];}
   }
   const d=draw({...start.bag,dice},start.state);
-  return {seed,ascension,balanceVersion,...(marketVersion?{marketVersion}:{}),...(extraPrison===undefined?{}:{extraPrison}),ruleSchedule:schedule(seed),rollNumber:0,pawn:pawnId,metrics:emptyMetrics(),baroUsed:false,runResets:0,phase:'prep',round:1,position:0,score:0n,target:roundTarget(1,ascension,false,balanceVersion),turns:turnsAt(pawnId,ascension),coins:4,roundBonus:0,resets:0,contract:null,previousMovement:null,rule:'none',bag:d.bag,rng:{...rng,bag:d.state},completed:[],pending:null,choice:null,last:null,feathers:[],retired:[],seals,shop:null,blows:blowsAt('none',ascension),counters:{},usedMeridians:[],previousEcho:{bonusP:0,effects:[]}};
+  return {seed,ascension,balanceVersion,...(marketVersion?{marketVersion}:{}),...(pawnVersion?{pawnVersion}:{}),...(extraPrison===undefined?{}:{extraPrison}),ruleSchedule:schedule(seed),rollNumber:0,pawn:pawnId,metrics:emptyMetrics(),baroUsed:false,runResets:0,phase:'prep',round:1,position:0,score:0n,target:roundTarget(1,ascension,false,balanceVersion),turns:turnsAt(pawnId,ascension,pawnVersion),coins:4,roundBonus:0,resets:0,contract:null,previousMovement:null,rule:'none',bag:d.bag,rng:{...rng,bag:d.state},completed:[],pending:null,choice:null,last:null,feathers:[],retired:[],seals,shop:null,blows:blowsAt('none',ascension),counters:{},usedMeridians:[],previousEcho:{bonusP:0,effects:[]}};
 }
 /** Shared pure construction for committed rolls and public forecasts. No RNG. */
 export function rollFaceAt(run:Run,id:string,index:number):RollFace{
