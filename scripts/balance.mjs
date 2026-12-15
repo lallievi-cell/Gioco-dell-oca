@@ -64,7 +64,7 @@ function shop(r,telemetry,config={}){
   const id=ids.find(x=>r.coins>=merchandisePrice(r,feather(x).price)+(config.featherReserve?.(r,x)??0));if(!id)break;r=buyFeather(r,id);
  }
  const sid=[...r.shop.seals].sort((a,b)=>sealPriority.indexOf(a)-sealPriority.indexOf(b)).find(x=>r.coins>=sealCost(r,seal(x).price)+3);
- if(sid){const cell=BOARD.filter(t=>standardCell(r,t.position)&&!r.seals[t.position]).sort((a,b)=>Math.abs(a.position-24)-Math.abs(b.position-24))[0];if(cell)r=buySeal(r,sid,cell.position);}
+ if(sid){const cells=BOARD.filter(t=>standardCell(r,t.position)&&!r.seals[t.position]).sort((a,b)=>Math.abs(a.position-24)-Math.abs(b.position-24));const cell=config.chooseSealCell?config.chooseSealCell(r,sid,cells):cells[0];if(cell){if(!cells.includes(cell))throw Error('invalid simulated seal cell');config.observeSeal?.(r,sid,cell.position);r=buySeal(r,sid,cell.position);}}
  const tid=(r.shop.talismans??[]).find(id=>talPriority.includes(id)&&r.coins>=merchandisePrice(r,talisman(id).price));
  if(tid&&(r.talismans??[]).length<talismanCapacity(r))r=buyTalisman(r,tid);
  if(!r.shop.forged&&(!config.faithful||r.challengeId!=='C13'||!(r.forgeCount??0))&&r.coins>=merchandisePrice(r,5)+4){

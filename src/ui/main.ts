@@ -21,6 +21,7 @@ import {forecastChoices} from '../engine/choice-forecast.ts';
 import {choiceCopy,CHOICE_LABELS,gardenCopy} from './choice-copy.ts';
 import {buildGuide,featherFamily} from './build-guide.ts';
 import {forgeComparison} from './forge-guide.ts';
+import {sealPlacement,suppressedNext,logicalKind} from './seal-guide.ts';
 import {displayedPosition,encounterJourney} from './encounter-journey.ts';
 import {contractOdds,contractRelief,waiveImpossibleContract} from '../engine/contracts.ts';
 import {feather,seal,talisman} from '../engine/content.ts';
@@ -54,7 +55,7 @@ function setBoardCamera(wrap:HTMLElement,svg:SVGSVGElement,x:number,y:number){
 function refreshBoardCamera(){const wrap=app.querySelector<HTMLElement>('.board-wrap'),svg=wrap?.querySelector<SVGSVGElement>('svg.board');if(!wrap||!svg)return;const pos=svg.getAttribute('data-current-position')??'0',anchor=svg.querySelector('[data-anchor="'+pos+'"]');if(anchor)setBoardCamera(wrap,svg,Number(anchor.getAttribute('data-x')),Number(anchor.getAttribute('data-y')));}
 window.addEventListener('resize',()=>{if(!motionBusy)refreshBoardCamera();});
 let restoreThrowCamera=false;
-function syncBoard(retainInfo=false){refreshBoardCamera();const wrap=app.querySelector<HTMLElement>('.board-wrap'),svg=wrap?.querySelector<SVGSVGElement>('svg.board');if(!wrap||!svg){gpu?.detach();return;}if((!threeMode&&(tutorial?.run??run)?.phase==='adjust')||new URLSearchParams(location.search).get('renderer')==='svg'){gpu?.detach();wrap.dataset.renderer='svg';return;}if(gpu){const stage=throwOpen?'grip':(tutorial?.run??run)?.phase==='adjust'?'roll':restoreThrowCamera?'prep':null;restoreThrowCamera=false;if(threeMode&&'reattachForModal' in gpu&&stage&&gpu.reattachForModal(wrap,svg,stage))return;if(threeMode&&!stage&&retainInfo&&'reattachForReading' in gpu&&gpu.reattachForReading(wrap,svg))return;void gpu.sync(wrap,svg);return;}gpuLoad??=threeMode?import('./three-board.js?v=0471'):import('./pixi-scene.js');void gpuLoad.then(m=>{gpu=m;if(wrap.isConnected&&svg.isConnected)void m.sync(wrap,svg);}).catch(()=>{wrap.dataset.renderer='svg';});}
+function syncBoard(retainInfo=false){refreshBoardCamera();const wrap=app.querySelector<HTMLElement>('.board-wrap'),svg=wrap?.querySelector<SVGSVGElement>('svg.board');if(!wrap||!svg){gpu?.detach();return;}if((!threeMode&&(tutorial?.run??run)?.phase==='adjust')||new URLSearchParams(location.search).get('renderer')==='svg'){gpu?.detach();wrap.dataset.renderer='svg';return;}if(gpu){const stage=throwOpen?'grip':(tutorial?.run??run)?.phase==='adjust'?'roll':restoreThrowCamera?'prep':null;restoreThrowCamera=false;if(threeMode&&'reattachForModal' in gpu&&stage&&gpu.reattachForModal(wrap,svg,stage))return;if(threeMode&&!stage&&retainInfo&&'reattachForReading' in gpu&&gpu.reattachForReading(wrap,svg))return;void gpu.sync(wrap,svg);return;}gpuLoad??=threeMode?import('./three-board.js?v=0472'):import('./pixi-scene.js');void gpuLoad.then(m=>{gpu=m;if(wrap.isConnected&&svg.isConnected)void m.sync(wrap,svg);}).catch(()=>{wrap.dataset.renderer='svg';});}
 let audioPrefs:AudioPrefs=DEFAULT_AUDIO,audioOpen=false;
 try{audioPrefs=readAudio(localStorage);}catch{}
 const soundscape=new Soundscape(audioPrefs);
@@ -115,7 +116,7 @@ function showDiceScene(){
  if(new URLSearchParams(location.search).get('dice')==='flat'){transfer?.scene.dispose();host.dataset.diceRenderer='fallback';finish();return;}
  diceTimeout=window.setTimeout(()=>{if(stamp!==diceEpoch)return;host.dataset.diceError='Animation timeout';if(diceScene){try{diceScene.skip();if(host.dataset.diceSettled==='true')return;}catch{}}host.dataset.diceRenderer='fallback';diceScene?.dispose();diceScene=null;finish();},9000);
  if(transfer){diceScene=transfer.scene;try{if(diceScene.launch(data,gesture,animate,finish,impact)){host.dataset.continuousThrow='true';return;}}catch(e){console.warn('Continuous launch fallback',e);}diceScene.dispose();diceScene=null;delete host.dataset.diceRenderer;}
- void import('./dice-scene.js?v=0471').then(m=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback')return;diceScene=m.mountDice(host,data,animate,finish,impact,gesture);}).catch(e=>{host.dataset.diceError=String(e);console.warn('Dice import fallback',e);host.dataset.diceRenderer='fallback';finish();});
+ void import('./dice-scene.js?v=0472').then(m=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback')return;diceScene=m.mountDice(host,data,animate,finish,impact,gesture);}).catch(e=>{host.dataset.diceError=String(e);console.warn('Dice import fallback',e);host.dataset.diceRenderer='fallback';finish();});
 }
 let inspectCell:number|null=null,oddsOpen=false,nextRuleOpen=false,diceGuideOpen=false,contractOpen=false;
 // Optional art manifests must never leave the startup screen waiting indefinitely.
@@ -476,15 +477,19 @@ function featherModal(r:Run,id:FeatherId){
 function modal(title:string,html:string){return '<div class="modal"><section class="panel" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><h2>'+esc(title)+'</h2>'+html+'</section></div>';}
 function helpModal(){return modal('Come si gioca','<div class="plain-help"><h3>1. Raggiungi il Giardino</h3><p>Ottieni i punti richiesti e arriva alla casella 63 prima di finire i lanci. Se non hai abbastanza punti, il cancello ti respinge.</p><h3>2. Lancia e fai punti</h3><p>Un dado da solo dà +2 al moltiplicatore. Due numeri uguali danno +3. Fermarti su un’Oca ripete il movimento e aumenta il moltiplicatore.</p><div class="score-example"><strong>100 punti base × 3 = 300 punti</strong><small>I punti base arrivano dal percorso, dalla casella finale e dai bonus. Il moltiplicatore li rende più preziosi. +2 e ×2 non sono la stessa cosa!</small></div><h3>3. Diventa più forte</h3><p>Le Piume danno bonus a ogni lancio in cui si verifica la loro condizione. I Sigilli modificano le caselle. I Talismani si usano una volta sola. Nella Forgia puoi modificare i dadi.</p><p class="mini">Le caselle illuminate mostrano dove puoi arrivare con il primo movimento, prima dei salti e dei rimbalzi.</p></div>'+btn('Guida ai dadi','dice-guide')+btn('Tutorial interattivo','tutorial-start')+btn('Suono e musica','audio-settings')+btn('Torna al gioco','help',false,'primary'));}
 function sealImage(id:SealId,cls:string){return sealArt.has(id)?'<img class="'+cls+'" src="./assets/seals/'+id+'.webp" alt="" draggable="false">':'<span class="'+cls+' seal-fallback" aria-hidden="true">◆</span>';}
+function sealPlacementView(r:Run,id:SealId,p:number){
+ const g=sealPlacement(r,id,p);if(!g)return '';
+ return '<div class="seal-placement-title"><strong>Casella '+g.position+' · '+esc(g.label)+'</strong><span>Saldo dopo: '+(g.balance===null?'insufficiente':g.balance+' Ducati')+'</span></div>'+(g.nextWax?'<p class="seal-wax-warning">Prossimo Giro: Ceralacca nera disattiva i Sigilli pari (salvo eccezioni).</p>':'')+'<p>'+esc(g.trigger)+'</p>'+(g.specific?'<p>'+esc(g.specific)+'</p>':'')+(g.nearby.length?'<p>Sigilli vicini sul percorso: '+g.nearby.map(n=>n.position+' · '+esc(n.name)).join(', ')+'</p>':'')+(g.related.length?'<p>Piume pertinenti: '+g.related.map(esc).join(', ')+'</p>':'');
+}
 function sealInstaller(r:Run,id:SealId,targetOptions:string){
  const cells=BOARD.filter(t=>standardCell(r,t.position)&&!r.seals[t.position]);
  const initial=cells[0]?.position;
  const map=BOARD.map(t=>{
   const visual=r.challengeId==='C02'?BOARD[63-t.position]:t;
   const valid=standardCell(r,t.position)&&!r.seals[t.position],selected=t.position===initial;
-  return '<button class="seal-map-cell '+(valid?'eligible':'unavailable')+(selected?' chosen':'')+'" style="grid-column:'+(visual.x+1)+';grid-row:'+(visual.y+1)+'" data-action="seal-cell:'+t.position+'" aria-label="Casella '+t.position+(valid?' · '+signNames[t.sign!]:' non disponibile')+'" aria-pressed="'+selected+'" '+(valid?'':'disabled')+'>'+t.position+'</button>';
+  return '<button class="seal-map-cell '+(valid?'eligible':'unavailable')+(valid&&suppressedNext(r,t.position)?' wax-next':'')+(r.seals[t.position]?' engraved':'')+(selected?' chosen':'')+'" style="grid-column:'+(visual.x+1)+';grid-row:'+(visual.y+1)+'" data-action="seal-cell:'+t.position+'" aria-label="Casella '+t.position+(valid?' · '+esc(logicalKind(r,t.position))+(suppressedNext(r,t.position)?' · inattivo nel prossimo Giro':''):' non disponibile')+'" aria-pressed="'+selected+'" '+(valid?'':'disabled')+'>'+t.position+(r.seals[t.position]?'<span class="seal-map-mark" aria-hidden="true">◆</span>':'')+'</button>';
  }).join('');
- return '<div class="modal"><section class="panel seal-install" role="dialog" aria-modal="true" aria-label="Installa '+esc(seal(id).name)+'"><div class="seal-install-head">'+sealImage(id,'seal-install-art')+'<div><h2>'+esc(seal(id).name)+'</h2><p>'+esc(sealDescription(id))+'</p></div></div><p class="mini">Scegli una casella libera del percorso. Le caselle speciali e quelle già incise non sono disponibili.</p><div class="seal-map" aria-label="Mappa di installazione">'+map+'</div><label class="mini" for="seal-target">Casella selezionata</label><select id="seal-target" aria-label="Casella">'+targetOptions+'</select><div class="seal-install-actions">'+btn('Annulla','cancel-seal')+btn('Installa · '+sealCost(r,seal(id).price),'confirm-seal',!cells.length||r.coins<sealCost(r,seal(id).price),'primary')+'</div></section></div>';
+ return '<div class="modal"><section class="panel seal-install" role="dialog" aria-modal="true" aria-label="Installa '+esc(seal(id).name)+'"><div class="seal-install-head">'+sealImage(id,'seal-install-art')+'<div><h2>'+esc(seal(id).name)+'</h2><p>'+esc(sealDescription(id))+'</p></div></div><p class="mini">Scegli una casella libera. ◆ = Sigillo installato'+(upcomingRule(r)==='blackWax'?' · tratteggio = inattivo nel prossimo Giro':'')+'.</p><div class="seal-map" aria-label="Mappa di installazione">'+map+'</div><label class="mini" for="seal-target">Casella selezionata</label><select id="seal-target" aria-label="Casella">'+targetOptions+'</select><div class="seal-placement" aria-live="polite">'+(initial?sealPlacementView(r,id,initial):'')+'</div><div class="seal-install-actions">'+btn('Annulla','cancel-seal')+btn('Installa · '+sealCost(r,seal(id).price),'confirm-seal',!cells.length||r.coins<sealCost(r,seal(id).price),'primary')+'</div></section></div>';
 }
 function bindForgePreview(){
  const host=app.querySelector<HTMLElement>('.forge-3d-stage');if(!host||!run||run.phase!=='roundWon'||!run.shop||showHome||shopTab!=='forge')return;
@@ -492,7 +497,7 @@ function bindForgePreview(){
  const stamp=diceEpoch,index=forgeMode==='face'?forgeIndex:0,faces=[...die.faces];if(forgeMode==='face')faces[index]=run.shop.faceOffers[forgeOffer];
  const material=forgeMode==='material'?run.shop.materialOffers[forgeMat]:die.material;
  const data=[{id,faces,index,material}];
- void import('./dice-scene.js?v=0471').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
+ void import('./dice-scene.js?v=0472').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
 }
 function forgeGuideView(r:Run,id:string,change:Parameters<typeof forgeComparison>[2],label:string){
  const g=forgeComparison(r,id,change);if(!g)return '';
@@ -625,7 +630,7 @@ function bindThrowPad(){
  const stamp=diceEpoch,data=ids.map(id=>({id,faces:active.bag.dice[id].faces,index:0,material:active.bag.dice[id].material}));
  const label=pad.querySelector<HTMLElement>('.throw-label')!;
  let pointer=-1,samples:SwipeSample[]=[],travel=0,held:HoldInput|null=null;
- void import('./dice-scene.js?v=0471').then(m=>{if(stamp===diceEpoch&&host.isConnected){diceScene=m.mountDice(host,data,false,()=>{},()=>{},undefined,true);if(held)diceScene.hold(held);}}).catch(()=>{});
+ void import('./dice-scene.js?v=0472').then(m=>{if(stamp===diceEpoch&&host.isConnected){diceScene=m.mountDice(host,data,false,()=>{},()=>{},undefined,true);if(held)diceScene.hold(held);}}).catch(()=>{});
  const update=(e:PointerEvent)=>{
   const last=samples.at(-1),at=e.timeStamp;if(last)travel+=Math.hypot(e.clientX-last.x,e.clientY-last.y);
   samples.push({x:e.clientX,y:e.clientY,at});while(samples.length>3&&(at-samples[0].at>1000||samples.length>64))samples.shift();
@@ -781,10 +786,10 @@ function stageScreenTransition(before:ScreenSnapshot){
 function render(){
  if(chapterSkip)chapterSkip();const previousScreen=screenSnapshot();clearDiceScene();const theme=audioTheme();soundscape.setTheme(theme);app.dataset.audioTheme=theme;
  if(tutorial||tutorialFinished){app.innerHTML=tutorialView();if(throwOpen)app.querySelector('.shell')?.insertAdjacentHTML('beforeend',throwDialog());syncBoard();showDiceScene();bindThrowPad();return;}
- let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.47.1</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
+ let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.47.2</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
  if(error)body+='<div class="error" role="alert">'+esc(error)+'</div>';
  if(showHome||!run){
-  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.47.1</span></footer></section>';
+  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.47.2</span></footer></section>';
  }else{
   const r=run;if(r.phase!=='won'&&r.phase!=='lost')body+='<div class="mini pawn-run-label">'+(portraitIds.has(pawnOf(r))?portrait(pawnOf(r),'pawn-hud'):'')+esc(pawn(pawnOf(r)).name)+' · '+(r.mode==='daily'?'Giornaliera locale, non classificata':r.mode==='challenge'?'Sfida '+r.challengeId:r.mode==='endless'?'Endless':'Piumaggio '+levelOf(r))+'</div>'+stats(r)+feathers(r);
   if(r.phase==='roundWon')body+=shopView(r);
@@ -848,6 +853,7 @@ app.addEventListener('change',e=>{
   const chosen=cell.dataset.action==='seal-cell:'+target.value;
   cell.classList.toggle('chosen',chosen);cell.setAttribute('aria-pressed',String(chosen));
  });
+ const details=app.querySelector('.seal-placement');if(details&&run&&sealPick)details.innerHTML=sealPlacementView(run,sealPick,Number(target.value));
 });
 app.addEventListener('click',e=>{
  const origin=e.target as Element;

@@ -1,0 +1,27 @@
+name: Seal placement audit
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/seal-audit.mjs'
+      - 'scripts/balance.mjs'
+      - 'src/engine/**'
+      - '.github/workflows/seal-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  simulation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node --experimental-strip-types scripts/seal-audit.mjs 200
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seal-audit
+          path: reports/seal-audit.json

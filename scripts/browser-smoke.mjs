@@ -250,6 +250,11 @@ try{
   await page.locator('[data-action="seal-cell:3"]').click();
   assert.equal(await page.locator('#seal-target').inputValue(),'3');
   assert.equal(await page.locator('.seal-map-cell.chosen').getAttribute('data-action'),'seal-cell:3');
+  assert.match(await page.locator('.seal-placement').textContent(),/Casella 3/);
+  assert.match(await page.locator('.seal-placement').textContent(),/Saldo dopo: 93 Ducati/);
+  await page.locator('#seal-target').selectOption('4');
+  assert.match(await page.locator('.seal-placement').textContent(),/Casella 4/);
+  await page.locator('[data-action="seal-cell:3"]').click();
   await page.screenshot({path:'reports/screenshots/seal-install-'+width+'x'+height+'.png'});
   await page.locator('[data-action="confirm-seal"]').click();
   const sealSaved=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');const r=load(localStorage);return {coins:r.coins,seal:r.seals[3]};});
