@@ -1,3 +1,4 @@
+import {DAWN_BINDING,dawnMarginalia,dawnCoverDetail,solarSeal} from './dawn-folio.ts';
 import {DAWN_CROWNS} from './dawn-botany.ts';
 import {DAWN_COURT,dawnGroundWeights,dawnCourtSegments} from './dawn-ground.ts';
 import {DAWN_GATE,dawnArchStones,dawnRosetteRays} from './dawn-architecture.ts';
@@ -895,7 +896,7 @@ function codexPaper(art:BoardArt,round:number,points:readonly {x:number;y:number
  x.font='600 14px Georgia';x.fillText('CAPITOLO '+roman+'   ·   '+String(round*2).padStart(2,'0'),w*.75,h-33);
  // Repeating narrow illuminated marginal motifs: botanical, lunar, or solar.
  x.strokeStyle=gold;x.fillStyle=ink;x.lineWidth=1;
- for(let side of [0,1])for(let i=0;i<12;i++){
+ if(round===1)dawnMarginalia(x,w,h);else for(let side of [0,1])for(let i=0;i<12;i++){
   const px=side?w-26:26,py=90+i*59;x.save();x.translate(px,py);x.rotate(side?Math.PI/2:-Math.PI/2);
   engraveChapter(x,identity.motif);x.restore();
  }
@@ -911,12 +912,12 @@ function bindingTexture(kind:'leather'|'edges'){
 function setBookShadowBounds(opening=false){
  if(!shadowKey)return;const p=shadowKey.position;Object.assign(shadowKey.shadow.camera,bookShadowFrame([p.x,p.y,p.z],opening));shadowKey.shadow.camera.updateProjectionMatrix();if(renderer)renderer.shadowMap.needsUpdate=true;
 }
-function presentation(root:T.Group,art:BoardArt,brass:T.Material,wood:T.Material,light:ChapterLighting,surface:AtelierSurface){
+function presentation(root:T.Group,art:BoardArt,brass:T.Material,wood:T.Material,light:ChapterLighting,surface:AtelierSurface,round:number){
  const table=new T.MeshStandardMaterial({color:new T.Color(art.sky).lerp(new T.Color(light.tableTint),.18).multiplyScalar(.36),roughness:.96});
  const floor=mesh(new T.PlaneGeometry(120,120),table,0,-.91,0);floor.rotation.x=-Math.PI/2;floor.castShadow=false;root.add(floor);
  const c=document.createElement('canvas');c.width=c.height=256;const ctx=c.getContext('2d')!,grad=ctx.createRadialGradient(128,128,26,128,128,126);grad.addColorStop(0,'#00000066');grad.addColorStop(.64,'#00000033');grad.addColorStop(1,'#00000000');ctx.fillStyle=grad;ctx.fillRect(0,0,256,256);
  const shadow=mesh(new T.PlaneGeometry(W*1.7,H*1.7),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false}),0,-.90,0);shadow.rotation.x=-Math.PI/2;shadow.castShadow=false;root.add(shadow);
- const leather=mat(0x243b31,.02,surface.leatherRoughness),page=mat(0xe4cfa1,0,surface.paperRoughness),pageDark=mat(0xb79b6c,0,.96),ribbon=mat(0x823c37,0,.85);leather.bumpMap=bindingTexture('leather');leather.bumpScale=surface.leatherBump;page.map=bindingTexture('edges');
+ const dawn=round===1;const leather=mat(dawn?DAWN_BINDING.leather:0x243b31,.02,surface.leatherRoughness),page=mat(dawn?DAWN_BINDING.paper:0xe4cfa1,0,surface.paperRoughness),pageDark=mat(dawn?DAWN_BINDING.edge:0xb79b6c,0,.96),ribbon=mat(dawn?DAWN_BINDING.ribbon:0x823c37,0,.85);leather.bumpMap=bindingTexture('leather');leather.bumpScale=surface.leatherBump;page.map=bindingTexture('edges');
  // Leather covers extend beyond the page edges; spine is rounded rather than a square platform.
  const book=new T.Group();
  for(const sign of [-1,1]){
@@ -925,7 +926,7 @@ function presentation(root:T.Group,art:BoardArt,brass:T.Material,wood:T.Material
   book.add(mesh(new RoundedBoxGeometry(W/2+.48,.44,H+.57,3,.09),page,cx,-.36,0));
   for(let i=0;i<9;i++){
    const y=-.54+i*.042;
-   book.add(mesh(new RoundedBoxGeometry(W/2+.47-(i%2)*.018,.012,H+.575-(i%2)*.012,1,.005),i===0?brass:pageDark,cx,y,0));
+   book.add(mesh(new RoundedBoxGeometry(W/2+.47-(i%2)*.018,.012,H+.575-(i%2)*.012,1,.005),i===0||(dawn&&i===5)?brass:pageDark,cx,y,0));
   }
   // Slim gold tooling along the leather board, visible in low oblique views.
   for(const z of [-1,1])box(book,brass,W/2+.50,.024,.036,cx,-.582,z*(H/2+.367));
@@ -1027,7 +1028,7 @@ export function awakenCodex(onDone:()=>void):(()=>void)|null{
  const owner=scene,wrap=host,stage=bookStage,world=worldStage,stamp=revision,mode=cameraMode,oldOrbit=orbit,px=cameraX,py=cameraY;
  const destination=targetCamera();let wide:T.OrthographicCamera|null=null;
  const temp=new T.Group(),hinge=new T.Group(),fixed=new T.Group();
- const leather=mat(0x243b31,.05,.80),paper=mat(0xe4cfa1,0,.91),gold=mat(0xc5a267,.78,.39);
+ const dawn=Number(source?.getAttribute('data-round'))===1;const leather=mat(dawn?DAWN_BINDING.leather:0x243b31,.05,.80),paper=mat(dawn?DAWN_BINDING.paper:0xe4cfa1,0,.91),gold=mat(0xc5a267,.78,.39);
  leather.bumpMap=bindingTexture('leather');leather.bumpScale=.035;paper.map=bindingTexture('edges');
  const half=W/2+.63,depth=H+.74;
  for(const [g,sign] of [[fixed,1],[hinge,-1]] as const){
@@ -1044,6 +1045,7 @@ export function awakenCodex(onDone:()=>void):(()=>void)|null{
  ctx.save();ctx.translate(256,364);for(let i=0;i<4;i++){ctx.rotate(Math.PI/2);ctx.beginPath();ctx.moveTo(-145,-145);ctx.bezierCurveTo(-75,-158,-100,-90,-145,-145);ctx.stroke();}
  ctx.beginPath();ctx.arc(0,0,111,0,Math.PI*2);ctx.stroke();ctx.beginPath();for(let i=0;i<=200;i++){const t=i/200,a=t*Math.PI*5,r=95*(1-t)+5,x=Math.cos(a)*r,y=Math.sin(a)*r;i?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.lineWidth=4;ctx.stroke();ctx.restore();
  ctx.textAlign='center';ctx.fillStyle='#e3c88e';ctx.font='600 44px Georgia';ctx.fillText('SPIRALE',256,140);ctx.font='600 72px Georgia';ctx.fillText('63',256,220);ctx.font='italic 25px Georgia';ctx.fillText('Il libro delle spirali',256,635);
+ if(dawn){dawnCoverDetail(ctx,512,768);ctx.save();ctx.translate(256,555);solarSeal(ctx,26);ctx.restore();wrap.dataset.dawnCover='sun-tooling-v1';}
  const coverTex=new T.CanvasTexture(c);coverTex.colorSpace=T.SRGBColorSpace;
  const face=mesh(new T.PlaneGeometry(half-.27,depth-.28),new T.MeshStandardMaterial({map:coverTex,roughness:.80,side:T.DoubleSide}),-half/2,-.662,0);face.rotation.x=Math.PI/2;face.rotateZ(Math.PI);face.castShadow=false;hinge.add(face);
  temp.add(fixed,hinge);temp.position.y=-.12;owner.add(temp);
@@ -1283,7 +1285,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   const stage=new T.Group();scene.add(stage);bookStage=stage;
   const wood=mat(art.wood,.05,finish.wood),brass=mat(art.gold,surface.metalness,surface.brassRoughness),stone=mat(art.rock,0,finish.stone),dark=mat(0x263e36),roof=mat(art.roof,.03,finish.roof),leaf=mat(art.leaf,0,.94);
   surfaceRelief(wood,'wood',art.ground);surfaceRelief(stone,'stone',art.ground);wood.bumpScale=surface.woodBump;stone.bumpScale=surface.stoneBump;brass.roughnessMap=brass.bumpMap=finishTexture('brass');brass.bumpScale=.0045;roof.roughnessMap=roof.bumpMap=finishTexture('roof');roof.bumpScale=.014;
-  presentation(stage,art,brass,wood,lighting,surface);const root=new T.Group();stage.add(root);worldStage=root;
+  presentation(stage,art,brass,wood,lighting,surface,round);if(round===1)wrap.dataset.dawnFolio='illuminated-sun-v1';const root=new T.Group();stage.add(root);worldStage=root;
   const mirror=svg.getAttribute('data-mirror')==='true',points=routePoints(mirror),smooth=routeSamples(points),current=Number(svg.getAttribute('data-current-position'));
   const sites=composeScenicSites(scenicSites(smooth,round),round),biome=biomeForRound(round),terrain=mat(0xffffff),numbers=numberPlaques(points),planting=composePlanting(vegetationLayout(smooth,sites,biome,numbers),sites,round);surfaceRelief(terrain,'terrain','#f0e2c3');const landscapeURL=svg.querySelector('.atlas-landscape')?.getAttribute('href')??'';
   const cachedPainting=landscapeURL?cachedImage(landscapeURL):undefined,paintedNow=!!(cachedPainting?.complete&&cachedPainting.naturalWidth);wrap.dataset.preloadedFolio=String(paintedNow);
