@@ -1,0 +1,26 @@
+import {chromium} from 'playwright';
+import {spawn} from 'node:child_process';
+import assert from 'node:assert/strict';
+const server=spawn('python3',['-m','http.server','4176','--directory','dist'],{stdio:'ignore'});let browser;
+try{
+ for(let i=0;i<60;i++){try{if((await fetch('http://127.0.0.1:4176/')).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
+ browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ const page=await browser.newPage({viewport:{width:411,height:892},deviceScaleFactor:3,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+ await page.goto('http://127.0.0.1:4176/');await page.locator('.cover-art').waitFor();
+ await page.evaluate(async()=>{const {newRun}=await import('./src/engine/run.js'),{save}=await import('./src/persist/save.js');save(localStorage,newRun('mobile-startup'));});
+ const saved=await page.evaluate(()=>JSON.stringify({...localStorage}));
+ const module='**/src/ui/three-board-0493.js';await page.route(module,route=>route.abort('failed'));
+ await page.locator('[data-action="resume"]').click();
+ const board=page.locator('.playable-board');await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-board-status')==='failed',{},{timeout:20000});
+ assert.equal(await board.locator('svg.board').evaluate(el=>getComputedStyle(el).opacity),'0');
+ assert.equal(await page.evaluate(()=>JSON.stringify({...localStorage})),saved);
+ await page.unroute(module);await page.locator('[data-action="retry-board"]').click();
+ await page.locator('[data-action="resume"]').click();
+ await page.waitForFunction(()=>{const b=document.querySelector('.playable-board');return b?.dataset.boardStatus==='ready'&&b.dataset.renderer==='three-webgl'&&b.dataset.first3dFrame==='true';},{},{timeout:35000});
+ assert.equal(await board.getAttribute('data-board-quality'),'mobile');assert.equal(await board.getAttribute('data-board-environment'),'direct');assert.equal(await board.getAttribute('data-mesh-cells'),'63');
+ assert.equal(await board.locator('svg.board').evaluate(el=>getComputedStyle(el).opacity),'0');
+ assert.ok(await board.locator('.three-board-canvas').isVisible());
+ const pixels=await board.locator('.three-board-canvas').evaluate(c=>({w:c.width,h:c.height,cw:c.clientWidth,ch:c.clientHeight}));assert.ok(pixels.w<=pixels.cw+1&&pixels.h<=pixels.ch+1);
+ assert.equal(await page.evaluate(()=>JSON.stringify({...localStorage})),saved);
+ console.log('Mobile startup: real first frame, bounded DPR, failed module recovery and save unchanged');
+}finally{await browser?.close();server.kill();}

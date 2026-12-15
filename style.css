@@ -1444,3 +1444,6 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 
 /* Public 3D presentation: the legacy SVG remains an invisible scene map. */
 .board-wrap.three-required{isolation:isolate;position:relative;background:radial-gradient(ellipse at 50% 45%,#34463b,#182721 70%,#111d19)}.board-wrap.three-required>.board{opacity:0!important;pointer-events:none!important}.board-3d-status{position:absolute;inset:0;display:grid;place-items:center;z-index:3;pointer-events:none;padding:16px;box-sizing:border-box}.board-3d-card{display:grid;justify-items:center;gap:8px;text-align:center;max-width:250px;padding:14px;color:#f2dfb6;font:13px/1.35 system-ui}.board-3d-card strong{font:600 19px/1.15 Georgia,serif}.board-3d-card small{font-size:11px;color:#d4c7a9}.board-3d-emblem{font-size:29px;color:#c9a96f}.board-3d-card button{pointer-events:auto;min-height:44px}.three-required[data-board-status=recovering] .board-3d-card{opacity:.9}.three-required>.motion-stage{z-index:4}.three-ready>.board-3d-status{display:none}
+
+/* Keep the retry accessible during slow network startup; never expose old board. */
+.board-3d-card button{max-width:100%;font-size:12px}.board-3d-card small{overflow-wrap:anywhere}

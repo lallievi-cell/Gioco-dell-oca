@@ -1,0 +1,20 @@
+name: Mobile 3D startup regression
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  startup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --no-audit --no-fund --package-lock=false
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/3d-startup.mjs
