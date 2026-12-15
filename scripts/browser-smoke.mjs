@@ -189,6 +189,12 @@ try{
   await page.reload();
   await page.locator('[data-action="resume"]').click();
   assert.equal(await page.locator('.relic-card').count(),2);
+  const beforeRenewal=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage)));
+  await page.locator('[data-action="reroll"]').click();
+  assert.match(await page.locator('.renewal-budget').textContent(),/97 Ducati/);
+  await page.locator('[data-action="cancel-renewal"]').click();
+  assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage))),beforeRenewal);
+  assert.equal(await page.locator('.relic-card').count(),2);
   assert.equal(await page.locator('.shop-tab').count(),4);assert.equal(await page.locator('.market-shell').getAttribute('data-screen-transition'),'market-enter');
   assert.ok(await page.locator('.royal-market .market-purse').isVisible());assert.equal(await page.locator('.royal-market .market-purse strong').textContent(),'100');assert.ok(await page.locator('.market-shell').isVisible());assert.equal(await page.locator('.shop-tab.current').getAttribute('aria-pressed'),'true');
   const footer=await page.locator('.shopfooter').boundingBox();

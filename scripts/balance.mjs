@@ -57,6 +57,7 @@ function select(r,policy,config={}){
  return best;
 }
 function shop(r,telemetry,config={}){
+ if(config.transformShop)r=config.transformShop(r);
  const before=r;
  while(r.shop.feathers.length&&r.feathers.length<(config.faithful?featherSlots(pawnOf(r)):5)){
   const ids=[...r.shop.feathers].sort((a,b)=>(priority.includes(a)?priority.indexOf(a):100)-(priority.includes(b)?priority.indexOf(b):100));
