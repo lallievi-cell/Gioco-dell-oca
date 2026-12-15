@@ -1,3 +1,4 @@
+import {ROLL_LEAF,paintRollLeaf} from './roll-leaf.ts';
 import {dawnIntroShot,coverFitZoom,type DawnShot} from './dawn-intro.ts';
 import {DAWN_BINDING,dawnMarginalia,dawnCoverDetail,solarSeal} from './dawn-folio.ts';
 import {DAWN_CROWNS} from './dawn-botany.ts';
@@ -1284,12 +1285,14 @@ export function captureArrival(position:number){
  * Fold only intersecting decorative pieces; restore exact visibility and matrices on exit. */
 export function mountDiceField(){
  if(!scene||!worldStage||!camera||!renderer||!host||renderer.getContext().isContextLost())return null;
- const owner=scene,stamp=revision,root=new T.Group(),scale=.80,baseY=.42;
+ const owner=scene,stamp=revision,root=new T.Group(),scale=ROLL_LEAF.scale,baseY=.42;
  root.position.set(0,baseY,0);root.scale.setScalar(scale);owner.add(root);
- const paper=mat(0xe4cda0,0,.91),gold=mat(0xb39458,.55,.44);
- const sheet=mesh(new RoundedBoxGeometry(7.86,.13,5.02,2,.055),paper,0,-.065,0);sheet.castShadow=false;root.add(sheet);
- for(const x of [-3.76,3.76])box(root,gold,.035,.012,4.7,x,.007,0);
- for(const z of [-2.32,2.32])box(root,gold,7.54,.012,.035,0,.007,z);
+ const round=Number(source?.dataset.round??1),identity=identityForRound(round),paper=mat(new T.Color(identity.edge).getHex(),0,.93);
+ const sheet=mesh(new RoundedBoxGeometry(ROLL_LEAF.width,.075,ROLL_LEAF.depth,2,.028),paper,0,-.043,0);sheet.castShadow=false;root.add(sheet);
+ const c=document.createElement('canvas');c.width=ROLL_LEAF.widthPx;c.height=ROLL_LEAF.heightPx;paintRollLeaf(c.getContext('2d')!,round);
+ const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=profile().anisotropy;
+ const page=mesh(new T.PlaneGeometry(ROLL_LEAF.width-.025,ROLL_LEAF.depth-.025),new T.MeshStandardMaterial({map,roughness:.94,metalness:0}),0,0,0);page.rotation.x=-Math.PI/2;page.castShadow=false;page.receiveShadow=true;root.add(page);
+ host.dataset.rollLeafArt='illuminated-parchment-v2';host.dataset.rollLeafPixels=c.width+'x'+c.height;host.dataset.rollLeafMotif=identity.motif;
  const hidden:{o:T.Object3D;visible:boolean}[]=[],instances:{o:T.InstancedMesh;data:Float32Array}[]=[];
  const bounds=new T.Box3(new T.Vector3(-3.25,-1,-2.14),new T.Vector3(3.25,8,2.14)),matrix=new T.Matrix4(),point=new T.Vector3();
  worldStage.updateMatrixWorld(true);
@@ -1306,7 +1309,7 @@ export function mountDiceField(){
  host.dataset.diceField='atlas-leaf-v1';host.dataset.diceFieldFolded=String(hidden.length+instances.length);let disposed=false,lastShadow=-Infinity;
  const field={root,valid:()=>!disposed&&stamp===revision&&!!renderer&&!renderer.getContext().isContextLost(),draw(){if(disposed||stamp!==revision||!renderer)return;const now=performance.now();if(now-lastShadow>=85){lastShadow=now;renderer.shadowMap.needsUpdate=true;}draw();},dispose(){if(disposed)return;disposed=true;if(diceFieldClose===field.dispose){diceFieldClose=null;diceFieldReframe=null;}owner.remove(root);
   const geos=new Set<T.BufferGeometry>(),mats=new Set<T.Material>(),textures=new Set<T.Texture>();root.traverse(o=>{if(o instanceof T.Mesh){geos.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){mats.add(m);for(const v of Object.values(m))if(v instanceof T.Texture)textures.add(v);}}});textures.forEach(t=>t.dispose());mats.forEach(m=>m.dispose());geos.forEach(g=>g.dispose());
-  if(stamp!==revision)return;for(const h of hidden)h.o.visible=h.visible;for(const i of instances){i.o.instanceMatrix.array.set(i.data);i.o.instanceMatrix.needsUpdate=true;}if(camera){camera.copy(saved);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);}if(host){delete host.dataset.diceField;delete host.dataset.diceFieldFolded;}if(renderer)renderer.shadowMap.needsUpdate=true;draw();
+  if(stamp!==revision)return;for(const h of hidden)h.o.visible=h.visible;for(const i of instances){i.o.instanceMatrix.array.set(i.data);i.o.instanceMatrix.needsUpdate=true;}if(camera){camera.copy(saved);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);}if(host){delete host.dataset.diceField;delete host.dataset.diceFieldFolded;delete host.dataset.rollLeafArt;delete host.dataset.rollLeafPixels;delete host.dataset.rollLeafMotif;}if(renderer)renderer.shadowMap.needsUpdate=true;draw();
  }};diceFieldClose=field.dispose;return field;
 }
 export function diceFieldPointer(clientX:number,clientY:number){if(!diceFieldReframe||!camera||!host)return null;const rect=host.getBoundingClientRect();if(!rect.width||!rect.height)return null;const ray=new T.Raycaster();ray.setFromCamera(new T.Vector2((clientX-rect.left)/rect.width*2-1,1-(clientY-rect.top)/rect.height*2),camera);const p=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-.42),new T.Vector3());return p?{x:T.MathUtils.clamp(p.x/3.04,-1,1),z:T.MathUtils.clamp(p.z/1.92,-1,1)}:null;}

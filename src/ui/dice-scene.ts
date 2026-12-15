@@ -34,8 +34,8 @@ function trayTexture(wood:boolean){
  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;return tex;
 }
 /** Individually designed surface finishes; neutral maps preserve the body palette. */
-function materialTexture(material:Material){
- const canvas=document.createElement('canvas');canvas.width=canvas.height=256;const c=canvas.getContext('2d')!;
+function materialTexture(material:Material,detail=false){
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=detail?512:256;const c=canvas.getContext('2d')!;if(detail)c.scale(2,2);
  let seed=material.split('').reduce((n,s)=>n*31+s.charCodeAt(0),143)>>>0;
  const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  c.fillStyle='#eeeeee';c.fillRect(0,0,256,256);
@@ -50,11 +50,11 @@ function materialTexture(material:Material){
  }
  const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;return tex;
 }
-function faceArtwork(face:Face,material:Material){
- const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
- const c=canvas.getContext('2d')!,ink=palettes[material].ink;
+function faceArtwork(face:Face,material:Material,detail=false){
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=detail?512:256;
+ const c=canvas.getContext('2d')!,ink=palettes[material].ink;if(detail)c.scale(2,2);
  const border=(inset:number,r:number)=>{c.beginPath();c.roundRect(inset,inset,256-2*inset,256-2*inset,r);c.stroke();};
- c.strokeStyle=ink;c.lineWidth=2.2;c.globalAlpha=.72;border(9,24);c.lineWidth=1;c.globalAlpha=.35;border(17,17);
+ if(detail){c.strokeStyle=ink;c.lineWidth=4;c.globalAlpha=.13;border(7,25);c.strokeStyle='#fff4d2';c.lineWidth=1.2;c.globalAlpha=.33;border(11,23);}c.strokeStyle=ink;c.lineWidth=2.2;c.globalAlpha=.72;border(9,24);c.lineWidth=1;c.globalAlpha=.35;border(17,17);
  c.globalAlpha=.85;c.fillStyle=ink;for(const [x,y] of [[27,27],[229,27],[27,229],[229,229]]){c.beginPath();c.moveTo(x,y-5);c.lineTo(x+4,y);c.lineTo(x,y+5);c.lineTo(x-4,y);c.closePath();c.fill();}
  c.globalAlpha=1;c.textAlign='center';c.textBaseline='middle';
  if(face==='goose'){
@@ -67,8 +67,8 @@ function faceArtwork(face:Face,material:Material){
  }
  return canvas;
 }
-function engraving(face:Face,material:Material){
- const tex=new THREE.CanvasTexture(faceArtwork(face,material));tex.colorSpace=THREE.SRGBColorSpace;return tex;
+function engraving(face:Face,material:Material,detail=false){
+ const tex=new THREE.CanvasTexture(faceArtwork(face,material,detail));if(detail)tex.anisotropy=4;tex.colorSpace=THREE.SRGBColorSpace;return tex;
 }
 function studioEnvironment(){
  const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d')!;
@@ -76,12 +76,12 @@ function studioEnvironment(){
  for(const [a,b,w,h,color] of [[18,14,54,30,'#fff4d9'],[140,24,26,52,'#d7e9ef'],[214,11,30,24,'#dfba80']] as const){x.fillStyle=color;x.fillRect(a,b,w,h);}
  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.mapping=THREE.EquirectangularReflectionMapping;return tex;
 }
-function makeDie(d:VisualDie){
- const p=palettes[d.material],group=new THREE.Group(),map=materialTexture(d.material);
+function makeDie(d:VisualDie,detail=false){
+ const p=palettes[d.material],group=new THREE.Group(),map=materialTexture(d.material,detail);if(detail)map.anisotropy=4;
  const glossy=d.material==='glass'||d.material==='jade',metal=d.material==='brass'||d.material==='lead';
- const mesh=new THREE.Mesh(new RoundedBoxGeometry(1,1,1,4,d.material==='lead'?.075:.11),new THREE.MeshPhysicalMaterial({color:p.body,metalness:p.metal,roughness:p.rough,map,bumpMap:glossy?null:map,bumpScale:d.material==='wood'?.015:.006,clearcoat:glossy?.85:metal?.26:.18,clearcoatRoughness:glossy?.15:.31,envMapIntensity:metal?1.45:glossy?1.2:.68}));mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
+ const mesh=new THREE.Mesh(new RoundedBoxGeometry(1,1,1,detail?5:4,d.material==='lead'?.075:.11),new THREE.MeshPhysicalMaterial({color:p.body,metalness:p.metal,roughness:p.rough,map,bumpMap:glossy?null:map,bumpScale:d.material==='wood'?.015:.006,clearcoat:glossy?.85:metal?.26:.18,clearcoatRoughness:glossy?.15:.31,envMapIntensity:metal?1.45:glossy?1.2:.68}));mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
  for(let i=0;i<6;i++){
-  const n=new THREE.Vector3(...NORMALS[i]);const plate=new THREE.Mesh(new THREE.PlaneGeometry(.79,.79),new THREE.MeshBasicMaterial({map:engraving(d.faces[i],d.material),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));
+  const n=new THREE.Vector3(...NORMALS[i]);const plate=new THREE.Mesh(new THREE.PlaneGeometry(.79,.79),new THREE.MeshBasicMaterial({map:engraving(d.faces[i],d.material,detail),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));
   plate.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),n);plate.position.copy(n.multiplyScalar(.501));group.add(plate);
  }return group;
 }
@@ -240,8 +240,8 @@ export function mountDice(host:HTMLElement,dice:readonly VisualDie[],animate:boo
 export type AtlasDiceField={root:THREE.Group;valid:()=>boolean;draw:()=>void;dispose:()=>void};
 export function mountAtlasDice(host:HTMLElement,field:AtlasDiceField,dice:readonly VisualDie[],animate:boolean,onDone:()=>void,onImpact:(hit:DiceImpact)=>void,gesture?:ThrowGesture,interactive=false):DiceSceneHandle{
  let disposed=false,ended=false,raf=0,pending:AbortController|null=null,sim:Throw|null=null;
- const groups=dice.map(makeDie);groups.forEach(g=>field.root.add(g));let held=heldPoses(dice.map(d=>d.id),null),release=dice.map(d=>gesture?.held?.find(p=>p.id===d.id));
- host.dataset.diceRenderer='three-webgl';host.dataset.diceArt='atelier-v2';host.dataset.diceSpace='atlas-world-v1';
+ const groups=dice.map(d=>makeDie(d,true));groups.forEach(g=>field.root.add(g));let held=heldPoses(dice.map(d=>d.id),null),release=dice.map(d=>gesture?.held?.find(p=>p.id===d.id));
+ host.dataset.diceRenderer='three-webgl';host.dataset.diceArt='atelier-v2';host.dataset.diceSpace='atlas-world-v1';host.dataset.diceFinish='engraved-material-v3';host.dataset.diceFacePixels='512';
  const draw=()=>{if(field.valid())field.draw();};
  function dispose(){if(disposed)return;disposed=true;pending?.abort();cancelAnimationFrame(raf);field.dispose();}
  function hold(input:HoldInput|null){if(disposed||!interactive)return;held=heldPoses(dice.map(d=>d.id),input);groups.forEach((g,i)=>{g.position.set(...held[i].position);g.quaternion.set(...held[i].quaternion);});host.dataset.grabbed=String(!!input);host.dataset.heldPose=JSON.stringify(held.map(p=>p.position));cancelAnimationFrame(raf);raf=requestAnimationFrame(draw);}
