@@ -1,3 +1,4 @@
+import {DAWN_GATE,dawnArchStones,dawnRosetteRays} from './dawn-architecture.ts';
 import {identityForRound,engraveChapter} from './chapter-identity.ts';
 import {RenderAudit,type RenderPhase} from './performance-audit.ts';
 import {cinematicFrameDue,cinematicDelta} from './frame-pacing.ts';
@@ -641,6 +642,51 @@ function ripplingSurface(kind:ScenicSite['kind'],art:BoardArt,weather:Atmosphere
    }`,toneMapped:true
  });waterShaders.push(m);return m;
 }
+/** Sculpted sunrise sanctuary, entirely inside the original safe clearing.
+ * All opaque architectural details are merged by existing material in compact(edge). */
+function sculptDawnGate(edge:T.Group,r:number,stone:T.Material,brass:T.Material,accent:T.Material){
+ const d=DAWN_GATE,y0=.07,base=(w:number,h:number,depth:number,y:number,z=0,m=stone)=>edge.add(mesh(new RoundedBoxGeometry(w*r,h*r,depth*r,2,.014*r),m,0,y0+y*r,z*r));
+ base(d.baseWidth,.065,d.baseDepth,.04);base(.80,.045,.49,.095);base(.72,.04,.41,.138);base(.69,.018,.38,.167,0,brass);
+ for(const sign of [-1,1]){
+  const x=sign*d.columnX*r;
+  const col=(m:T.Material,radius:number,h:number,y:number,top=radius)=>cylinder(edge,m,radius*r,h*r,x,y0+y*r,0,top*r);
+  col(stone,.087,.047,.192);col(brass,.073,.018,.222);col(stone,.063,.029,.245);
+  col(stone,d.shaftRadius,d.shaftTop-d.shaftBottom-.075,.423,.047);
+  // Raised pale flutes catch the grazing morning light, without extra materials.
+  for(let i=0;i<8;i++){const a=i*Math.PI/4;const flute=cylinder(edge,stone,.007*r,.305*r,x+Math.cos(a)*.049*r,y0+.425*r,Math.sin(a)*.049*r,.006*r);flute.castShadow=true;}
+  col(brass,.058,.018,.584);col(stone,.081,.037,.612);col(brass,.083,.012,.637);
+  for(const z of [-1,1]){
+   const jewel=mesh(new T.OctahedronGeometry(.025*r,0),brass,x,y0+.609*r,z*.083*r);jewel.scale.y=.7;edge.add(jewel);
+  }
+  // Twin low ceremonial markers beside the opening.
+  const ox=sign*.393*r;
+  box(edge,stone,.073*r,.045*r,.085*r,ox,y0+.18*r,.135*r);
+  cylinder(edge,stone,.031*r,.145*r,ox,y0+.268*r,.135*r,.022*r);
+  const finial=mesh(new T.OctahedronGeometry(.034*r,0),brass,ox,y0+.36*r,.135*r);finial.scale.y=1.35;edge.add(finial);
+ }
+ // Individually jointed arch stones; bevels catch highlights and read as carved masonry.
+ for(const p of dawnArchStones()){
+  const inner=d.archInner*r,outer=(d.archOuter+(p.keystone?.013:0))*r,shape=new T.Shape();
+  shape.moveTo(Math.cos(p.start)*inner,Math.sin(p.start)*inner);
+  shape.absarc(0,0,inner,p.start,p.end,false);
+  shape.lineTo(Math.cos(p.end)*outer,Math.sin(p.end)*outer);
+  shape.absarc(0,0,outer,p.end,p.start,true);shape.closePath();
+  const geometry=new T.ExtrudeGeometry(shape,{depth:d.archDepth*r,bevelEnabled:true,bevelSize:.004*r,bevelThickness:.004*r,bevelSegments:1,curveSegments:5});
+  edge.add(mesh(geometry,p.keystone?brass:stone,0,y0+d.archCenter*r,-d.archDepth*r/2));
+ }
+ for(const sign of [-1,1]){
+  // Two thin rings frame the stone arch front and back.
+  const trim=mesh(new T.TorusGeometry((d.archOuter-.016)*r,.008*r,6,40,Math.PI),brass,0,y0+d.archCenter*r,sign*(d.archDepth/2+.007)*r);edge.add(trim);
+ }
+ // Solid enamel medallion and radial brass crest; no billboard or additional light.
+ const sunY=y0+d.rosetteY*r;
+ const disk=mesh(new T.CylinderGeometry(.065*r,.065*r,.023*r,24),accent,0,sunY,.014*r);disk.rotation.x=Math.PI/2;edge.add(disk);
+ const halo=mesh(new T.TorusGeometry(.074*r,.012*r,8,36),brass,0,sunY,.027*r);edge.add(halo);
+ for(const ray of dawnRosetteRays()){
+  const radius=.073+ray.length/2,beam=mesh(new T.ConeGeometry(.012*r,ray.length*r,5),brass,Math.cos(ray.angle)*radius*r,sunY+Math.sin(ray.angle)*radius*r,.018*r);beam.rotation.z=ray.angle-Math.PI/2;edge.add(beam);
+ }
+ if(host){host.dataset.dawnHero='sun-sanctuary-v1';host.dataset.dawnArchStones=String(d.archStones);host.dataset.dawnRosetteRays=String(d.rosetteRays);host.dataset.dawnHeroParts=String(edge.children.length);}
+}
 function scenicVignettes(root:T.Group,sites:readonly ScenicSite[],art:BoardArt,stone:T.Material,leaf:T.Material,brass:T.Material,biome:Biome,weather:AtmosphereArt,lighting:ChapterLighting,finish:MaterialFinish,surface:AtelierSurface,round:number){
  if(!sites.length)return;const reeds=mat(art.leaf,0,.92),bloom=mat(art.accent,.1,.57);
  const water=ripplingSurface(sites[0].kind,art,weather,lighting,finish,surface);
@@ -661,7 +707,7 @@ function scenicVignettes(root:T.Group,sites:readonly ScenicSite[],art:BoardArt,s
   const scale=Math.min(1,r/.68);
   if(site===sites[0]){
    const palette={stone,brass,leaf,accent:bloom},vista=vistaForRound(round);
-   for(const p of vista.parts){const m=palette[p.material],x=p.x*r,y=.07+p.y*r,z=p.z*r;
+   if(round===1)sculptDawnGate(edge,r,stone,brass,bloom);else for(const p of vista.parts){const m=palette[p.material],x=p.x*r,y=.07+p.y*r,z=p.z*r;
     if(p.shape==='box')box(edge,m,p.w*r,p.h*r,p.d*r,x,y,z);
     else if(p.shape==='column')cylinder(edge,m,p.w*r/2,p.h*r,x,y,z);
     else{const gem=mesh(new T.OctahedronGeometry(1,0),m,x,y,z);gem.scale.set(p.w*r/2,p.h*r/2,p.d*r/2);
@@ -669,6 +715,8 @@ function scenicVignettes(root:T.Group,sites:readonly ScenicSite[],art:BoardArt,s
    }
   }else switch(biome.feature){
    case 'sun-reeds':
+    // Alba dorata's secondary sun court: concentric stone and brass bands, six reed offerings.
+    cylinder(edge,stone,.22*scale,.045,0,.088,0);torus(edge,brass,.19*scale,.009,0,.118,0);cylinder(edge,leaf,.15*scale,.025,0,.121,0);
     for(let i=0;i<6;i++){const a=i*Math.PI/3+seed,x=Math.cos(a)*r*.43,z=Math.sin(a)*r*.43;const stalk=cylinder(edge,reeds,.012,.16*scale,x,.14,z,.004);stalk.rotation.z=Math.sin(a)*.16;sphere(edge,brass,.028*scale,x,.225,z,.8,1.3,.8);}
     break;
    case 'fountain':
