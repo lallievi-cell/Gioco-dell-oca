@@ -1423,3 +1423,5 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 
 /* Boss telegraph: fit in existing rule button, prioritize the actionable cue. */
 .rule-open .boss-cue{flex-shrink:0;font:650 9px system-ui;letter-spacing:0;border-left:1px solid #aa8f5e80;padding-left:4px;color:#edc888;white-space:nowrap}.rule-open .boss-cue[data-tone=danger]{color:#ffb5a2}.rule-open .boss-cue[data-tone=safe]{color:#b6dfad}.boss-cloak-action{width:100%;margin-top:4px;min-height:36px;font:650 11px system-ui}.rule-open:has(.boss-cue) span:first-of-type{min-width:0;flex:1}.rule-open:has(.boss-cue) .rule-thumb{width:20px;height:20px;flex-shrink:0}
+
+.boss-timeline{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin:5px 0}.boss-beat{display:grid;gap:2px;text-align:center;padding:3px;border:1px solid #aa8f5e80;border-radius:4px;background:#a0b69125;color:inherit;font:10px/1.2 system-ui}.boss-beat b{font-size:11px}.boss-beat.dangerous{border-color:#b16c47;background:#ba714422}.boss-beat small{font-size:9px;overflow-wrap:anywhere}

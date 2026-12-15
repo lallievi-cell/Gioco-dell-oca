@@ -1,6 +1,6 @@
 import {upcomingRule} from '../engine/run.ts';
 import type {Run} from '../engine/run.ts';
-import {threat,ruleInfo,cloakEligible} from '../engine/rules.ts';
+import {threat,ruleInfo,cloakEligible,finalPattern} from '../engine/rules.ts';
 import type {Rule} from '../engine/rules.ts';
 import {standardCell} from '../engine/run.ts';
 const tactics:Record<Exclude<Rule,'none'>,{plan:string;warning:string;cloak:boolean}>={
@@ -59,3 +59,13 @@ export function bossCue(run:Run){
  return null;
 }
 export function canUseBossCloak(run:Run){return run.phase==='prep'&&cloakEligible(run.rule)&&(run.talismans??[]).includes('T11')&&!run.prepBonus?.cloak&&!run.prepBonus?.used?.includes('T11');}
+
+/** Six public future checkpoints. No roll, hidden RNG or predictions of player actions. */
+export function finalTimeline(run:Run,upcoming=false){
+ const rule=upcoming?upcomingRule(run):run.rule;
+ if(ruleInfo(rule)?.tier!=='Finale')return [];
+ const start=upcoming?1:(run.rollNumber??0)+(run.phase==='adjust'||run.phase==='choice'?0:1);
+ return Array.from({length:6},(_,i)=>{const roll=start+i,p=finalPattern(rule,roll,run.bossVersion);
+ const text=rule==='reaper'?(p.frontier===null?'Inattivo':'≤ '+p.frontier):rule==='brokenSpiral'?(p.suppress?'Piuma spenta':'—'):rule==='judge'?(p.judgeNoBase?'No bonus':'Bonus base'):'−'+p.repeatCost+' P';
+ return {roll,text,danger:rule==='reaper'?p.frontier!==null:rule==='brokenSpiral'?p.suppress:rule==='judge'?p.judgeNoBase:true};});
+}

@@ -148,7 +148,24 @@ export function schedule(seed:string):readonly Rule[]{
  const mild=group('Lieve'),boss=group('Boss'),final=group('Finale');
  return ['none',mild[0],mild[1],boss[0],mild[2],boss[1],boss[2],final[0]];
 }
-export function threat(rule:Rule,roll:number){return rule==='reaper'&&roll>=3?Math.min(62,1+5*(roll-3)):null;}
+export type BossVersion='two-act-v1';
+export const FINAL_RULES=['reaper','brokenSpiral','judge','lastPrint'] as const;
+export type FinalRule=typeof FINAL_RULES[number];
+export function threat(rule:Rule,roll:number,version?:BossVersion){
+ if(rule!=='reaper'||roll<3)return null;
+ return Math.min(62,version==='two-act-v1'?1+4*Math.min(3,roll-3)+6*Math.max(0,roll-6):1+5*(roll-3));
+}
+/** Experimental two-act curve. Existing runs use exactly the legacy rules.
+ * The sixth roll starts Act II; no random phase change or hidden information. */
+export function finalPattern(rule:Rule,roll:number,version?:BossVersion){
+ const experimental=version==='two-act-v1'&&FINAL_RULES.some(x=>x===rule),late=roll>=6;
+ return {act:experimental?(late?2:1):null,
+  frontier:threat(rule,roll,version),
+  suppress:rule==='brokenSpiral'&&(experimental?(late?roll%2===0:roll===4):roll%3===0),
+  judgeNoBase:rule==='judge'&&(experimental&&!late?roll===3:roll%2===0),
+  judgeLimit:experimental&&rule==='judge'?(late?8:11):9,
+  repeatCost:experimental&&rule==='lastPrint'?(late?20:10):15};
+}
 export function roundBlows(rule:Rule){return rule==='fog'?1:rule==='emptyFair'?3:2;}
 
 /** Mantello cancels only numeric rules and per-roll suppression, not structural constraints. */
