@@ -65,3 +65,18 @@ test('sparse recovery ticks reach all encounter boundaries and finish',()=>{
  for(let i=0;i<20&&t<end;i++){t=recoveredJourneyTime(t,1800,beats,end);observed.push(t);}
  assert.equal(t,end);for(const b of beats){assert.ok(observed.includes(b.arrive));assert.ok(observed.includes(b.end));}
 });
+
+ test('contract outcomes and encounter facts appear only at their actual chronological arrival',()=>{
+ const beats=beatTimeline(motionBeats(18,19,[{type:'contract',position:18,detail:'success'},{type:'step',position:19},{type:'land',position:19,detail:'inn'},{type:'coins',position:19,detail:'+2'}]));
+ assert.equal(beats.length,2);assert.equal(beats[0].position,18);assert.ok(beats[0].end-beats[0].arrive>=720);
+ assert.equal(journeyReadout(beats[0],0,2,false,18).detail,'');
+ assert.equal(journeyReadout(beats[0],0,2,true,18).detail,'Contratto riuscito');
+ assert.equal(journeyReadout(beats[1],1,2,true,18).detail,'+2 Ducati');
+ });
+ test('pass-through income does not create a new long pause; well and bounce tell the actual result',()=>{
+ const beats=motionBeats(1,3,[{type:'step',position:2},{type:'pass',position:2},{type:'coins',position:2,detail:'+1'},{type:'step',position:3}]);
+ assert.equal(beats.length,2);assert.equal(beats[0].facts,undefined);
+ const well=motionBeats(30,31,[{type:'step',position:31},{type:'land',position:31,detail:'well'},{type:'contract_open',position:31,detail:'single'}]);
+ assert.deepEqual(well[0].facts,['Nuovo contratto: un dado']);
+ const bounce=motionBeats(62,63,[{type:'step',position:63},{type:'bounce',position:63,detail:'garden'}]);assert.match(bounce[0].facts![0],/all’indietro/);
+ });
