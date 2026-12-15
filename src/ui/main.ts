@@ -1,3 +1,4 @@
+import {impactPulse} from './dice-feedback.ts';
 import {BOARD,tileAt} from '../engine/board.ts';
 import {gestureFromSamples,normalizedHold,gripVelocity,DEFAULT_THROW} from './throw-gesture.ts';
 import type {ThrowGesture,HoldInput,SwipeSample} from './throw-gesture.ts';
@@ -63,7 +64,7 @@ type BoardRenderer=typeof import('./pixi-scene.js')|typeof import('./three-board
 let gpu:BoardRenderer|null=null,gpuLoad:Promise<BoardRenderer>|null=null;
 function requestBoardRenderer(){
  if(gpu)return Promise.resolve(gpu);
- if(!gpuLoad){const pending=threeMode?import('./three-board-0524.js'):import('./pixi-scene.js');gpuLoad=pending;void pending.then(m=>{gpu=m;},()=>{if(gpuLoad===pending)gpuLoad=null;});}
+ if(!gpuLoad){const pending=threeMode?import('./three-board-0525.js'):import('./pixi-scene.js');gpuLoad=pending;void pending.then(m=>{gpu=m;},()=>{if(gpuLoad===pending)gpuLoad=null;});}
  return gpuLoad!;
 }
 
@@ -128,7 +129,8 @@ let audioPrefs:AudioPrefs=DEFAULT_AUDIO,audioOpen=false;
 try{audioPrefs=readAudio(localStorage);}catch{}
 const soundscape=new Soundscape(audioPrefs);
 const sound=(cue:Sound)=>soundscape.play(cue);
-const diceImpact=(hit:import('./dice-physics.ts').DiceImpact)=>soundscape.diceImpact(hit.strength,hit.kind);
+let haptics=false,lastHaptic=-Infinity;const HAPTIC_KEY='spirale63.haptic.v1';try{haptics=localStorage.getItem(HAPTIC_KEY)==='on';}catch{}
+const diceImpact=(hit:import('./dice-physics.ts').DiceImpact)=>{soundscape.diceImpact(hit.strength,hit.kind,hit.material);if(!haptics||document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches||typeof navigator.vibrate!=='function')return;const pulse=impactPulse(hit.strength,hit.kind),now=performance.now();if(pulse&&now-lastHaptic>=95){lastHaptic=now;try{navigator.vibrate(pulse);}catch{}}};
 function storeAudio(){soundscape.update(audioPrefs);try{localStorage.setItem(AUDIO_KEY,JSON.stringify(audioPrefs));}catch{}}
 document.addEventListener('visibilitychange',()=>soundscape.setHidden(document.hidden));
 let recentDie:string|null=null;
@@ -157,7 +159,7 @@ function dropGrip(){gripTransfer?.scene.dispose();gripTransfer=null;}
 function clearDiceScene(){++diceEpoch;clearTimeout(diceTimeout);diceScene?.dispose();diceScene=null;diceRolling=false;}
 function atlasDiceMode(){return threeMode&&!tutorial&&new URLSearchParams(location.search).get('dice')!=='canvas'&&new URLSearchParams(location.search).get('dice')!=='flat';}
 async function mountGameDice(host:HTMLElement,data:Parameters<typeof import('./dice-scene.js').mountDice>[1],animate:boolean,done:()=>void,impact:Parameters<typeof import('./dice-scene.js').mountDice>[4],gesture?:ThrowGesture,interactive=false){
- const module=await import('./dice-scene.js?v=0524');if(!host.isConnected)return null;
+ const module=await import('./dice-scene.js?v=0525');if(!host.isConnected)return null;
  if(!atlasDiceMode())return module.mountDice(host,data,animate,done,impact,gesture,interactive);
  const start=performance.now();while(host.isConnected&&performance.now()-start<5000){
   const svg=app.querySelector<SVGSVGElement>('.playable-board svg.board');if(svg&&gpu?.active(svg)&&'mountDiceField' in gpu){const field=gpu.mountDiceField();if(field)return module.mountAtlasDice(host,field,data,animate,done,impact,gesture,interactive);}
@@ -172,10 +174,10 @@ function installAtlasDiceHUD(){
  const shell=app.querySelector<HTMLElement>('.royal-hud'),board=shell?.querySelector<HTMLElement>('.playable-board'),bottom=shell?.querySelector<HTMLElement>('.hud-bottom'),top=shell?.querySelector<HTMLElement>('.hud-top');if(!shell||!board||!bottom)return;
  const source=[...shell.querySelectorAll<HTMLElement>('.modal')].find(el=>el.querySelector(throwOpen?'.throw-pad':'.dice-stage'));if(!source)return;
  const panel=source.querySelector<HTMLElement>('.panel');if(!panel)return;
- const dock=document.createElement('section');dock.className='atlas-roll-dock panel';dock.setAttribute('aria-label',throwOpen?'Lancio sulla plancia':'Risultato del lancio');
- if(throwOpen){const pad=panel.querySelector<HTMLElement>('.throw-pad')!;pad.classList.add('atlas-grip');board.append(pad);pad.querySelector('.throw-engraving')?.remove();const actions=panel.querySelector('.throw-actions');dock.innerHTML='<div class="atlas-roll-heading">IL TUO LANCIO</div><p class="atlas-roll-instruction">Prendi i dadi. Muovi il dito e rilascia.</p>';if(actions)dock.append(actions);}
+ const dock=document.createElement('section');dock.className='atlas-roll-dock panel';dock.dataset.rollHud='stage-first-v2';dock.setAttribute('aria-label',throwOpen?'Lancio sulla plancia':'Risultato del lancio');
+ if(throwOpen){const pad=panel.querySelector<HTMLElement>('.throw-pad')!;pad.classList.add('atlas-grip');pad.setAttribute('aria-label','Tieni premuto sulla plancia, trascina e rilascia per lanciare');board.append(pad);pad.querySelector('.throw-engraving')?.remove();const actions=panel.querySelector('.throw-actions');dock.innerHTML='<div class="atlas-roll-heading"><span>PREPARA IL LANCIO</span><small>'+selected.length+' '+(selected.length===1?'dado':'dadi')+'</small></div><p class="atlas-roll-instruction">Tieni premuto, trascina e rilascia.</p>';if(actions){const cancel=actions.querySelector('[data-action="cancel-throw"]'),launch=actions.querySelector('[data-action="accessible-throw"]');if(cancel)cancel.textContent='Annulla';if(launch)launch.textContent='Lancia ora';dock.append(actions);}}
  else{const stage=panel.querySelector<HTMLElement>('.dice-stage')!;stage.classList.add('atlas-dice-stage');board.append(stage);for(const el of [...panel.children])if(el.tagName!=='H2')dock.append(el);dock.classList.add('dice-director');}
- source.remove();bottom.append(dock);shell.classList.add('atlas-roll-active');shell.dataset.diceAtelier='atlas-world-v1';
+ source.remove();bottom.append(dock);shell.classList.add('atlas-roll-active');shell.dataset.diceAtelier='atlas-world-v1';shell.dataset.rollHud='stage-first-v2';if(top&&run){const strip=document.createElement('div');strip.className='atlas-roll-strip';strip.innerHTML='<div class="atlas-roll-chapter"><small>GIRO '+run.round+'</small><strong>'+esc(artForRound(run.round).name)+'</strong></div><div class="atlas-roll-resource"><small>CASELLA</small><strong>'+displayedPosition(run)+'</strong></div><div class="atlas-roll-resource"><small>TURNI</small><strong>'+run.turns+'</strong></div>';top.prepend(strip);}
  if(!shell.querySelector('.modal')){bottom.inert=false;if(top)top.inert=true;}
 }
 function showDiceScene(){
@@ -189,16 +191,16 @@ function showDiceScene(){
  panel?.classList.add('dice-director');panel?.setAttribute('data-roll-presentation',animate?'rolling':'ready');host.dataset.rollArt=atlasDiceMode()?'atlas-world-v1':'gilded-table-v1';
  const glint=document.createElement('span');glint.className='dice-impact-glint';glint.setAttribute('aria-hidden','true');host.append(glint);
  let finished=false,glow:Animation|null=null;
- if(status&&animate)status.textContent='I dadi rotolano…';
+ if(status&&animate)status.textContent='I dadi rotolano…';if(panel?.classList.contains('atlas-roll-dock')){panel.dataset.rollHudPhase=animate?'rolling':'result';const skip=panel.querySelector('[data-action="skip-dice"]');if(skip)skip.textContent='Mostra risultato';}
  const impact=(hit:import('./dice-physics.ts').DiceImpact)=>{
   diceImpact(hit);
-  if(reduced||!animate||finished||!host.isConnected)return;
+  if(reduced||!animate||finished||!host.isConnected||host.dataset.diceSpace==='atlas-world-v1')return;
   const opacity=impactGlow(hit.strength,hit.kind);if(opacity===0)return;
   try{glow?.cancel();glow=glint.animate([{opacity},{opacity:0}],{duration:190,easing:'ease-out'});}catch{}
  };
  const finish=()=>{
-  if(finished||stamp!==diceEpoch||!host.isConnected)return;finished=true;glow?.cancel();clearTimeout(diceTimeout);diceRolling=false;panel?.classList.remove('dice-is-rolling');const controls=panel?.querySelector<HTMLElement>('.choices')??host.parentElement?.querySelector<HTMLElement>('.choices');if(controls)controls.inert=false;(panel??host.parentElement)?.querySelector('[data-action="skip-dice"]')?.remove();
-  panel?.setAttribute('data-roll-presentation','settled');const game=host.closest<HTMLElement>('.royal-hud');if(game)game.dataset.hudContext='result';if(gpu&&'markDiceResult' in gpu)gpu.markDiceResult();
+  if(finished||stamp!==diceEpoch||!host.isConnected)return;finished=true;glow?.cancel();clearTimeout(diceTimeout);diceRolling=false;panel?.classList.remove('dice-is-rolling');if(panel?.classList.contains('atlas-roll-dock'))panel.dataset.rollHudPhase='result';const controls=panel?.querySelector<HTMLElement>('.choices')??host.parentElement?.querySelector<HTMLElement>('.choices');if(controls)controls.inert=false;(panel??host.parentElement)?.querySelector('[data-action="skip-dice"]')?.remove();
+  panel?.setAttribute('data-roll-presentation','settled');if(animate&&host.dataset.diceSpace==='atlas-world-v1'&&host.dataset.diceSettled==='true')soundscape.diceSettled();const game=host.closest<HTMLElement>('.royal-hud');if(game)game.dataset.hudContext='result';if(gpu&&'markDiceResult' in gpu)gpu.markDiceResult();
   if(status){
    if(tutorial){status.textContent='Risultato del lancio';}
    else{const result=rollPresentation(p.input.roll,p.unresolved);status.textContent=result.label;status.dataset.rollKind=result.kind;if(result.movement!==null)status.dataset.rollMovement=String(result.movement);status.title='Movimento dei dadi, prima di regole, effetti e caselle speciali';}
@@ -297,7 +299,7 @@ function graphicsModal(){
  return modal('Qualità grafica','<div class="graphics-options">'+modes.map(([id,name,description])=>'<button class="graphics-option '+(id===current?'selected':'')+'" data-action="graphics-quality:'+id+'" aria-pressed="'+(id===current)+'"><span><b>'+name+'</b><small>'+esc(description)+'</small></span><i aria-hidden="true">'+(id===current?'✓':'›')+'</i></button>').join('')+'</div><p class="mini">La plancia resta sempre 3D. Cambiare profilo ricarica il libro, senza cancellare la partita.'+(live?' Qualità attiva: '+(live==='full'?'HD':live==='ultra'?'Ultra':'Leggera')+'.':'')+'</p><div class="graphics-diagnostics"><h3>Diagnostica 3D</h3><p class="mini">Registra durante il gioco: esplora la mappa, lancia i dadi e muovi la telecamera. I dati restano sul dispositivo.</p>'+btn(diagnosticRecording?'Termina e genera report':'Avvia registrazione','graphics-diagnostic',!diagnosticRecording&&(!gpu||!('startPerformanceAudit' in gpu)||!app.querySelector('.playable-board')))+(!diagnosticRecording&&diagnosticReport?'<textarea class="graphics-report" readonly aria-label="Report prestazioni">'+esc(diagnosticReport)+'</textarea>'+btn('Copia report','graphics-copy'):'')+'</div>'+btn('Chiudi','graphics-close',false,'primary'));
 }
 function audioModal(){
- return modal('Suono e musica','<p>Otto musiche dei Giri, temi di menu e mercante, e suoni distinti per le caselle speciali. L’audio parte soltanto con il tuo consenso.</p><div class="audio-controls">'+btn(audioPrefs.enabled?'Disattiva audio':'Attiva audio','audio-toggle',!soundscape.available,'primary')+'<label for="music-volume">Musica <output id="music-output">'+audioPrefs.music+'%</output></label><input id="music-volume" type="range" min="0" max="100" value="'+audioPrefs.music+'"><label for="effects-volume">Effetti <output id="effects-output">'+audioPrefs.effects+'%</output></label><input id="effects-volume" type="range" min="0" max="100" value="'+audioPrefs.effects+'">'+btn('Prova un suono','audio-preview',!audioPrefs.enabled||!audioPrefs.effects)+(soundscape.available?'':'<p class="mini">Audio non supportato da questo browser.</p>')+'</div>'+btn('Chiudi','audio-close',false,'primary'));
+ return modal('Suono e musica','<p>Otto musiche dei Giri, temi di menu e mercante, e suoni distinti per le caselle speciali. L’audio parte soltanto con il tuo consenso.</p><div class="audio-controls">'+btn(audioPrefs.enabled?'Disattiva audio':'Attiva audio','audio-toggle',!soundscape.available,'primary')+'<label for="music-volume">Musica <output id="music-output">'+audioPrefs.music+'%</output></label><input id="music-volume" type="range" min="0" max="100" value="'+audioPrefs.music+'"><label for="effects-volume">Effetti <output id="effects-output">'+audioPrefs.effects+'%</output></label><input id="effects-volume" type="range" min="0" max="100" value="'+audioPrefs.effects+'">'+btn('Prova un suono','audio-preview',!audioPrefs.enabled||!audioPrefs.effects)+(soundscape.available?'':'<p class="mini">Audio non supportato da questo browser.</p>')+'</div><div class="haptic-pref">'+btn(haptics?'Vibrazioni: attive':'Vibrazioni: disattivate','haptic-toggle',typeof navigator.vibrate!=='function')+'<small>Impulsi brevi durante gli impatti dei dadi.</small></div>'+btn('Chiudi','audio-close',false,'primary'));
 }
 function apply(fn:()=>Run,opening=false){
  if(motionBusy)return;
@@ -639,7 +641,7 @@ function bindForgePreview(){
  const stamp=diceEpoch,index=forgeMode==='face'?forgeIndex:0,faces=[...die.faces];if(forgeMode==='face')faces[index]=run.shop.faceOffers[forgeOffer];
  const material=forgeMode==='material'?run.shop.materialOffers[forgeMat]:die.material;
  const data=[{id,faces,index,material}];
- void import('./dice-scene.js?v=0524').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
+ void import('./dice-scene.js?v=0525').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
 }
 function forgeGuideView(r:Run,id:string,change:Parameters<typeof forgeComparison>[2],label:string){
  const g=forgeComparison(r,id,change);if(!g)return '';
@@ -982,10 +984,10 @@ function pawnStrategyView(id:PawnId){
 function render(){
  if(chapterSkip)chapterSkip();const previousScreen=screenSnapshot();clearDiceScene();const theme=audioTheme();soundscape.setTheme(theme);app.dataset.audioTheme=theme;
  if(tutorial||tutorialFinished){app.innerHTML=tutorialView();if(throwOpen)app.querySelector('.shell')?.insertAdjacentHTML('beforeend',throwDialog());syncBoard();showDiceScene();bindThrowPad();return;}
- let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.52.4</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
+ let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.52.5</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
  if(error)body+='<div class="error" role="alert">'+esc(error)+'</div>';
  if(showHome||!run){
-  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.52.4</span></footer></section>';
+  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.52.5</span></footer></section>';
  }else{
   const r=run;if(r.phase!=='won'&&r.phase!=='lost')body+='<div class="mini pawn-run-label">'+(portraitIds.has(pawnOf(r))?portrait(pawnOf(r),'pawn-hud'):'')+esc(pawn(pawnOf(r)).name)+' · '+(r.mode==='daily'?'Giornaliera locale, non classificata':r.mode==='challenge'?'Sfida '+r.challengeId:r.mode==='endless'?'Endless':'Piumaggio '+levelOf(r))+'</div>'+stats(r)+feathers(r);
   if(r.phase==='roundWon')body+=shopView(r);
@@ -1061,20 +1063,21 @@ app.addEventListener('click',e=>{
  if(!target){const cell=origin.closest('.playable-board .cell');if(cell&&run&&!showHome&&run.phase==='prep'&&!motionBusy&&!app.querySelector('.modal')){inspectCell=Number(cell.getAttribute('data-position'));render();}return;}
  if(target.disabled)return;
  const [action,a,b]=target.dataset.action!.split(':');
- if(action==='retry-board'||action==='retry-board-light'){if(!motionBusy){const url=new URL(location.href);if(action==='retry-board-light'){url.searchParams.set('quality','light');url.searchParams.set('qualityChoice','explicit');}url.searchParams.set('v','0524');url.searchParams.delete('debugRenderer');if(url.href===location.href)location.reload();else location.href=url.href;}return;}
+ if(action==='retry-board'||action==='retry-board-light'){if(!motionBusy){const url=new URL(location.href);if(action==='retry-board-light'){url.searchParams.set('quality','light');url.searchParams.set('qualityChoice','explicit');}url.searchParams.set('v','0525');url.searchParams.delete('debugRenderer');if(url.href===location.href)location.reload();else location.href=url.href;}return;}
  if(chapterSkip){if(action==='skip-chapter')chapterSkip();return;}
  if(throwOpen){if(action==='cancel-throw'){throwOpen=false;restoreThrowCamera=true;render();restoreThrowCamera=false;}else if(action==='accessible-throw')commitGesture(DEFAULT_THROW);return;}
  if(diceRolling){if(action==='skip-dice'){if(diceScene)diceScene.skip();else{clearDiceScene();render();}}return;}
  if(audioOpen){
   if(action==='audio-close'){audioOpen=false;render();}
   else if(action==='audio-toggle'){audioPrefs={...audioPrefs,enabled:!audioPrefs.enabled};storeAudio();if(audioPrefs.enabled)void soundscape.unlock().then(ok=>{if(ok)sound('tap');});render();}
+  else if(action==='haptic-toggle'){haptics=!haptics;try{localStorage.setItem(HAPTIC_KEY,haptics?'on':'off');if(haptics&&!matchMedia('(prefers-reduced-motion: reduce)').matches)navigator.vibrate?.(12);}catch{}render();}
   else if(action==='audio-preview'){void soundscape.unlock().then(ok=>{if(ok)sound('combo');});}
   return;
  }
  if(action==='hud-explore'&&!motionBusy&&run?.phase==='prep'&&!app.querySelector('.modal')){toggleExplore();return;}
  if(audioPrefs.enabled&&soundscape.state!=='running')void soundscape.unlock();
  if(action==='graphics-settings'&&!motionBusy){help=false;graphicsOpen=true;render();return;}
- if(graphicsOpen){if(action==='graphics-diagnostic'&&gpu&&'startPerformanceAudit' in gpu){if(diagnosticRecording){diagnosticReport=gpu.finishPerformanceAudit();diagnosticRecording=false;render();}else{diagnosticReport='';diagnosticRecording=true;gpu.startPerformanceAudit();graphicsOpen=false;render();}return;}else if(action==='graphics-copy'){const area=app.querySelector<HTMLTextAreaElement>('.graphics-report');if(area){area.focus();area.select();const copied=()=>{target.textContent='Copiato';};if(navigator.clipboard)void navigator.clipboard.writeText(area.value).then(copied,()=>{try{if(document.execCommand('copy'))copied();}catch{}});else{try{if(document.execCommand('copy'))copied();}catch{}}}return;}else if(action==='graphics-close'){graphicsOpen=false;render();}else if(action==='graphics-quality'&&['full','ultra','light'].includes(a)){const url=new URL(location.href);if(a==='full'){url.searchParams.delete('quality');url.searchParams.delete('qualityChoice');}else{url.searchParams.set('quality',a);url.searchParams.set('qualityChoice','explicit');}url.searchParams.set('v','0524');url.searchParams.delete('debugRenderer');if(url.href===location.href)location.reload();else location.href=url.href;}return;}
+ if(graphicsOpen){if(action==='graphics-diagnostic'&&gpu&&'startPerformanceAudit' in gpu){if(diagnosticRecording){diagnosticReport=gpu.finishPerformanceAudit();diagnosticRecording=false;render();}else{diagnosticReport='';diagnosticRecording=true;gpu.startPerformanceAudit();graphicsOpen=false;render();}return;}else if(action==='graphics-copy'){const area=app.querySelector<HTMLTextAreaElement>('.graphics-report');if(area){area.focus();area.select();const copied=()=>{target.textContent='Copiato';};if(navigator.clipboard)void navigator.clipboard.writeText(area.value).then(copied,()=>{try{if(document.execCommand('copy'))copied();}catch{}});else{try{if(document.execCommand('copy'))copied();}catch{}}}return;}else if(action==='graphics-close'){graphicsOpen=false;render();}else if(action==='graphics-quality'&&['full','ultra','light'].includes(a)){const url=new URL(location.href);if(a==='full'){url.searchParams.delete('quality');url.searchParams.delete('qualityChoice');}else{url.searchParams.set('quality',a);url.searchParams.set('qualityChoice','explicit');}url.searchParams.set('v','0525');url.searchParams.delete('debugRenderer');if(url.href===location.href)location.reload();else location.href=url.href;}return;}
  if(action==='audio-settings'&&!motionBusy){help=false;audioOpen=true;render();return;}
  if(action==='die'||action==='tutorial-die'||action==='shop-tab'||action==='inspect-pawn')sound('tap');
  if(tutorial||tutorialFinished){

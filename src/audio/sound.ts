@@ -1,3 +1,5 @@
+import {impactVoice} from '../ui/dice-feedback.ts';
+import type {Material} from '../engine/bag.ts';
 import {THEMES,barNotes,hz} from './music.ts';
 import type {Theme} from './music.ts';
 import type {Cue} from '../ui/cinematic.ts';
@@ -103,12 +105,13 @@ export class Soundscape{
   this.track(src,this.effectVoices);src.onended=()=>{this.effectVoices.delete(src);src.disconnect();filter.disconnect();gain.disconnect();};src.start(start);src.stop(start+length+.01);
  }
  /** Short differentiated transients, driven by measured physical impact. */
- diceImpact(strength:number,kind:'floor'|'rim'|'dice'){
+ diceImpact(strength:number,kind:'floor'|'rim'|'dice',material?:Material){
   const c=this.ctx;if(!c||c.state!=='running'||!this.prefs.enabled||!this.prefs.effects||this.hidden||this.effectVoices.size>32)return;
-  const s=Math.max(.08,Math.min(1,strength)),t=c.currentTime+.008;
-  this.texture(t,kind==='floor'?.045:.032,kind==='floor'?650:kind==='rim'?1350:1950,.025+s*.21);
-  this.tone(kind==='floor'?40:kind==='rim'?52:60,t,.055,'bass',.025+s*.13,this.effectsBus!,this.effectVoices);
+  const v=impactVoice(strength,kind,material),t=c.currentTime+.008;
+  this.texture(t,kind==='floor'?.045:.032,v.cutoff,v.noiseGain);
+  this.tone(v.note,t,v.tail,v.voice,v.toneGain,this.effectsBus!,this.effectVoices);
  }
+ diceSettled(){const c=this.ctx;if(!c||c.state!=='running'||!this.prefs.enabled||!this.prefs.effects||this.hidden||this.effectVoices.size>32)return;this.tone(69,c.currentTime+.008,.12,'bell',.055,this.effectsBus!,this.effectVoices);}
  /** Sound-only cue from the actual arrival; ducking is independent of the saved volume. */
  encounter(cue:Cue){
   const c=this.ctx;if(!c||c.state!=='running'||!this.prefs.enabled||!this.prefs.effects||this.hidden)return;

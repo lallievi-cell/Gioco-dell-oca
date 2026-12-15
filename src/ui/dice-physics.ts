@@ -6,7 +6,7 @@ import type {ThrowGesture,HoldInput,HeldPose} from './throw-gesture.ts';
 // The engine uses opposite(index) = 5-index. This is the permanent face layout.
 export const NORMALS=[[0,1,0],[1,0,0],[0,0,1],[0,0,-1],[-1,0,0],[0,-1,0]] as const;
 export type Pose={position:[number,number,number];quaternion:[number,number,number,number]};
-export type DiceImpact=Readonly<{frame:number;strength:number;kind:'floor'|'rim'|'dice'}>;
+export type DiceImpact=Readonly<{frame:number;strength:number;kind:'floor'|'rim'|'dice';material?:Material;point?:[number,number,number]}>;
 export type Throw={frames:Pose[][];offsets:Quaternion[];topIndices:number[];impacts:DiceImpact[];physicsProfile?:'material-v1'|'uniform-v1';recovery?:'uniform'|'neutral'};
 /** Pick the strongest new collision, even when playback skips rendered frames. */
 export function impactBetween(sim:Throw,from:number,to:number):DiceImpact|undefined{
@@ -59,7 +59,7 @@ function attempt(count:number,seed:number,gesture?:ThrowGesture,materials?:reado
   const other=e.body;if(other.mass>0&&body.id>other.id)return;
   const speed=Math.abs(e.contact.getImpactVelocityAlongNormal());if(!Number.isFinite(speed)||speed<.85)return;
   const kind=other.mass>0?'dice':other.position.y<0?'floor':'rim';
-  const strength=Math.min(1,speed/9*(materials?Math.pow(body.mass,.20):1)),hit:DiceImpact={frame,strength,kind};const last=impacts.at(-1);
+  const strength=Math.min(1,speed/9*(materials?Math.pow(body.mass,.20):1)),hit:DiceImpact={frame,strength,kind,...(materials?{material:materials[bodies.indexOf(body)],point:[body.position.x,0,body.position.z] as [number,number,number]}:{})};const last=impacts.at(-1);
   if(last&&last.frame===frame&&last.kind===kind){if(strength>last.strength)impacts[impacts.length-1]=hit;}else impacts.push(hit);
  });
  for(let i=0;i<360;i++){
