@@ -383,6 +383,7 @@ try{
   assert.ok(Number(await page.locator('.playable-board').getAttribute('data-art-surfaces'))>30);assert.equal(await page.locator('.playable-board').getAttribute('data-illustration-art'),'painted-inlays-v1');if(art.landscapes.includes('R01'))await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-painted-folio')==='ready');
   await page.waitForFunction(()=>Number(document.querySelector('.playable-board')?.getAttribute('data-art-textures'))>=5);
   assert.equal(await page.locator('.three-board-canvas').count(),1);
+  assert.equal(await page.locator('.playable-board').getAttribute('data-frame-policy'),'coalesced-v1');
   assert.ok(await page.locator('.three-board-canvas').evaluate(c=>!!c.getContext('webgl2')));
   const renderAudit=await page.locator('.playable-board').evaluate(el=>({lights:Number(el.dataset.lightCount),shadowCasters:Number(el.dataset.shadowCasters),calls:Number(el.dataset.renderCalls),triangles:Number(el.dataset.renderTriangles),textures:Number(el.dataset.renderTextures),geometries:Number(el.dataset.renderGeometries),pixels:Number(el.dataset.renderPixels)}));
   assert.equal(renderAudit.lights,4);assert.equal(renderAudit.shadowCasters,1);for(const n of Object.values(renderAudit))assert.ok(Number.isFinite(n)&&n>0);console.log('Lighting render audit',width,height,JSON.stringify(renderAudit));
