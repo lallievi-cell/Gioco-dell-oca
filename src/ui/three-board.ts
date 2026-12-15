@@ -1004,7 +1004,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
    renderer=new T.WebGLRenderer({antialias:true,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(1.7,devicePixelRatio||1));renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.type=T.PCFShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.22;
    const pmrem=new T.PMREMGenerator(renderer),room=new RoomEnvironment();environment=pmrem.fromScene(room,.05);room.dispose();pmrem.dispose();
    renderer.domElement.className='three-board-canvas';bindOrbit(renderer.domElement);
-   renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();const previous=host;detach();environment?.dispose();environment=null;renderer?.dispose();renderer=null;if(previous)previous.dataset.rendererFailure='context-lost';});
+   renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();const previous=host;detach();environment?.dispose();environment=null;renderer?.dispose();renderer=null;if(previous){previous.dataset.rendererFailure='context-lost';previous.dispatchEvent(new CustomEvent('board-renderer-failure',{bubbles:true}));}});
    renderer.domElement.addEventListener('click',e=>{
     if(leafTurning||performance.now()<ignoreClickUntil||cameraMoving||!host||!camera||!source||host.querySelector('.motion-stage')||document.querySelector('.modal'))return;
     const r=renderer!.domElement.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1),camera);
@@ -1073,7 +1073,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   const nextMode=wrap.dataset.camera==='cinema'?'cinema':wrap.dataset.camera==='focus'?'focus':'overview';if(nextMode!==cameraMode)orbit=orbitPreset(nextMode);cameraMode=nextMode;cameraX=p.x;cameraY=p.y;focus=cameraMode!=='overview';turnStage=document.querySelector('.throw-pad')?'grip':document.querySelector('.dice-stage')?'roll':'prep';turnPose=turnCameraPose(turnStage,cameraMode,orbit.zoom,reducedMotion);wrap.dataset.turnCamera=turnStage;publishOrbit();observer=new ResizeObserver(size);observer.observe(wrap);const shell=wrap.closest('.immersive-shell');for(const el of shell?.querySelectorAll('.hud-top,.hud-bottom')??[])observer.observe(el);size();
   const identity={round:svg.getAttribute('data-round')??'',mirror:svg.getAttribute('data-mirror')??'',mode:cameraMode,position:current};
   if(handoff&&canHandoff(handoff.identity,identity,true)&&!reducedMotion){wrap.dataset.cameraHandoff='arrival';updateCamera(true,handoff.camera);}else wrap.dataset.cameraHandoff='none';
- }catch(e){console.warn('Three board fallback',e);detach();wrap.dataset.renderer='svg';wrap.dataset.rendererFailure=e instanceof Error?e.message:'setup-error';}
+ }catch(e){console.warn('Three board fallback',e);detach();wrap.dataset.renderer='svg';wrap.dataset.rendererFailure=e instanceof Error?e.message:'setup-error';wrap.dispatchEvent(new CustomEvent('board-renderer-failure',{bubbles:true}));}
 }
 export function active(svg:SVGSVGElement){return source===svg&&!!pawn&&host?.dataset.renderer==='three-webgl';}
 function idOffset(){return host?.dataset.pawnModel==='P01'?Math.PI/2:0;}

@@ -30,7 +30,7 @@ try{
  const load=async()=>{await page.reload();await act('resume').click();};
  const board=page.locator('.playable-board');
  const ready=()=>page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-renderer')==='three-webgl',{},{timeout:30000});
- await page.goto('http://127.0.0.1:4175/?renderer=three');await page.locator('.cover-art').waitFor();
+ await page.goto('http://127.0.0.1:4175/');await page.locator('.cover-art').waitFor();
  await check('home',['.home-actions','.home-footer']);
  await page.evaluate(async()=>{const {newRun}=await import('./src/engine/run.js'),{save}=await import('./src/persist/save.js');save(localStorage,newRun('player-layout-audit'));});
  await load();await ready();assert.equal(await page.locator('.immersive-shell').getAttribute('data-player-audit'),'adaptive-layout-v1');

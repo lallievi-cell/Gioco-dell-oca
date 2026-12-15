@@ -15,7 +15,7 @@ try{
  for(const [width,height] of selectedViewports){
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,isMobile:true,hasTouch:true});
   const errors=[];page.on('pageerror',e=>errors.push(String(e)));
-  await page.goto('http://127.0.0.1:4173/');await page.locator('.cover-art').waitFor();
+  await page.goto('http://127.0.0.1:4173/?debugRenderer=pixi');await page.locator('.cover-art').waitFor();
   await page.locator('.cover-art').evaluate(i=>i.decode());
   const art=await page.evaluate(async()=>await (await fetch('./assets/art.json')).json());
   assert.equal(await page.locator('.cover-art').getAttribute('src'),'./assets/'+art.cover);
@@ -341,24 +341,24 @@ try{
   assert.ok(await page.locator('[data-action="confirm"]').isDisabled());
   await page.screenshot({path:'reports/screenshots/dice-three-'+width+'x'+height+'.png'});
   // Reload preserves the same roll; force the non-WebGL presentation.
-  await page.goto('http://127.0.0.1:4173/?renderer=svg&dice=canvas');
+  await page.goto('http://127.0.0.1:4173/?debugRenderer=svg&dice=canvas');
   await page.locator('[data-action="resume"]').click();
   await page.waitForFunction(()=>document.querySelector('.dice-stage')?.getAttribute('data-dice-settled')==='true');
   assert.equal(await page.locator('.dice-stage').getAttribute('data-dice-renderer'),'canvas-3d');
   assert.equal(await page.locator('.dice-stage').getAttribute('data-top-indices'),special.map(x=>x.index).join(','));
   await page.screenshot({path:'reports/screenshots/dice-compatible-'+width+'x'+height+'.png'});
-  await page.goto('http://127.0.0.1:4173/?renderer=svg&dice=flat');
+  await page.goto('http://127.0.0.1:4173/?debugRenderer=svg&dice=flat');
   await page.locator('[data-action="resume"]').click();
   assert.equal(await page.locator('.dice-stage').getAttribute('data-dice-renderer'),'fallback');
   const persisted=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');return load(localStorage).pending.input.roll.map(x=>({index:x.index,face:x.face}));});
   assert.deepEqual(persisted,special);
-  await page.goto('http://127.0.0.1:4173/?renderer=svg');
+  await page.goto('http://127.0.0.1:4173/?debugRenderer=svg');
   await page.locator('[data-action="resume"]').click();
   assert.equal(await page.locator('.pixi-board-canvas').count(),0);
   assert.equal(await page.locator('.playable-board').getAttribute('data-renderer'),'svg');
   // Native emulated touch events, including cancellation, on the compatible renderer.
   await page.evaluate(async()=>{const {newRun}=await import('./src/engine/run.js');const {save}=await import('./src/persist/save.js');save(localStorage,newRun('touch-grab-browser'));});
-  await page.goto('http://127.0.0.1:4173/?renderer=svg&dice=canvas');await page.locator('[data-action="resume"]').click();await page.locator('[data-action^="die:"]').first().click();await page.locator('[data-action="roll"]').click();
+  await page.goto('http://127.0.0.1:4173/?debugRenderer=svg&dice=canvas');await page.locator('[data-action="resume"]').click();await page.locator('[data-action^="die:"]').first().click();await page.locator('[data-action="roll"]').click();
   await page.waitForFunction(()=>!!document.querySelector('.throw-preview')?.getAttribute('data-held-pose'));
   assert.equal(await page.locator('.throw-pad').getAttribute('data-grip-state'),'ready');assert.equal(await page.locator('.throw-engraving').count(),1);const touchBox=await page.locator('.throw-pad').boundingBox();assert.ok(touchBox);await page.locator('.throw-preview canvas').evaluate(c=>c.dataset.gripCanvas='touch-original');
   const cdp=await page.context().newCDPSession(page),touch=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y])=>({x,y,id:0}))});
@@ -375,7 +375,7 @@ try{
   const touchIndex=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');return load(localStorage).pending.input.roll.map(x=>x.index).join(',');});
   assert.equal(await page.locator('.dice-stage').getAttribute('data-top-indices'),touchIndex);await cdp.detach();
   await page.evaluate(async()=>{const {newRun}=await import('./src/engine/run.js');const {save}=await import('./src/persist/save.js');save(localStorage,newRun('three-board-browser'));});
-  await page.goto('http://127.0.0.1:4173/?renderer=three');await page.locator('[data-action="resume"]').click();
+  await page.goto('http://127.0.0.1:4173/');await page.locator('[data-action="resume"]').click();
   await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-renderer')==='three-webgl',{},{timeout:20000});
   assert.equal(await page.locator('.playable-board').getAttribute('data-mesh-cells'),'63');
   assert.ok(Number(await page.locator('.playable-board').getAttribute('data-decorations'))>10);assert.equal(await page.locator('.playable-board').getAttribute('data-vegetation-art'),'sculpted-grove-v1');assert.equal(await page.locator('.playable-board').getAttribute('data-botanical-art'),'meadow-daisies');assert.equal(await page.locator('.playable-board').getAttribute('data-diorama-motion'),'meadow-breeze');assert.ok(Number(await page.locator('.playable-board').getAttribute('data-diorama-batches'))<=3);assert.ok(Number(await page.locator('.playable-board').getAttribute('data-diorama-ornaments'))<=1);assert.ok(Number(await page.locator('.playable-board').getAttribute('data-botanical-triangles'))<=100);assert.ok(Number(await page.locator('.playable-board').getAttribute('data-understory'))>0);assert.ok(Number(await page.locator('.playable-board').getAttribute('data-vegetation-batches'))<=4);
@@ -442,7 +442,7 @@ try{
   await page.waitForFunction(()=>document.querySelector('.dice-stage')?.getAttribute('data-dice-settled')==='true',{},{timeout:20000});
   // Capture the transient reward at insertion, before later asynchronous GPU checks can outlive it.
   await page.evaluate(()=>{window.__recoveryReward=null;const observer=new MutationObserver(()=>{const node=document.querySelector('.reward-theatre');if(node){window.__recoveryReward={art:node.getAttribute('data-reward-art'),medals:node.querySelectorAll('.atelier-medal img').length,pointerEvents:getComputedStyle(node).pointerEvents};observer.disconnect();}});observer.observe(document.querySelector('#app'),{childList:true,subtree:true});});
-  const injected=await page.evaluate(()=>{const confirm=document.querySelector('[data-action="confirm"]');confirm.click();const canvas=document.querySelector('.three-board-canvas');if(!canvas||!document.querySelector('.motion-stage'))return false;canvas.dispatchEvent(new Event('webglcontextlost',{cancelable:true}));return true;});
+  const injected=await page.evaluate(()=>{const confirm=document.querySelector('[data-action="confirm"]');confirm.click();const canvas=document.querySelector('.three-board-canvas');if(!canvas||!document.querySelector('.motion-stage'))return false;canvas.dispatchEvent(new Event('webglcontextlost',{cancelable:true}));const board=document.querySelector('.playable-board>.board');return !!board&&getComputedStyle(board).opacity==='0';});
   assert.equal(injected,true,'expected a running 3D journey');assert.equal(await page.locator('.immersive-shell').getAttribute('data-hud-context'),'journey');assert.equal(await page.locator('.hud-bottom').getAttribute('data-journey-dock'),'active');assert.ok(await page.locator('.journey-docked .motion-skip').isVisible());assert.ok(await page.locator('.hud-bottom .tray').evaluate(el=>el.inert));
   await page.waitForFunction(()=>document.querySelector('#app')?.getAttribute('data-journey-recovery')==='renderer-detached');assert.equal(await page.locator('#app').getAttribute('data-journey-scheduler'),'timer');
   await page.waitForFunction(()=>!document.querySelector('.motion-stage'),{},{timeout:20000});
