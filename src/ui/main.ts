@@ -14,7 +14,9 @@ import {LESSONS,newTutorial,selectDie,ready,perform,advanceLesson} from '../tuto
 import type {Tutorial} from '../tutorial/lesson.ts';
 import {PASSAGES,newStory,loadStory,saveStory,discover,unread,readPassage,passage,contextual} from '../story/story.ts';
 import {newRun,startRoll,chooseWild,confirmRoll,choose,nextRound,useBlow,buyFeather,buySeal,sellFeather,reorderFeathers,forge,rerollShop,selectionLimit,buyTalisman,useTalisman,pawnOf,baroFlip,upcomingRule,levelOf,merchandisePrice,sealCost,talismanCapacity,standardCell,startChallenge,startDaily,continueEndless,maxRounds,baroAvailable,requiredDice} from '../engine/run.ts';
-import type {Run} from '../engine/run.ts';
+import type {Run,TalismanTarget} from '../engine/run.ts';
+import {previewAdjustment} from '../engine/adjust-forecast.ts';
+import {adjustmentText,adjustmentDelta} from './adjust-copy.ts';
 import {feather,seal,talisman} from '../engine/content.ts';
 import type {FeatherId,SealId,TalismanId} from '../engine/content.ts';
 import {CHALLENGES,dailySeed} from '../engine/modes.ts';
@@ -46,7 +48,7 @@ function setBoardCamera(wrap:HTMLElement,svg:SVGSVGElement,x:number,y:number){
 function refreshBoardCamera(){const wrap=app.querySelector<HTMLElement>('.board-wrap'),svg=wrap?.querySelector<SVGSVGElement>('svg.board');if(!wrap||!svg)return;const pos=svg.getAttribute('data-current-position')??'0',anchor=svg.querySelector('[data-anchor="'+pos+'"]');if(anchor)setBoardCamera(wrap,svg,Number(anchor.getAttribute('data-x')),Number(anchor.getAttribute('data-y')));}
 window.addEventListener('resize',()=>{if(!motionBusy)refreshBoardCamera();});
 let restoreThrowCamera=false;
-function syncBoard(retainInfo=false){refreshBoardCamera();const wrap=app.querySelector<HTMLElement>('.board-wrap'),svg=wrap?.querySelector<SVGSVGElement>('svg.board');if(!wrap||!svg){gpu?.detach();return;}if((!threeMode&&(tutorial?.run??run)?.phase==='adjust')||new URLSearchParams(location.search).get('renderer')==='svg'){gpu?.detach();wrap.dataset.renderer='svg';return;}if(gpu){const stage=throwOpen?'grip':(tutorial?.run??run)?.phase==='adjust'?'roll':restoreThrowCamera?'prep':null;restoreThrowCamera=false;if(threeMode&&'reattachForModal' in gpu&&stage&&gpu.reattachForModal(wrap,svg,stage))return;if(threeMode&&!stage&&retainInfo&&'reattachForReading' in gpu&&gpu.reattachForReading(wrap,svg))return;void gpu.sync(wrap,svg);return;}gpuLoad??=threeMode?import('./three-board.js?v=0463'):import('./pixi-scene.js');void gpuLoad.then(m=>{gpu=m;if(wrap.isConnected&&svg.isConnected)void m.sync(wrap,svg);}).catch(()=>{wrap.dataset.renderer='svg';});}
+function syncBoard(retainInfo=false){refreshBoardCamera();const wrap=app.querySelector<HTMLElement>('.board-wrap'),svg=wrap?.querySelector<SVGSVGElement>('svg.board');if(!wrap||!svg){gpu?.detach();return;}if((!threeMode&&(tutorial?.run??run)?.phase==='adjust')||new URLSearchParams(location.search).get('renderer')==='svg'){gpu?.detach();wrap.dataset.renderer='svg';return;}if(gpu){const stage=throwOpen?'grip':(tutorial?.run??run)?.phase==='adjust'?'roll':restoreThrowCamera?'prep':null;restoreThrowCamera=false;if(threeMode&&'reattachForModal' in gpu&&stage&&gpu.reattachForModal(wrap,svg,stage))return;if(threeMode&&!stage&&retainInfo&&'reattachForReading' in gpu&&gpu.reattachForReading(wrap,svg))return;void gpu.sync(wrap,svg);return;}gpuLoad??=threeMode?import('./three-board.js?v=0464'):import('./pixi-scene.js');void gpuLoad.then(m=>{gpu=m;if(wrap.isConnected&&svg.isConnected)void m.sync(wrap,svg);}).catch(()=>{wrap.dataset.renderer='svg';});}
 let audioPrefs:AudioPrefs=DEFAULT_AUDIO,audioOpen=false;
 try{audioPrefs=readAudio(localStorage);}catch{}
 const soundscape=new Soundscape(audioPrefs);
@@ -107,7 +109,7 @@ function showDiceScene(){
  if(new URLSearchParams(location.search).get('dice')==='flat'){transfer?.scene.dispose();host.dataset.diceRenderer='fallback';finish();return;}
  diceTimeout=window.setTimeout(()=>{if(stamp!==diceEpoch)return;host.dataset.diceError='Animation timeout';if(diceScene){try{diceScene.skip();if(host.dataset.diceSettled==='true')return;}catch{}}host.dataset.diceRenderer='fallback';diceScene?.dispose();diceScene=null;finish();},9000);
  if(transfer){diceScene=transfer.scene;try{if(diceScene.launch(data,gesture,animate,finish,impact)){host.dataset.continuousThrow='true';return;}}catch(e){console.warn('Continuous launch fallback',e);}diceScene.dispose();diceScene=null;delete host.dataset.diceRenderer;}
- void import('./dice-scene.js?v=0463').then(m=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback')return;diceScene=m.mountDice(host,data,animate,finish,impact,gesture);}).catch(e=>{host.dataset.diceError=String(e);console.warn('Dice import fallback',e);host.dataset.diceRenderer='fallback';finish();});
+ void import('./dice-scene.js?v=0464').then(m=>{if(stamp!==diceEpoch||!host.isConnected||host.dataset.diceRenderer==='fallback')return;diceScene=m.mountDice(host,data,animate,finish,impact,gesture);}).catch(e=>{host.dataset.diceError=String(e);console.warn('Dice import fallback',e);host.dataset.diceRenderer='fallback';finish();});
 }
 let inspectCell:number|null=null,oddsOpen=false,nextRuleOpen=false,diceGuideOpen=false,contractOpen=false;
 // Optional art manifests must never leave the startup screen waiting indefinitely.
@@ -461,7 +463,7 @@ function bindForgePreview(){
  const stamp=diceEpoch,index=forgeMode==='face'?forgeIndex:0,faces=[...die.faces];if(forgeMode==='face')faces[index]=run.shop.faceOffers[forgeOffer];
  const material=forgeMode==='material'?run.shop.materialOffers[forgeMat]:die.material;
  const data=[{id,faces,index,material}];
- void import('./dice-scene.js?v=0463').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
+ void import('./dice-scene.js?v=0464').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
 }
 function forgeView(r:Run){
  const s=r.shop!,available=Object.keys(r.bag.dice).filter(id=>!r.bag.destroyed.includes(id)&&!r.bag.dice[id].loan);
@@ -522,6 +524,30 @@ function talismanFeedback(id:TalismanId){
  node.innerHTML=talismanImage(id,'talisman-flash-art')+'<span><small>TALISMANO CONSUMATO</small><strong>'+esc(talisman(id).name)+'</strong><small>Effetto applicato</small></span>';
  app.querySelector('.shell')?.append(node);setTimeout(()=>node.remove(),2000);
 }
+function readTalismanTarget(root:ParentNode=document):TalismanTarget{
+ const get=(k:string)=>root.querySelector<HTMLSelectElement>('#'+k)?.value;
+ return {die:get('tal-die'),index:Number(get('tal-index')),amount:Number(get('tal-amount')),delta:Number(get('tal-delta')),from:Number(get('tal-from')),to:Number(get('tal-to'))};
+}
+function refreshAdjustmentComparison(){
+ if(!run||!talPick||run.phase!=='adjust')return;
+ const view=app.querySelector<HTMLElement>('.adjust-comparison'),panel=view?.closest('.panel');if(!view||!panel)return;
+ const before=previewAdjustment(run),after=previewAdjustment(run,{kind:'talisman',id:talPick,target:readTalismanTarget(panel)});
+ view.dataset.before=before.kind;view.dataset.after=after.kind;
+ view.querySelector('.adjust-before')!.textContent=adjustmentText(before);
+ view.querySelector('.adjust-after')!.textContent=adjustmentText(after);
+ view.querySelector('.adjust-delta')!.textContent=after.kind==='invalid'?after.reason:adjustmentDelta(before,after);
+ const confirm=panel.querySelector<HTMLButtonElement>('[data-action="confirm-tal"]');if(confirm)confirm.disabled=after.kind==='invalid';
+}
+function adjustmentButton(label:string,action:string,text:string){
+ return '<button class="adjust-option" data-action="'+esc(action)+'"><strong>'+esc(label)+'</strong><small>'+esc(text)+'</small></button>';
+}
+function adjustmentControls(r:Run){
+ const p=r.pending!,wild=p.unresolved[0],before=previewAdjustment(r);
+ const summary='<div class="adjust-current" data-adjust-forecast="'+before.kind+'"><small>ESITO SENZA ALTRI INTERVENTI</small><strong>'+esc(adjustmentText(before))+'</strong></div>';
+ if(wild)return summary+'<p class="mini">Scegli il valore del Jolly: l’anteprima non consuma risorse.</p><div class="wild-forecast-grid">'+Array.from({length:6},(_,i)=>adjustmentButton(String(i+1),'wild:'+wild+':'+(i+1),adjustmentText(previewAdjustment(r,{kind:'wild',die:wild,value:i+1})))).join('')+'</div>';
+ const baro=baroAvailable(r)&&!p.adjusted?p.input.roll.map(d=>adjustmentButton('Baro · '+d.id,'baro:'+d.id,adjustmentText(previewAdjustment(r,{kind:'baro',die:d.id})))).join(''):'';
+ return summary+talismanBar(r,'ADJUST')+(baro?'<div class="baro-forecast-grid">'+baro+'</div>':'');
+}
 function talismanModal(r:Run,id:TalismanId){
  const f=talisman(id);
  const select=(name:string,opts:[string,string][])=>'<select id="'+name+'" aria-label="'+name+'">'+opts.map(([v,l])=>'<option value="'+esc(v)+'">'+esc(l)+'</option>').join('')+'</select>';
@@ -536,7 +562,8 @@ function talismanModal(r:Run,id:TalismanId){
   const to=BOARD.filter(t=>standardCell(r,t.position)&&!r.seals[t.position]).map(t=>[String(t.position),String(t.position)] as [string,string]);
   fields+=select('tal-from',from)+select('tal-to',to);valid=!!from.length&&!!to.length;
  }
- return modal(f.name,'<div class="talisman-detail">'+talismanImage(id,'talisman-hero')+'<div class="eyebrow">'+talismanTiming(id)+' · MONOUSO</div><p>'+esc(talismanDescription(id))+'</p></div><div class="choices">'+fields+btn('Usa Talismano','confirm-tal',!valid,'primary')+btn('Annulla','cancel-tal')+'</div>');
+ const comparison=r.phase==='adjust'?'<div class="adjust-comparison" aria-live="polite"><div><small>SENZA TALISMANO</small><strong class="adjust-before"></strong></div><div><small>CON TALISMANO</small><strong class="adjust-after"></strong></div><p class="adjust-delta mini"></p><p class="mini">Il Talismano sarà consumato soltanto alla conferma. Punti e Ducati prima delle ricompense di fine Giro; Vetro e altri effetti casuali non anticipati.</p></div>':'';
+ return modal(f.name,'<div class="talisman-detail">'+talismanImage(id,'talisman-hero')+'<div class="eyebrow">'+talismanTiming(id)+' · MONOUSO</div><p>'+esc(talismanDescription(id))+'</p></div><div class="choices">'+fields+comparison+btn('Usa Talismano','confirm-tal',!valid,'primary')+btn('Annulla','cancel-tal')+'</div>');
 }
 function tutorialView(){
  if(tutorialFinished)return '<div class="shell home-shell tutorial-shell"><section class="tutorial-end"><div class="eyebrow">LEZIONI CONCLUSE</div>'+portrait('P01','tutorial-hero')+'<h1>Il viaggio è tuo</h1><p>Ora sai come usare i dadi, superare il Giardino e costruire la tua strategia. Le partite vere usano dadi casuali e non hanno risultati predisposti.</p>'+btn('Torna al menu','tutorial-exit',false,'primary')+'</section></div>';
@@ -563,7 +590,7 @@ function bindThrowPad(){
  const stamp=diceEpoch,data=ids.map(id=>({id,faces:active.bag.dice[id].faces,index:0,material:active.bag.dice[id].material}));
  const label=pad.querySelector<HTMLElement>('.throw-label')!;
  let pointer=-1,samples:SwipeSample[]=[],travel=0,held:HoldInput|null=null;
- void import('./dice-scene.js?v=0463').then(m=>{if(stamp===diceEpoch&&host.isConnected){diceScene=m.mountDice(host,data,false,()=>{},()=>{},undefined,true);if(held)diceScene.hold(held);}}).catch(()=>{});
+ void import('./dice-scene.js?v=0464').then(m=>{if(stamp===diceEpoch&&host.isConnected){diceScene=m.mountDice(host,data,false,()=>{},()=>{},undefined,true);if(held)diceScene.hold(held);}}).catch(()=>{});
  const update=(e:PointerEvent)=>{
   const last=samples.at(-1),at=e.timeStamp;if(last)travel+=Math.hypot(e.clientX-last.x,e.clientY-last.y);
   samples.push({x:e.clientX,y:e.clientY,at});while(samples.length>3&&(at-samples[0].at>1000||samples.length>64))samples.shift();
@@ -719,10 +746,10 @@ function stageScreenTransition(before:ScreenSnapshot){
 function render(){
  if(chapterSkip)chapterSkip();const previousScreen=screenSnapshot();clearDiceScene();const theme=audioTheme();soundscape.setTheme(theme);app.dataset.audioTheme=theme;
  if(tutorial||tutorialFinished){app.innerHTML=tutorialView();if(throwOpen)app.querySelector('.shell')?.insertAdjacentHTML('beforeend',throwDialog());syncBoard();showDiceScene();bindThrowPad();return;}
- let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.46.3</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
+ let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.46.4</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
  if(error)body+='<div class="error" role="alert">'+esc(error)+'</div>';
  if(showHome||!run){
-  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.46.3</span></footer></section>';
+  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.46.4</span></footer></section>';
  }else{
   const r=run;if(r.phase!=='won'&&r.phase!=='lost')body+='<div class="mini pawn-run-label">'+(portraitIds.has(pawnOf(r))?portrait(pawnOf(r),'pawn-hud'):'')+esc(pawn(pawnOf(r)).name)+' · '+(r.mode==='daily'?'Giornaliera locale, non classificata':r.mode==='challenge'?'Sfida '+r.challengeId:r.mode==='endless'?'Endless':'Piumaggio '+levelOf(r))+'</div>'+stats(r)+feathers(r);
   if(r.phase==='roundWon')body+=shopView(r);
@@ -733,7 +760,7 @@ function render(){
    body+='<div class="rule-strip">'+(r.rule!=='none'?'<button class="rule-open" data-action="show-encounter" aria-label="Dettagli della regola del Giro">'+(ruleInfo(r.rule)&&ruleArt.has(ruleInfo(r.rule)!.id)?ruleImage(r.rule,'rule-thumb'):'')+'<span>'+esc(ruleInfo(r.rule)?.name??'Regola')+'</span><span aria-hidden="true">ⓘ</span></button>':'<span class="mini">Nessuna penalità speciale</span>')+(r.contract?btn('Contratto: '+({single:'un dado',even:'movimento pari',seven:'somma 7',double:'due uguali'})[r.contract]+' ⓘ','contract-guide',false,'contract-button'):'')+'</div><div class="board-wrap playable-board">'+board(r,p.targets)+'</div>'+talismanBar(r,'PREP')+'<div class="status action-summary"><div class="turn-summary">'+(r.last?'<button class="last-turn-button" data-action="turn-detail">Ultimo lancio <strong>+'+num(r.last.score)+'</strong> <span aria-hidden="true">ⓘ</span><small class="last-arrival">Casella '+r.position+' · '+esc(r.position===0?'Partenza':names[cellKind(r,r.position)])+'</small></button>':'<span class="mini">Raggiungi la soglia e il Giardino</span>')+(threeMode?'<div class="camera-controls" aria-label="Telecamera">'+btn('Atlante','board-overview',false,'camera-option '+(!boardFocus?'chosen':''))+btn('Viandante','board-focus',false,'camera-option '+(boardFocus&&!cinemaCamera?'chosen':''))+btn('Cinema','board-cinema',false,'camera-option '+(cinemaCamera?'chosen':''))+'</div>':btn(boardFocus?'Panorama':'Zoom','board-focus',false,'map-open camera-button'))+btn('Mappa','inspect-cell',false,'map-open')+'</div><div class="preview-summary"><span class="selected-label" data-tactical-preview="'+(p.ready?'checkpoint-v1':'inactive')+'">'+esc(p.text)+'</span>'+btn('Bussola','odds',!p.ready,'odds-open')+btn('Dadi ⓘ','dice-guide',false,'map-open')+'</div></div><div class="tray" style="grid-template-columns:repeat('+r.bag.tray.length+',minmax(0,1fr))">'+r.bag.tray.map(id=>{const d=r.bag.dice[id];return '<button class="die material-'+d.material+' '+(selected.includes(id)?'selected':'')+'" data-action="die:'+id+'" aria-pressed="'+selected.includes(id)+'" '+(r.phase!=='prep'?'disabled':'')+'><span class="die-display">'+dieArt(d.material,'die-illustration')+'<span class="faces">'+d.faces.map(f=>'<span class="face-chip">'+esc(face(f))+'</span>').join('')+'</span></span><span class="material">'+mats[d.material]+'</span><span class="die-check" aria-hidden="true">'+(selected.includes(id)?'✓':'')+'</span></button>';}).join('')+'</div><div class="rollbar">'+btn('Cambia dadi · '+r.blows,'blow',!!blowBlock(r,selected))+btn(selected.length?'Lancia '+selected.length+(selected.length===1?' dado':' dadi'):'Scegli i dadi','roll',!!rollBlock(r,selected),'primary')+'</div>'+(r.phase==='prep'&&(rollBlock(r,selected)||blowBlock(r,selected)&&selected.length)?'<p class="action-hint" role="status">'+esc(rollBlock(r,selected)??blowBlock(r,selected)??'')+'</p>':'');
    if(r.phase==='adjust'){
     const p=r.pending!;const wild=p.unresolved[0];
-    body+=modal('Il lancio','<div class="dice-stage" aria-label="Vassoio dei dadi tridimensionali"></div><div class="dice-stage-status" role="status">'+(revealRoll?'I dadi rotolano…':'Risultato del lancio')+'</div>'+(revealRoll?btn('Salta animazione','skip-dice',false,'dice-skip'):'')+'<div class="rolled-dice">'+p.input.roll.map((x,i)=>'<div class="rolled-die" style="--die-index:'+i+'">'+dieArt(x.material,'rolled-art')+'<strong class="rolled-value">'+esc(face(x.face==='wild'&&!p.unresolved.includes(x.id)?x.resolved:x.face))+'</strong><span class="rolled-material">'+mats[x.material]+' · '+esc(x.id)+'</span></div>').join('')+'</div><div class="choices">'+(wild?'<p>È uscito un Jolly! Scegli il numero da usare al posto della stella.</p>'+Array.from({length:6},(_,i)=>btn(String(i+1),'wild:'+wild+':'+(i+1))).join(''):talismanBar(r,'ADJUST')+(baroAvailable(r)&&!p.adjusted?p.input.roll.map(d=>btn('Baro: capovolgi '+d.id,'baro:'+d.id)).join(''):''))+btn('Avanza','confirm',!!wild,'primary')+'</div>');
+    body+=modal('Il lancio','<div class="dice-stage" aria-label="Vassoio dei dadi tridimensionali"></div><div class="dice-stage-status" role="status">'+(revealRoll?'I dadi rotolano…':'Risultato del lancio')+'</div>'+(revealRoll?btn('Salta animazione','skip-dice',false,'dice-skip'):'')+'<div class="rolled-dice">'+p.input.roll.map((x,i)=>'<div class="rolled-die" style="--die-index:'+i+'">'+dieArt(x.material,'rolled-art')+'<strong class="rolled-value">'+esc(face((x.face==='wild'&&!p.unresolved.includes(x.id))||(typeof x.face==='number'&&x.resolved!==x.face)?x.resolved:x.face))+'</strong><span class="rolled-material">'+mats[x.material]+' · '+esc(x.id)+'</span></div>').join('')+'</div><div class="choices">'+adjustmentControls(r)+btn('Avanza','confirm',!!wild,'primary')+'</div>');
    }
    if(r.phase==='choice'){
     const c=r.choice!;const labels={enter:'Entra nel Giardino',overkill:'Rimbalza per altri punti',rest:'Prosegui',coins:'Spendi 1 lancio: +5 Ducati',factor:'Spendi 1 lancio: +1 al moltiplicatore dei prossimi lanci del Giro',both:'Spendi 2 lanci: entrambi',contract:'Accetta la sfida',bail:'Paga 5 Ducati',stop:'Fermati qui',advance:'Avanza di 2 caselle'};
@@ -759,7 +786,7 @@ function render(){
  if(contractOpen&&run?.contract&&!showHome)body+=contractGuide(run);
  if(nextRuleOpen&&run?.phase==='roundWon'){const next=upcomingRule(run),info=ruleInfo(next);if(info)body+=modal(info.name,ruleImage(next,'next-rule-hero')+'<p>'+esc(ruleDescription(next))+'</p>'+btn('Chiudi','close-next-rule',false,'primary'));}
  if(audioOpen)body+=audioModal();
- app.innerHTML=body+(throwOpen?throwDialog():'')+'</div>';royalInterface();immersiveHUD();syncBoard(mayRetainBoard(previousScreen,screenSnapshot()));showDiceScene();bindThrowPad();bindForgePreview();stageScreenTransition(previousScreen);
+ app.innerHTML=body+(throwOpen?throwDialog():'')+'</div>';royalInterface();immersiveHUD();refreshAdjustmentComparison();syncBoard(mayRetainBoard(previousScreen,screenSnapshot()));showDiceScene();bindThrowPad();bindForgePreview();stageScreenTransition(previousScreen);
 }
 const val=(id:string)=>(document.getElementById(id) as HTMLSelectElement).value;
 app.addEventListener('input',e=>{
@@ -772,6 +799,7 @@ app.addEventListener('input',e=>{
 });
 app.addEventListener('change',e=>{
  const target=e.target;
+ if(target instanceof HTMLSelectElement&&talPick&&run?.phase==='adjust'&&['tal-die','tal-delta'].includes(target.id)){refreshAdjustmentComparison();return;}
  if(target instanceof HTMLSelectElement&&run?.phase==='roundWon'&&shopTab==='forge'&&['forge-die','forge-index','forge-face','forge-material'].includes(target.id)){
   if(target.id==='forge-die')forgeDie=target.value;else if(target.id==='forge-index')forgeIndex=Number(target.value);else if(target.id==='forge-face')forgeOffer=Number(target.value);else forgeMat=Number(target.value);
   render();return;
@@ -864,7 +892,7 @@ app.addEventListener('click',e=>{
  case 'buy-tal':apply(()=>buyTalisman(r,a as TalismanId));break;
  case 'tal':talPick=a as TalismanId;render();break;
  case 'cancel-tal':talPick=null;render();break;
- case 'confirm-tal':{const id=talPick!;const get=(k:string)=>(document.getElementById(k) as HTMLSelectElement|null)?.value;const target={die:get('tal-die'),index:Number(get('tal-index')),amount:Number(get('tal-amount')),delta:Number(get('tal-delta')),from:Number(get('tal-from')),to:Number(get('tal-to'))};talPick=null;apply(()=>useTalisman(r,id,target));if(run!==r&&(run?.talismans??[]).length<(r.talismans??[]).length)talismanFeedback(id);break;}
+ case 'confirm-tal':{const id=talPick!;const target=readTalismanTarget();talPick=null;apply(()=>useTalisman(r,id,target));if(run!==r&&(run?.talismans??[]).length<(r.talismans??[]).length)talismanFeedback(id);break;}
  case 'buy':apply(()=>buyFeather(r,a as FeatherId));break;
  case 'sell':if(r.phase==='roundWon'&&r.feathers.includes(a as FeatherId)&&window.confirm('Vendere '+feather(a as FeatherId).name+'?')){featherPick=null;apply(()=>sellFeather(r,a as FeatherId));}break;
  case 'up':{const ids=[...r.feathers],i=ids.indexOf(a as FeatherId);if(i>0){[ids[i-1],ids[i]]=[ids[i],ids[i-1]];apply(()=>reorderFeathers(r,ids));}break;}

@@ -1330,3 +1330,19 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 .shell .panel[data-codex-panel] .tactical-bar i.tactical-choice-bar{background:#b18a4d}
 .tactical-conditional{border-left:2px solid #ac8b54;padding:2px 8px;margin:8px 0;background:#d8c49b38}
 .tactical-conditional p{font-size:12px;margin:5px 0}
+
+/* Tactical result controls: exact public outcome before each legal intervention. */
+.adjust-current{padding:6px 9px;border-radius:7px;border:1px solid #ad8e5760;background:#dbcba55c;display:grid;gap:3px;color:#40543d}
+.adjust-current small,.adjust-comparison small{font:650 8px/1.2 system-ui;letter-spacing:.5px;color:#846a3c}
+.adjust-current strong,.adjust-comparison strong{font:650 13px/1.25 system-ui;overflow-wrap:anywhere}
+.wild-forecast-grid,.baro-forecast-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.adjust-option{display:grid;gap:3px;text-align:left;align-content:center;min-height:44px;padding:5px 7px;border:1px solid #ad8e5770;border-radius:6px;background:#e6d3ac;color:#3e3527;box-shadow:none}
+.adjust-option strong{font:700 14px/1.2 Georgia;color:#40543d}
+.adjust-option small{font:10px/1.25 system-ui;overflow-wrap:anywhere}
+.adjust-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;border:1px solid #ad8e5760;border-radius:8px;padding:7px;background:#dac7a26e}
+.adjust-comparison>div{display:grid;gap:3px}
+.adjust-comparison .adjust-after{color:#36553c}
+.adjust-comparison[data-after=invalid] .adjust-after{color:#8e3026}
+.adjust-comparison p{grid-column:1/-1;margin:2px 0;font:11px/1.35 system-ui;color:#59472e}
+.adjust-comparison .adjust-delta{font-weight:650}
+@media(min-width:380px){.wild-forecast-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
