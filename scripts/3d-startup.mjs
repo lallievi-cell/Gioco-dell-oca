@@ -11,7 +11,7 @@ try{
  await page.reload();await page.locator('.cover-art').waitFor();
  await page.goto('http://127.0.0.1:4176/?preload=off');await page.locator('.cover-art').waitFor();
  const saved=await page.evaluate(()=>JSON.stringify({...localStorage}));
- const module='**/src/ui/three-board-0509.js';await page.route(module,route=>route.abort('failed'));
+ const module='**/src/ui/three-board-0510.js';await page.route(module,route=>route.abort('failed'));
  await page.locator('[data-action="resume"]').click();
  const board=page.locator('.playable-board');await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-board-status')==='failed',{},{timeout:20000});
  assert.equal(await board.locator('svg.board').evaluate(el=>getComputedStyle(el).opacity),'0');
@@ -39,6 +39,8 @@ try{
  assert.equal(await board.getAttribute('data-mesh-cells'),'63');
  await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-board-environment')==='room',{},{timeout:45000});
  assert.equal(await page.evaluate(()=>JSON.stringify({...localStorage})),saved);
+ // Optional local performance report: no save mutations and no quality change.
+ await page.locator('[data-action="help"]').click();await page.locator('[data-action="graphics-settings"]').click();await page.locator('[data-action="graphics-diagnostic"]').click();await page.locator('[data-action="board-overview"]').click();await page.waitForFunction(()=>!!document.querySelector('.perf-indicator'),{},{timeout:10000});await page.locator('[data-action="board-focus"]').click();await page.locator('[data-action="help"]').click();await page.locator('[data-action="graphics-settings"]').click();await page.locator('[data-action="graphics-diagnostic"]').click();const report=await page.locator('.graphics-report').inputValue();assert.match(report,/Profilo attivo: full/);assert.match(report,/Canvas: \d+ × \d+/);assert.match(report,/CPU p95/);assert.equal(await page.evaluate(()=>JSON.stringify({...localStorage})),saved);await page.locator('[data-action="graphics-close"]').click();
  // Ultra is opt-in via the actual graphics settings, not a debug-only URL.
  await page.locator('[data-action="help"]').click();await page.locator('[data-action="graphics-settings"]').click();
  assert.equal(await page.locator('[data-action="graphics-quality:full"]').getAttribute('aria-pressed'),'true');

@@ -1,3 +1,4 @@
+import {RenderAudit,type RenderPhase} from './performance-audit.ts';
 import {cinematicFrameDue,cinematicDelta} from './frame-pacing.ts';
 import {journeyShadowDue,openingShadowDue,type ShadowPose} from './shadow-schedule.ts';
 import * as T from 'three';
@@ -418,13 +419,38 @@ function stageEncounterLight(cue:Cue|undefined,settled:boolean,hold:number,remai
  if(host&&host.dataset.encounterLight!==p.name)host.dataset.encounterLight=p.name;
 }
 let queuedDraw=0,drawRequests=0,mergedDraws=0;
+const perfAudit=new RenderAudit();
+let perfRecording=false,perfLastUI=-Infinity,perfSnapshot:Record<string,string|number>={};
+let perfBegun=0,perfRecoveries=0;
+document.addEventListener('visibilitychange',()=>perfAudit.interrupt());
+export function startPerformanceAudit(){perfAudit.reset();perfSnapshot={};perfBegun=performance.now();perfRecoveries=0;perfRecording=true;perfLastUI=-Infinity;requestDraw();}
+export function finishPerformanceAudit(){perfRecording=false;host?.querySelector('.perf-indicator')?.remove();return performanceReport();}
+export function performanceReport(){
+ const phases=perfAudit.summary(),lines=['SPIRALE 63 · Alpha 0.51.0','Diagnostica locale · '+Math.round((performance.now()-perfBegun)/1000)+' s',...Object.entries(perfSnapshot).map(([k,v])=>k+': '+v),'Ripristini WebGL: '+perfRecoveries,'','Cadenza dei render (non FPS del display); CPU = tempo JS + invio comandi, non tempo GPU.','Riposo: aggiornamento intenzionalmente limitato. Intervalli >1 s e pause esclusi.'];
+ const names:Record<RenderPhase,string>={idle:'Riposo',camera:'Telecamera',journey:'Movimento',book:'Libro',update:'Aggiornamenti'};
+ for(const p of phases)lines.push(names[p.phase]+': '+p.frames+' render; '+p.intervalSamples+' intervalli; Hz '+(p.renderHz??'n/d')+'; p95 intervallo '+(p.p95IntervalMs??'n/d')+' ms; CPU media '+(p.cpuMeanMs??'n/d')+' ms; CPU p95 '+(p.cpuP95Ms??'n/d')+' ms');
+ return lines.join('\n');
+}
+function samplePerformance(start:number){
+ if(!perfRecording||!renderer||!host)return;
+ if(document.hidden||document.querySelector('.modal')){perfAudit.interrupt();return;}
+ const phase:RenderPhase=leafTurning?'book':animating?'journey':cameraMoving||touches.size?'camera':turnStage==='prep'?'idle':'update';
+ const now=performance.now();perfAudit.record(phase,start,now-start);
+ if(now-perfLastUI<500)return;perfLastUI=now;
+ const buffer=renderer.getDrawingBufferSize(renderSize),info=renderer.info;
+ perfSnapshot={'Profilo richiesto':requestedQuality,'Profilo attivo':host.dataset.boardQuality??requestedQuality,'Canvas':buffer.x+' × '+buffer.y,'DPR render':renderer.getPixelRatio(),'DPR dispositivo':devicePixelRatio||1,'Riflessi':host.dataset.boardEnvironment??'n/d','Draw call':info.render.calls,'Triangoli':info.render.triangles,'Texture GPU (numero)':info.memory.textures,'Geometrie GPU (numero)':info.memory.geometries,'Shadow pass':shadowPasses,'Render con ombre riutilizzate':shadowReuses,'Scene revision':revision,'Capitolo':source?.dataset.round??'n/d','Aggiornamenti accorpati':mergedDraws};
+ let indicator=host.querySelector<HTMLElement>('.perf-indicator');if(!indicator){indicator=document.createElement('span');indicator.className='perf-indicator';indicator.setAttribute('aria-hidden','true');host.append(indicator);}
+ const row=perfAudit.summary().find(p=>p.phase===phase);
+ indicator.textContent='REC · '+(phase==='idle'?'riposo':phase==='camera'?'camera':phase==='journey'?'viaggio':phase==='book'?'libro':'update')+' · '+(row?.renderHz??'—')+' Hz';
+}
+
 /** Merge asynchronous texture/resize notifications; active animation draws consume the pending request. */
 function requestDraw(){
  if(!renderer||!scene||!camera||!host?.isConnected)return;drawRequests++;
  if(queuedDraw){mergedDraws++;return;}
  const stamp=revision;queuedDraw=requestAnimationFrame(()=>{queuedDraw=0;if(stamp!==revision||!host?.isConnected)return;draw();});
 }
-function draw(){if(queuedDraw){cancelAnimationFrame(queuedDraw);queuedDraw=0;mergedDraws++;}if(renderer&&scene&&camera){updateWanderer();updateLivingMiniatures();updateNumbers();updateCelebration();const time=reducedMotion?0:windClock;for(const m of waterShaders){m.uniforms.time.value=time;camera.getWorldDirection(m.uniforms.viewDir.value).negate();}const refreshShadow=renderer.shadowMap.needsUpdate;renderer.render(scene,camera);if(refreshShadow)shadowPasses++;else shadowReuses++;if(host){host.dataset.shadowPolicy='caster-dirty-v1';host.dataset.shadowPasses=String(shadowPasses);host.dataset.shadowReuses=String(shadowReuses);host.dataset.framePolicy='coalesced-v1';host.dataset.drawRequests=String(drawRequests);host.dataset.mergedDraws=String(mergedDraws);}if(host&&!renderer.getContext().isContextLost()&&renderer.info.render.triangles>0){host.dataset.first3dFrame='true';scheduleReflection();}
+function draw(){if(queuedDraw){cancelAnimationFrame(queuedDraw);queuedDraw=0;mergedDraws++;}if(renderer&&scene&&camera){const auditStart=perfRecording?performance.now():0;updateWanderer();updateLivingMiniatures();updateNumbers();updateCelebration();const time=reducedMotion?0:windClock;for(const m of waterShaders){m.uniforms.time.value=time;camera.getWorldDirection(m.uniforms.viewDir.value).negate();}const refreshShadow=renderer.shadowMap.needsUpdate;renderer.render(scene,camera);samplePerformance(auditStart);if(refreshShadow)shadowPasses++;else shadowReuses++;if(host){host.dataset.shadowPolicy='caster-dirty-v1';host.dataset.shadowPasses=String(shadowPasses);host.dataset.shadowReuses=String(shadowReuses);host.dataset.framePolicy='coalesced-v1';host.dataset.drawRequests=String(drawRequests);host.dataset.mergedDraws=String(mergedDraws);}if(host&&!renderer.getContext().isContextLost()&&renderer.info.render.triangles>0){host.dataset.first3dFrame='true';scheduleReflection();}
  // Sample the renderer's actual counters after an existing render, not a second render or timer.
  const now=performance.now();if(host&&now-lastRenderAudit>=500){lastRenderAudit=now;const i=renderer.info;host.dataset.renderCalls=String(i.render.calls);host.dataset.renderTriangles=String(i.render.triangles);host.dataset.renderTextures=String(i.memory.textures);host.dataset.renderGeometries=String(i.memory.geometries);renderer.getDrawingBufferSize(renderSize);host.dataset.renderPixels=String(renderSize.x*renderSize.y);publishResourceAudit();}
 }}
@@ -1030,7 +1056,7 @@ function disposeScene(){
  scene?.traverse(o=>{if(o instanceof T.DirectionalLight)o.shadow.dispose();if(o instanceof T.InstancedMesh)o.dispose();if(o instanceof T.Mesh||o instanceof T.Sprite||o instanceof T.Points){if(o instanceof T.Mesh||o instanceof T.Points)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);for(const key of ['map','bumpMap','roughnessMap','normalMap','metalnessMap','emissiveMap','aoMap','alphaMap'] as const){const tex=(m as T.MeshStandardMaterial)[key];if(tex instanceof T.Texture)textures.add(tex);}}}});
  lastRenderAudit=-Infinity;lastAmbient=0;windBatches=[];windProfile=null;windOrnament=null;windClock=0;resetWanderer();turnStage='prep';turnPose=NEUTRAL_TURN_CAMERA;journeyFrame=null;journeyPitch=0;journeyHeight=0;journeyZoom=1;journeyLast=0;journeyShadow=0;lastShadowPose=null;shadowPasses=0;shadowReuses=0;bookStage=null;worldStage=null;shadowKey=null;encounterRig=null;cellNumbers=[];livingRigs=[];lastLiving=0;sceneTextures.clear();textures.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());geometries.forEach(x=>x.dispose());scene=null;pawn=null;pawnBody=null;camera=null;fx=null;ambient=null;waterShaders=[];encounterSlots=[];encounterCursor=0;encounterTextures.clear();pawnLegs=[];pawnWings=[];pawnArms=[];glowMeshes=[];destinationGlow=null;arrivalGlow=null;picks=[];
 }
-export function detach(){cancelAnimationFrame(queuedDraw);queuedDraw=0;drawRequests=0;mergedDraws=0;clearTimeout(reflectionTimer);reflectionTimer=0;arrivalHandoff=null;leafCancel?.();revision++;cancelAnimationFrame(orbitRaf);orbitRaf=0;touches.clear();dragged=false;cancelAnimationFrame(raf);cancelAnimationFrame(ambientRaf);cancelAnimationFrame(cameraRaf);cameraMoving=false;animating=false;observer?.disconnect();observer=null;host?.classList.remove('three-ready');if(host?.dataset.renderer==='three-webgl')host.dataset.renderer='svg';renderer?.domElement.remove();disposeScene();host=null;source=null;}
+export function detach(){perfAudit.interrupt();cancelAnimationFrame(queuedDraw);queuedDraw=0;drawRequests=0;mergedDraws=0;clearTimeout(reflectionTimer);reflectionTimer=0;arrivalHandoff=null;leafCancel?.();revision++;cancelAnimationFrame(orbitRaf);orbitRaf=0;touches.clear();dragged=false;cancelAnimationFrame(raf);cancelAnimationFrame(ambientRaf);cancelAnimationFrame(cameraRaf);cameraMoving=false;animating=false;observer?.disconnect();observer=null;host?.classList.remove('three-ready');if(host?.dataset.renderer==='three-webgl')host.dataset.renderer='svg';renderer?.domElement.remove();disposeScene();host=null;source=null;}
 const immediateTarget=new T.OrthographicCamera();
 function targetCamera(reuse?:T.OrthographicCamera){
  if(!host||!renderer||!camera)return null;
@@ -1168,7 +1194,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
    if(!lightQuality()&&!deferredEnvironment){try{environment=bakeReflection(renderer);}catch(e){console.warn('Optional reflection startup',e);}}
    renderer.domElement.className='three-board-canvas';bindOrbit(renderer.domElement);
    const owner=renderer;
-   owner.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();if(renderer!==owner)return;const previous=host;detach();retireRenderer();if(previous){previous.dataset.rendererFailure='context-lost';previous.dispatchEvent(new CustomEvent('board-renderer-failure',{bubbles:true}));}});
+   owner.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();if(renderer!==owner)return;const previous=host;if(perfRecording)perfRecoveries++;detach();retireRenderer();if(previous){previous.dataset.rendererFailure='context-lost';previous.dispatchEvent(new CustomEvent('board-renderer-failure',{bubbles:true}));}});
    renderer.domElement.addEventListener('click',e=>{
     if(leafTurning||performance.now()<ignoreClickUntil||cameraMoving||!host||!camera||!source||host.querySelector('.motion-stage')||document.querySelector('.modal'))return;
     const r=renderer!.domElement.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1),camera);
