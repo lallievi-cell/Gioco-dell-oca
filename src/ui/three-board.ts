@@ -107,6 +107,7 @@ let orbit:OrbitState=orbitPreset('overview'),orbitRaf=0,dragged=false,ignoreClic
 let leafCancel:(()=>void)|null=null,leafTurning=false;
 let bookStage:T.Group|null=null,worldStage:T.Group|null=null,shadowKey:T.DirectionalLight|null=null;
 let dawnHeroAim:T.Vector3|null=null;
+let diceFieldReframe:(()=>void)|null=null,diceFieldClose:(()=>void)|null=null;
 let lastShadowPose:ShadowPose|null=null,shadowPasses=0,shadowReuses=0;
 let encounterRig:{fill:T.DirectionalLight;rim:T.DirectionalLight;fillColor:T.Color;rimColor:T.Color;fillPower:number;rimPower:number}|null=null;
 const lightAccent=new T.Color(),lightTarget=new T.Color();
@@ -1157,7 +1158,7 @@ function disposeScene(){
  scene?.traverse(o=>{if(o instanceof T.DirectionalLight)o.shadow.dispose();if(o instanceof T.InstancedMesh)o.dispose();if(o instanceof T.Mesh||o instanceof T.Sprite||o instanceof T.Points){if(o instanceof T.Mesh||o instanceof T.Points)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);for(const key of ['map','bumpMap','roughnessMap','normalMap','metalnessMap','emissiveMap','aoMap','alphaMap'] as const){const tex=(m as T.MeshStandardMaterial)[key];if(tex instanceof T.Texture)textures.add(tex);}}}});
  lastRenderAudit=-Infinity;lastAmbient=0;windBatches=[];windProfile=null;windOrnament=null;windClock=0;resetWanderer();turnStage='prep';turnPose=NEUTRAL_TURN_CAMERA;journeyFrame=null;journeyPitch=0;journeyHeight=0;journeyZoom=1;journeyLast=0;journeyShadow=0;lastShadowPose=null;shadowPasses=0;shadowReuses=0;bookStage=null;worldStage=null;shadowKey=null;dawnHeroAim=null;encounterRig=null;cellNumbers=[];livingRigs=[];lastLiving=0;sceneTextures.clear();textures.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());geometries.forEach(x=>x.dispose());scene=null;pawn=null;pawnBody=null;camera=null;fx=null;ambient=null;waterShaders=[];encounterSlots=[];encounterCursor=0;encounterTextures.clear();pawnLegs=[];pawnWings=[];pawnArms=[];glowMeshes=[];destinationGlow=null;arrivalGlow=null;picks=[];
 }
-export function detach(){perfAudit.interrupt();cancelAnimationFrame(queuedDraw);queuedDraw=0;drawRequests=0;mergedDraws=0;clearTimeout(reflectionTimer);reflectionTimer=0;arrivalHandoff=null;leafCancel?.();revision++;cancelAnimationFrame(orbitRaf);orbitRaf=0;touches.clear();dragged=false;cancelAnimationFrame(raf);cancelAnimationFrame(ambientRaf);cancelAnimationFrame(cameraRaf);cameraMoving=false;animating=false;observer?.disconnect();observer=null;host?.classList.remove('three-ready');if(host?.dataset.renderer==='three-webgl')host.dataset.renderer='svg';renderer?.domElement.remove();disposeScene();host=null;source=null;}
+export function detach(){diceFieldClose?.();perfAudit.interrupt();cancelAnimationFrame(queuedDraw);queuedDraw=0;drawRequests=0;mergedDraws=0;clearTimeout(reflectionTimer);reflectionTimer=0;arrivalHandoff=null;leafCancel?.();revision++;cancelAnimationFrame(orbitRaf);orbitRaf=0;touches.clear();dragged=false;cancelAnimationFrame(raf);cancelAnimationFrame(ambientRaf);cancelAnimationFrame(cameraRaf);cameraMoving=false;animating=false;observer?.disconnect();observer=null;host?.classList.remove('three-ready');if(host?.dataset.renderer==='three-webgl')host.dataset.renderer='svg';renderer?.domElement.remove();disposeScene();host=null;source=null;}
 const immediateTarget=new T.OrthographicCamera();
 function targetCamera(reuse?:T.OrthographicCamera){
  if(!host||!renderer||!camera)return null;
@@ -1190,7 +1191,7 @@ function updateCamera(smooth=false,from?:T.OrthographicCamera){
  if(from)apply(0);
  cameraMoving=true;if(host)host.dataset.cameraMoving='true';const started=performance.now(),tick=(now:number)=>{if(!cameraMoving)return;const p=Math.max(0,Math.min(1,(now-started)/620));apply(cameraEase(p));if(p<1)cameraRaf=requestAnimationFrame(tick);else stopCamera();};cameraRaf=requestAnimationFrame(tick);
 }
-function size(){journeyFrame=null;if(!host||!renderer||!camera)return;const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);const prior=renderer.getSize(new T.Vector2()),changed=prior.x!==w||prior.y!==h;if(changed)renderer.setSize(w,h,false);if(leafTurning)return;if(cameraMoving&&!changed)return;updateCamera();}
+function size(){journeyFrame=null;if(!host||!renderer||!camera)return;const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);const prior=renderer.getSize(new T.Vector2()),changed=prior.x!==w||prior.y!==h;if(changed)renderer.setSize(w,h,false);if(diceFieldReframe){diceFieldReframe();return;}if(leafTurning)return;if(cameraMoving&&!changed)return;updateCamera();}
 export function setCamera(mode:CameraMode,x:number,y:number,smooth=false){if(mode!==cameraMode||smooth)orbit=orbitPreset(mode);cameraMode=mode;focus=mode!=='overview';cameraX=x;cameraY=y;publishOrbit();updateCamera(smooth);}
 export function setFocus(enabled:boolean,x:number,y:number){setCamera(enabled?'focus':'overview',x,y);}
 function publishOrbit(){if(!host)return;host.dataset.camera=cameraMode;host.dataset.orbitYaw=orbit.yaw.toFixed(4);host.dataset.orbitPitch=orbit.pitch.toFixed(4);host.dataset.orbitZoom=orbit.zoom.toFixed(4);}
@@ -1223,6 +1224,7 @@ export function reattachForModal(wrap:HTMLElement,svg:SVGSVGElement,stage:TurnCa
  const previous=turnStage;turnStage=stage;wrap.dataset.turnCamera=stage;
  if(stage==='grip'&&previous==='prep'){turnPose=turnCameraPose(stage,cameraMode,orbit.zoom,reducedMotion);updateCamera();}
  else if(stage==='prep'){turnPose=NEUTRAL_TURN_CAMERA;observer?.observe(wrap);const shell=wrap.closest('.immersive-shell');for(const el of shell?.querySelectorAll('.hud-top,.hud-bottom')??[])observer?.observe(el);updateCamera(true);}
+ if(diceFieldReframe){diceFieldReframe();draw();}
  return true;
 }
 /** Tactical and arrival updates must preserve all static content. */
@@ -1299,13 +1301,15 @@ export function mountDiceField(){
    if(changed){instances.push({o,data});o.instanceMatrix.needsUpdate=true;}
   }else if(new T.Box3().setFromObject(o).intersectsBox(bounds)){hidden.push({o,visible:o.visible});o.visible=false;}
  }
- const saved=camera.clone();const shot=targetCamera();if(shot){const wide=cameraFrame(host.clientWidth,host.clientHeight,0,0,'overview',0,0,orbitPreset('overview'));Object.assign(shot,zoomedProjection(wide,1.32),{zoom:1.32});shot.position.set(0,14,9);shot.lookAt(0,.35,0);camera.copy(shot);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);}
+ const saved=camera.clone();function reframe(){if(!camera||!renderer||!host)return;const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight),aspect=w/h;renderer.setSize(w,h,false);const halfH=Math.max(3.35,3.8/aspect),halfW=halfH*aspect;Object.assign(camera,{left:-halfW,right:halfW,top:halfH,bottom:-halfH,zoom:1});camera.position.set(0,14,9);camera.lookAt(0,.55,0);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);host.dataset.diceField='atlas-leaf-v1';}
+ diceFieldReframe=reframe;reframe();
  host.dataset.diceField='atlas-leaf-v1';host.dataset.diceFieldFolded=String(hidden.length+instances.length);let disposed=false,lastShadow=-Infinity;
- return {root,valid:()=>!disposed&&stamp===revision&&!!renderer&&!renderer.getContext().isContextLost(),draw(){if(disposed||stamp!==revision||!renderer)return;const now=performance.now();if(now-lastShadow>=85){lastShadow=now;renderer.shadowMap.needsUpdate=true;}draw();},dispose(){if(disposed)return;disposed=true;owner.remove(root);
+ const field={root,valid:()=>!disposed&&stamp===revision&&!!renderer&&!renderer.getContext().isContextLost(),draw(){if(disposed||stamp!==revision||!renderer)return;const now=performance.now();if(now-lastShadow>=85){lastShadow=now;renderer.shadowMap.needsUpdate=true;}draw();},dispose(){if(disposed)return;disposed=true;if(diceFieldClose===field.dispose){diceFieldClose=null;diceFieldReframe=null;}owner.remove(root);
   const geos=new Set<T.BufferGeometry>(),mats=new Set<T.Material>(),textures=new Set<T.Texture>();root.traverse(o=>{if(o instanceof T.Mesh){geos.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){mats.add(m);for(const v of Object.values(m))if(v instanceof T.Texture)textures.add(v);}}});textures.forEach(t=>t.dispose());mats.forEach(m=>m.dispose());geos.forEach(g=>g.dispose());
   if(stamp!==revision)return;for(const h of hidden)h.o.visible=h.visible;for(const i of instances){i.o.instanceMatrix.array.set(i.data);i.o.instanceMatrix.needsUpdate=true;}if(camera){camera.copy(saved);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);}if(host){delete host.dataset.diceField;delete host.dataset.diceFieldFolded;}if(renderer)renderer.shadowMap.needsUpdate=true;draw();
- }};
+ }};diceFieldClose=field.dispose;return field;
 }
+export function diceFieldPointer(clientX:number,clientY:number){if(!diceFieldReframe||!camera||!host)return null;const rect=host.getBoundingClientRect();if(!rect.width||!rect.height)return null;const ray=new T.Raycaster();ray.setFromCamera(new T.Vector2((clientX-rect.left)/rect.width*2-1,1-(clientY-rect.top)/rect.height*2),camera);const p=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-.42),new T.Vector3());return p?{x:T.MathUtils.clamp(p.x/3.04,-1,1),z:T.MathUtils.clamp(p.z/1.92,-1,1)}:null;}
 export function markDiceResult(){if(turnStage==='roll'){turnStage='result';if(host)host.dataset.turnCamera='result';}}
 /** Retire only the current WebGL owner. A delayed loss from a retired canvas
  * must never destroy the replacement renderer. Rebuild at the selected quality. */

@@ -63,7 +63,7 @@ type BoardRenderer=typeof import('./pixi-scene.js')|typeof import('./three-board
 let gpu:BoardRenderer|null=null,gpuLoad:Promise<BoardRenderer>|null=null;
 function requestBoardRenderer(){
  if(gpu)return Promise.resolve(gpu);
- if(!gpuLoad){const pending=threeMode?import('./three-board-0519.js'):import('./pixi-scene.js');gpuLoad=pending;void pending.then(m=>{gpu=m;},()=>{if(gpuLoad===pending)gpuLoad=null;});}
+ if(!gpuLoad){const pending=threeMode?import('./three-board-0520.js'):import('./pixi-scene.js');gpuLoad=pending;void pending.then(m=>{gpu=m;},()=>{if(gpuLoad===pending)gpuLoad=null;});}
  return gpuLoad!;
 }
 
@@ -157,7 +157,7 @@ function dropGrip(){gripTransfer?.scene.dispose();gripTransfer=null;}
 function clearDiceScene(){++diceEpoch;clearTimeout(diceTimeout);diceScene?.dispose();diceScene=null;diceRolling=false;}
 function atlasDiceMode(){return threeMode&&!tutorial&&new URLSearchParams(location.search).get('dice')!=='canvas'&&new URLSearchParams(location.search).get('dice')!=='flat';}
 async function mountGameDice(host:HTMLElement,data:Parameters<typeof import('./dice-scene.js').mountDice>[1],animate:boolean,done:()=>void,impact:Parameters<typeof import('./dice-scene.js').mountDice>[4],gesture?:ThrowGesture,interactive=false){
- const module=await import('./dice-scene.js?v=0519');if(!host.isConnected)return null;
+ const module=await import('./dice-scene.js?v=0520');if(!host.isConnected)return null;
  if(!atlasDiceMode())return module.mountDice(host,data,animate,done,impact,gesture,interactive);
  const start=performance.now();while(host.isConnected&&performance.now()-start<5000){
   const svg=app.querySelector<SVGSVGElement>('.playable-board svg.board');if(svg&&gpu?.active(svg)&&'mountDiceField' in gpu){const field=gpu.mountDiceField();if(field)return module.mountAtlasDice(host,field,data,animate,done,impact,gesture,interactive);}
@@ -173,7 +173,7 @@ function installAtlasDiceHUD(){
  const source=[...shell.querySelectorAll<HTMLElement>('.modal')].find(el=>el.querySelector(throwOpen?'.throw-pad':'.dice-stage'));if(!source)return;
  const panel=source.querySelector<HTMLElement>('.panel');if(!panel)return;
  const dock=document.createElement('section');dock.className='atlas-roll-dock panel';dock.setAttribute('aria-label',throwOpen?'Lancio sulla plancia':'Risultato del lancio');
- if(throwOpen){const pad=panel.querySelector<HTMLElement>('.throw-pad')!;pad.classList.add('atlas-grip');board.append(pad);pad.querySelector('.throw-engraving')?.remove();const actions=panel.querySelector('.throw-actions');dock.innerHTML='<div class="atlas-roll-heading">LANCIA SULLA PLANCIA</div><p class="atlas-roll-instruction">Tieni premuto, trascina e rilascia.</p>';if(actions)dock.append(actions);}
+ if(throwOpen){const pad=panel.querySelector<HTMLElement>('.throw-pad')!;pad.classList.add('atlas-grip');board.append(pad);pad.querySelector('.throw-engraving')?.remove();const actions=panel.querySelector('.throw-actions');dock.innerHTML='<div class="atlas-roll-heading">LANCIA SULLA PLANCIA</div><p class="atlas-roll-instruction">Prendi i dadi, muovi il dito e rilascialo.</p>';if(actions)dock.append(actions);}
  else{const stage=panel.querySelector<HTMLElement>('.dice-stage')!;stage.classList.add('atlas-dice-stage');board.append(stage);for(const el of [...panel.children])if(el.tagName!=='H2')dock.append(el);dock.classList.add('dice-director');}
  source.remove();bottom.append(dock);shell.classList.add('atlas-roll-active');shell.dataset.diceAtelier='atlas-world-v1';
  if(!shell.querySelector('.modal')){bottom.inert=false;if(top)top.inert=true;}
@@ -366,7 +366,7 @@ function animateTurn(before:Run,after:Run):boolean{
  const steps=beatTimeline(segment.beats).flatMap(beat=>{const q=point(beat.position);return q?[{...q,...beat,cell:beat.position}]:[];});
  if(!steps.length)return false;
  motionBusy=true;
- app.querySelectorAll('.modal').forEach(x=>x.remove());
+ clearDiceScene();app.querySelectorAll('.modal,.atlas-roll-dock,.atlas-dice-stage,.atlas-grip').forEach(x=>x.remove());app.querySelector('.atlas-roll-active')?.classList.remove('atlas-roll-active');
  if(threeMode&&gpu&&!gpu.active(svg))void gpu.sync(wrap,svg);
  svg.querySelectorAll('.atlas-pawn').forEach(x=>x.setAttribute('visibility','hidden'));
  const token=document.createElementNS(ns,'g');token.setAttribute('class','motion-token');
@@ -639,7 +639,7 @@ function bindForgePreview(){
  const stamp=diceEpoch,index=forgeMode==='face'?forgeIndex:0,faces=[...die.faces];if(forgeMode==='face')faces[index]=run.shop.faceOffers[forgeOffer];
  const material=forgeMode==='material'?run.shop.materialOffers[forgeMat]:die.material;
  const data=[{id,faces,index,material}];
- void import('./dice-scene.js?v=0519').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
+ void import('./dice-scene.js?v=0520').then(m=>{if(stamp!==diceEpoch||!host.isConnected)return;diceScene=m.mountDice(host,data,false,()=>{if(host.isConnected&&host.dataset.diceSettled==='true')host.classList.add('forge-rendered');},()=>{});}).catch(()=>{});
 }
 function forgeGuideView(r:Run,id:string,change:Parameters<typeof forgeComparison>[2],label:string){
  const g=forgeComparison(r,id,change);if(!g)return '';
@@ -788,7 +788,7 @@ function bindThrowPad(){
  const update=(e:PointerEvent)=>{
   const last=samples.at(-1),at=e.timeStamp;if(last)travel+=Math.hypot(e.clientX-last.x,e.clientY-last.y);
   samples.push({x:e.clientX,y:e.clientY,at});while(samples.length>3&&(at-samples[0].at>1000||samples.length>64))samples.shift();
-  const r=pad.getBoundingClientRect();held={...normalizedHold(e.clientX-r.left,e.clientY-r.top,r.width,r.height,travel),...gripVelocity(samples)};diceScene?.hold(held);
+  const r=pad.getBoundingClientRect(),mapped=atlasDiceMode()&&gpu&&'diceFieldPointer' in gpu?gpu.diceFieldPointer(e.clientX,e.clientY):null;held={...normalizedHold(e.clientX-r.left,e.clientY-r.top,r.width,r.height,travel),...(mapped??{}),...gripVelocity(samples)};diceScene?.hold(held);
  };
  const reset=()=>{pointer=-1;held=null;samples=[];travel=0;pad.classList.remove('aiming');pad.dataset.gripState='ready';label.textContent='TIENI PREMUTO E LANCIA';host.dataset.grabbed='false';diceScene?.hold(null);};
  pad.addEventListener('pointerdown',e=>{if(pointer!==-1||!e.isPrimary||e.button!==0)return;e.preventDefault();pointer=e.pointerId;samples=[];travel=0;pad.setPointerCapture(pointer);pad.classList.add('aiming');pad.dataset.gripState='held';label.textContent='MUOVI I DADI · RILASCIA PER LANCIARE';update(e);});
@@ -873,7 +873,7 @@ function immersiveHUD(){
    for(const chip of die.querySelectorAll<HTMLElement>('.face-chip'))if(!/^\d+$/.test(chip.textContent??''))chip.classList.add('special-face');
    if(order>=0){die.dataset.selectionOrder=String(order+1);const mark=die.querySelector('.die-check');if(mark)mark.textContent=String(order+1);if(id===recentDie)die.dataset.justSelected='true';}
   }
-  const roll=bottom.querySelector<HTMLButtonElement>('.rollbar [data-action="roll"]');if(roll){roll.dataset.launchReady=String(ready);roll.dataset.selectionCount=String(selected.length);if(run.phase==='prep'&&!ready){roll.textContent=!selected.length?(needed===2?'Seleziona 2 dadi':'Seleziona i dadi'):needed===2&&selected.length===1?'Manca 1 dado':'Lancio non disponibile';roll.title=rollBlock(run,selected)??'';}else if(ready){roll.title='Apri il vassoio e lancia con un gesto';}}
+  const roll=bottom.querySelector<HTMLButtonElement>('.rollbar [data-action="roll"]');if(roll){roll.dataset.launchReady=String(ready);roll.dataset.selectionCount=String(selected.length);if(run.phase==='prep'&&!ready){roll.textContent=!selected.length?(needed===2?'Seleziona 2 dadi':'Seleziona i dadi'):needed===2&&selected.length===1?'Manca 1 dado':'Lancio non disponibile';roll.title=rollBlock(run,selected)??'';}else if(ready){roll.title='Lancia direttamente sulla plancia con un gesto';}}
  }
  for(const button of bottom.querySelectorAll<HTMLButtonElement>('.rollbar button')){if(button.dataset.action==='blow'){button.dataset.commandRole='secondary';if(run){const reason=blowBlock(run,selected);button.title=reason??'Cambia i dadi disponibili';}}else button.dataset.commandRole='primary';decorateHudButton(button,button.dataset.action==='roll'?'roll':'blow');}
  const utilities:Record<string,string>={'inspect-cell':'map',odds:'compass','dice-guide':'guide'};for(const button of bottom.querySelectorAll<HTMLButtonElement>('.action-summary button')){const key=utilities[button.dataset.action??''];if(key){button.classList.add('engraved-utility');decorateHudButton(button,key);}}
@@ -981,10 +981,10 @@ function pawnStrategyView(id:PawnId){
 function render(){
  if(chapterSkip)chapterSkip();const previousScreen=screenSnapshot();clearDiceScene();const theme=audioTheme();soundscape.setTheme(theme);app.dataset.audioTheme=theme;
  if(tutorial||tutorialFinished){app.innerHTML=tutorialView();if(throwOpen)app.querySelector('.shell')?.insertAdjacentHTML('beforeend',throwDialog());syncBoard();showDiceScene();bindThrowPad();return;}
- let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.51.9</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
+ let body='<div class="shell '+(showHome||!run?'home-shell'+(paintedCover?' painted-home':''):'game-shell'+(run.phase==='roundWon'?' market-shell':''))+'"><header><div><div class="eyebrow">Il libro delle spirali · Alpha 0.52.0</div><div class="brand">SPIRALE 63</div></div><div class="row">'+btn('Libro'+(unread(story).length?' · '+unread(story).length:''),'story',false,'iconbtn story-button')+btn('?','help',false,'iconbtn')+(showHome?'':btn('Menu','home',false,'iconbtn'))+'</div></header>';
  if(error)body+='<div class="error" role="alert">'+esc(error)+'</div>';
  if(showHome||!run){
-  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.51.9</span></footer></section>';
+  body+='<section class="landing home"><div class="cover"><div class="cover-kicker">L’ATLANTE DELL’INCISORE</div><h1>SPIRALE <span>63</span></h1><div class="cover-sub">Il libro delle spirali</div><img class="cover-art" src="'+coverPath+'" alt="" draggable="false" fetchpriority="high"><div class="cover-caption"><span>FORTUNA</span><span>✦</span><span>INGEGNO</span></div></div><div class="home-actions">'+(saved&&!['won','lost'].includes(saved.phase)?btn('Riprendi il viaggio · Giro '+saved.round,'resume',false,'primary')+btn('Nuova partita','new',false,'secondary'):btn('Inizia il viaggio','new',false,'primary')+(saved?btn('Ultimo viaggio','resume',false,'secondary'):''))+'<div class="home-modes">'+btn('Sfide · '+Object.keys(profile.challenges??{}).length+'/15','challenges')+btn('Sfida del giorno','daily',dailyBusy||!dailyAvailable(profile,utcDay()))+'</div>'+btn(tutorialComplete?'Ripeti il tutorial':'Impara a giocare','tutorial-start',false,'tutorial-entry')+'</div><footer class="home-footer"><span>8 TAVOLE · 63 CASELLE</span><span>ALPHA 0.52.0</span></footer></section>';
  }else{
   const r=run;if(r.phase!=='won'&&r.phase!=='lost')body+='<div class="mini pawn-run-label">'+(portraitIds.has(pawnOf(r))?portrait(pawnOf(r),'pawn-hud'):'')+esc(pawn(pawnOf(r)).name)+' · '+(r.mode==='daily'?'Giornaliera locale, non classificata':r.mode==='challenge'?'Sfida '+r.challengeId:r.mode==='endless'?'Endless':'Piumaggio '+levelOf(r))+'</div>'+stats(r)+feathers(r);
   if(r.phase==='roundWon')body+=shopView(r);
@@ -1060,7 +1060,7 @@ app.addEventListener('click',e=>{
  if(!target){const cell=origin.closest('.playable-board .cell');if(cell&&run&&!showHome&&run.phase==='prep'&&!motionBusy&&!app.querySelector('.modal')){inspectCell=Number(cell.getAttribute('data-position'));render();}return;}
  if(target.disabled)return;
  const [action,a,b]=target.dataset.action!.split(':');
- if(action==='retry-board'||action==='retry-board-light'){if(!motionBusy){const url=new URL(location.href);if(action==='retry-board-light'){url.searchParams.set('quality','light');url.searchParams.set('qualityChoice','explicit');}url.searchParams.set('v','0519');url.searchParams.delete('debugRenderer');if(url.href===location.href)location.reload();else location.href=url.href;}return;}
+ if(action==='retry-board'||action==='retry-board-light'){if(!motionBusy){const url=new URL(location.href);if(action==='retry-board-light'){url.searchParams.set('quality','light');url.searchParams.set('qualityChoice','explicit');}url.searchParams.set('v','0520');url.searchParams.delete('debugRenderer');if(url.href===location.href)location.reload();else location.href=url.href;}return;}
  if(chapterSkip){if(action==='skip-chapter')chapterSkip();return;}
  if(throwOpen){if(action==='cancel-throw'){throwOpen=false;restoreThrowCamera=true;render();restoreThrowCamera=false;}else if(action==='accessible-throw')commitGesture(DEFAULT_THROW);return;}
  if(diceRolling){if(action==='skip-dice'){if(diceScene)diceScene.skip();else{clearDiceScene();render();}}return;}
@@ -1073,7 +1073,7 @@ app.addEventListener('click',e=>{
  if(action==='hud-explore'&&!motionBusy&&run?.phase==='prep'&&!app.querySelector('.modal')){toggleExplore();return;}
  if(audioPrefs.enabled&&soundscape.state!=='running')void soundscape.unlock();
  if(action==='graphics-settings'&&!motionBusy){help=false;graphicsOpen=true;render();return;}
- if(graphicsOpen){if(action==='graphics-diagnostic'&&gpu&&'startPerformanceAudit' in gpu){if(diagnosticRecording){diagnosticReport=gpu.finishPerformanceAudit();diagnosticRecording=false;render();}else{diagnosticReport='';diagnosticRecording=true;gpu.startPerformanceAudit();graphicsOpen=false;render();}return;}else if(action==='graphics-copy'){const area=app.querySelector<HTMLTextAreaElement>('.graphics-report');if(area){area.focus();area.select();const copied=()=>{target.textContent='Copiato';};if(navigator.clipboard)void navigator.clipboard.writeText(area.value).then(copied,()=>{try{if(document.execCommand('copy'))copied();}catch{}});else{try{if(document.execCommand('copy'))copied();}catch{}}}return;}else if(action==='graphics-close'){graphicsOpen=false;render();}else if(action==='graphics-quality'&&['full','ultra','light'].includes(a)){const url=new URL(location.href);if(a==='full'){url.searchParams.delete('quality');url.searchParams.delete('qualityChoice');}else{url.searchParams.set('quality',a);url.searchParams.set('qualityChoice','explicit');}url.searchParams.set('v','0519');url.searchParams.delete('debugRenderer');if(url.href===location.href)location.reload();else location.href=url.href;}return;}
+ if(graphicsOpen){if(action==='graphics-diagnostic'&&gpu&&'startPerformanceAudit' in gpu){if(diagnosticRecording){diagnosticReport=gpu.finishPerformanceAudit();diagnosticRecording=false;render();}else{diagnosticReport='';diagnosticRecording=true;gpu.startPerformanceAudit();graphicsOpen=false;render();}return;}else if(action==='graphics-copy'){const area=app.querySelector<HTMLTextAreaElement>('.graphics-report');if(area){area.focus();area.select();const copied=()=>{target.textContent='Copiato';};if(navigator.clipboard)void navigator.clipboard.writeText(area.value).then(copied,()=>{try{if(document.execCommand('copy'))copied();}catch{}});else{try{if(document.execCommand('copy'))copied();}catch{}}}return;}else if(action==='graphics-close'){graphicsOpen=false;render();}else if(action==='graphics-quality'&&['full','ultra','light'].includes(a)){const url=new URL(location.href);if(a==='full'){url.searchParams.delete('quality');url.searchParams.delete('qualityChoice');}else{url.searchParams.set('quality',a);url.searchParams.set('qualityChoice','explicit');}url.searchParams.set('v','0520');url.searchParams.delete('debugRenderer');if(url.href===location.href)location.reload();else location.href=url.href;}return;}
  if(action==='audio-settings'&&!motionBusy){help=false;audioOpen=true;render();return;}
  if(action==='die'||action==='tutorial-die'||action==='shop-tab'||action==='inspect-pawn')sound('tap');
  if(tutorial||tutorialFinished){
