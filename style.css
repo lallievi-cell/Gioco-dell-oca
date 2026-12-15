@@ -1383,3 +1383,6 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 
 /* Strategy annotations are opt-in: no additional row on the offer cards. */
 .build-guide{border:1px solid #aa8f5e80;border-radius:5px;padding:5px 8px;background:#d9e1c24a;color:#403c2c;font:11px/1.35 system-ui}.build-guide summary{cursor:pointer;font-weight:700;color:#315445;padding:3px 0}.build-guide p{margin:5px 0!important}.build-guide .build-link{border-left:2px solid #9a7c44;padding-left:6px}.build-guide .build-budget{font-weight:600}.relic-detail .build-guide[open]{max-height:24vh;overflow:auto}.market-shell .market-offers .rarity{letter-spacing:.55px;white-space:normal}
+
+/* Forge maths stays collapsed unless the player requests details. */
+.forge-guide{font:11px/1.35 system-ui;color:#e9d8b8;border:1px solid #aa8f5e80;border-radius:4px;padding:2px 6px;background:#1a2c25}.forge-guide summary{cursor:pointer;color:#f3d28e;font-weight:600;min-height:20px;line-height:20px}.forge-guide-body{max-height:23vh;overflow:auto;padding:2px 0}.forge-guide-body p{margin:4px 0}.forge-odds-table{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 5px;font-variant-numeric:tabular-nums}.forge-odds-table strong{color:#f3d28e}

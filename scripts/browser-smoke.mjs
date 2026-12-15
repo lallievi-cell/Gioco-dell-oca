@@ -201,6 +201,7 @@ try{
   assert.ok(await page.locator('#forge-die').isVisible());
   await page.locator('[data-action="forge-index:2"]').click();
   assert.equal(await page.locator('#forge-index').inputValue(),'2');
+  await page.locator('.forge-guide summary').click();assert.ok(await page.locator('.forge-odds-table').isVisible());assert.match(await page.locator('.forge-guide-body').textContent(),/Saldo dopo: 95/);await page.locator('.forge-guide summary').click();
   await page.waitForFunction(()=>document.querySelector('.forge-3d-stage')?.getAttribute('data-dice-settled')==='true',{},{timeout:20000});
   assert.equal(await page.locator('.forge-3d-stage').getAttribute('data-top-indices'),'2');
   await page.locator('[data-action="forge-mode:material"]').click();
@@ -344,8 +345,11 @@ try{
   assert.equal(await page.locator('.throw-pad').getAttribute('data-grip-state'),'ready');assert.equal(await page.locator('.throw-engraving').count(),1);const touchBox=await page.locator('.throw-pad').boundingBox();assert.ok(touchBox);await page.locator('.throw-preview canvas').evaluate(c=>c.dataset.gripCanvas='touch-original');
   const cdp=await page.context().newCDPSession(page),touch=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y])=>({x,y,id:0}))});
   const xy=(x,y)=>[touchBox.x+touchBox.width*x,touchBox.y+touchBox.height*y];
-  await touch('touchStart',[xy(.3,.7)]);assert.equal(await page.locator('.throw-preview').getAttribute('data-grabbed'),'true');await touch('touchCancel',[]);
+  const beforeCancel=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');const r=load(localStorage);return {phase:r.phase,turns:r.turns,rollNumber:r.rollNumber??0};});
+  await touch('touchStart',[xy(.3,.7)]);await page.waitForFunction(()=>document.querySelector('.throw-preview')?.getAttribute('data-grabbed')==='true',{},{timeout:5000});await touch('touchCancel',[]);
+  await page.waitForFunction(()=>document.querySelector('.throw-preview')?.getAttribute('data-grabbed')==='false'&&document.querySelector('.throw-pad')?.getAttribute('data-grip-state')==='ready',{},{timeout:5000});
   assert.equal(await page.locator('.throw-preview').getAttribute('data-grabbed'),'false');
+  assert.deepEqual(await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');const r=load(localStorage);return {phase:r.phase,turns:r.turns,rollNumber:r.rollNumber??0};}),beforeCancel);
   await touch('touchStart',[xy(.3,.7)]);await touch('touchMove',[xy(.55,.48)]);await touch('touchMove',[xy(.86,.2)]);await touch('touchEnd',[]);
   await page.waitForFunction(()=>document.querySelector('.dice-stage')?.getAttribute('data-dice-settled')==='true',{},{timeout:20000});
   assert.equal(await page.locator('.dice-stage').getAttribute('data-dice-renderer'),'canvas-3d');
