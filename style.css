@@ -1312,3 +1312,21 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
  .royal-hud[data-player-audit] .hud-bottom .turn-summary>.map-open{min-height:28px}
  .royal-hud[data-player-audit] .hud-bottom .rollbar button{font-size:11px;padding-inline:3px}
 }
+
+/* Tactical Compass: one compact HUD indicator, detailed optional folio. */
+.royal-hud .selected-label[data-tactical-preview=checkpoint-v1]{font-weight:650;font-variant-numeric:tabular-nums;line-height:1.2}
+.shell .panel[data-codex-panel=odds] .tactical-events{display:grid;grid-template-columns:1fr;gap:0;margin:6px 0}
+.tactical-event{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #ab8c5540;padding:5px 0;font:12px/1.3 system-ui}
+.tactical-event strong{color:#40543d;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tactical-score{padding:8px 10px;margin:9px 0;background:#d9c8a47a;border-radius:7px;display:grid;gap:3px}
+.tactical-score small{font:650 9px/1.3 system-ui;letter-spacing:.3px;color:#795f38}
+.tactical-score strong{font:700 21px/1.1 Georgia;color:#3f573f;overflow-wrap:anywhere}
+.tactical-score p{margin:0}
+.tactical-forecast h3{margin:8px 0 3px;font:650 15px Georgia;color:#3b4e38}
+.tactical-legend{display:flex;flex-wrap:wrap;gap:3px 12px;font:10px/1.35 system-ui;color:#5a6746;margin:4px 0}
+.tactical-legend span+span{color:#986d39}
+.shell .panel[data-codex-panel] .tactical-bar{display:flex}
+.shell .panel[data-codex-panel] .tactical-bar i{flex-shrink:0;border-radius:0;background:#718c6d}
+.shell .panel[data-codex-panel] .tactical-bar i.tactical-choice-bar{background:#b18a4d}
+.tactical-conditional{border-left:2px solid #ac8b54;padding:2px 8px;margin:8px 0;background:#d8c49b38}
+.tactical-conditional p{font-size:12px;margin:5px 0}

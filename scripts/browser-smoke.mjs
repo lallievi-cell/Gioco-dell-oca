@@ -126,6 +126,7 @@ try{
   await page.locator('[data-action^="die:"]').first().click();
   await page.locator('[data-action="odds"]').click();
   assert.ok(await page.locator('.odds-row').count()>0);
+  const compass=page.locator('.tactical-forecast');assert.equal(await compass.getAttribute('data-tactical-forecast'),'checkpoint-v1');const totals=await compass.evaluate(el=>({total:Number(el.dataset.total),settled:Number(el.dataset.settled),choice:Number(el.dataset.choice),wild:Number(el.dataset.wild),rows:[...el.querySelectorAll('.odds-row')].reduce((n,r)=>n+Number(r.dataset.settled)+Number(r.dataset.choice),0)}));assert.equal(totals.total,6);assert.equal(totals.settled+totals.choice+totals.wild,totals.total);assert.equal(totals.rows,totals.settled+totals.choice);
   await page.screenshot({path:'reports/screenshots/odds-'+width+'x'+height+'.png'});
   await page.locator('[data-action="close-odds"]').click();
   assert.equal(await page.locator('.tray .die.selected').count(),1);
