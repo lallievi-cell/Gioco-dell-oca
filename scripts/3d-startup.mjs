@@ -9,9 +9,9 @@ try{
  await page.goto('http://127.0.0.1:4176/');await page.locator('.cover-art').waitFor();
  await page.evaluate(async()=>{const {newRun}=await import('./src/engine/run.js'),{save}=await import('./src/persist/save.js');save(localStorage,newRun('mobile-startup'));});
  await page.reload();await page.locator('.cover-art').waitFor();
- await page.reload();await page.locator('.cover-art').waitFor();
+ await page.goto('http://127.0.0.1:4176/?preload=off');await page.locator('.cover-art').waitFor();
  const saved=await page.evaluate(()=>JSON.stringify({...localStorage}));
- const module='**/src/ui/three-board-0507.js';await page.route(module,route=>route.abort('failed'));
+ const module='**/src/ui/three-board-0508.js';await page.route(module,route=>route.abort('failed'));
  await page.locator('[data-action="resume"]').click();
  const board=page.locator('.playable-board');await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-board-status')==='failed',{},{timeout:20000});
  assert.equal(await board.locator('svg.board').evaluate(el=>getComputedStyle(el).opacity),'0');
@@ -31,11 +31,11 @@ try{
  const pixels=await board.locator('.three-board-canvas').evaluate(c=>({w:c.width,h:c.height,cw:c.clientWidth,ch:c.clientHeight}));assert.ok(pixels.w<=pixels.cw+1&&pixels.h<=pixels.ch+1);
  assert.equal(await page.evaluate(()=>JSON.stringify({...localStorage})),saved);
  // Default high-definition profile must not inherit the emergency downgrade.
- await page.goto('http://127.0.0.1:4176/');await page.locator('[data-action="resume"]').click();
+ await page.goto('http://127.0.0.1:4176/');await page.waitForFunction(()=>document.querySelector('#app')?.getAttribute('data-board-preload')==='ready',{},{timeout:20000});assert.ok(Number(await page.locator('#app').getAttribute('data-preloaded-images'))>=5);assert.equal(await page.locator('.three-board-canvas').count(),0);await page.locator('[data-action="resume"]').click();
  await page.waitForFunction(()=>{const b=document.querySelector('.playable-board');return b?.dataset.boardStatus==='ready'&&b.dataset.first3dFrame==='true';},{},{timeout:35000});
  assert.equal(await board.getAttribute('data-board-quality'),'full');
  assert.equal(await board.getAttribute('data-board-antialias'),'true');
- assert.equal(await board.getAttribute('data-board-dpr'),'1.7');
+ assert.equal(await board.getAttribute('data-board-dpr'),'1.7');assert.equal(await board.getAttribute('data-preloaded-folio'),'true');
  assert.equal(await board.getAttribute('data-mesh-cells'),'63');
  await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-board-environment')==='room',{},{timeout:45000});
  assert.equal(await page.evaluate(()=>JSON.stringify({...localStorage})),saved);

@@ -69,6 +69,19 @@ function cachedImage(url:string){
 function rememberImage(url:string,im:HTMLImageElement){
  imageCache.set(url,im);im.addEventListener('load',trimImageCache,{once:true});im.addEventListener('error',()=>{if(imageCache.get(url)===im)imageCache.delete(url);},{once:true});trimImageCache();
 }
+/** Small sequential warm-up using the same decoded-image cache as the live board.
+ * No GL context, shader compilation, new geometry, or save writes. */
+export async function preloadBoardArt(urls:readonly string[],allowed:()=>boolean){
+ let ready=0;
+ for(const url of [...new Set(urls)].slice(0,6)){
+  if(!allowed())break;
+  let im=cachedImage(url);
+  if(!im){im=new Image();im.decoding='async';im.fetchPriority='low';rememberImage(url,im);im.src=url;}
+  try{await im.decode();if(im.naturalWidth)ready++;}catch{}
+  if(!allowed())break;
+ }
+ return ready;
+}
 // Procedural plates and lazily generated label variants belong to this scene.
 const labelVariants=new Map<string,T.CanvasTexture>();
 const finishPlates=new Map<string,T.CanvasTexture>();
@@ -1167,7 +1180,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   presentation(stage,art,brass,wood,lighting,surface);const root=new T.Group();stage.add(root);worldStage=root;
   const mirror=svg.getAttribute('data-mirror')==='true',points=routePoints(mirror),smooth=routeSamples(points),current=Number(svg.getAttribute('data-current-position'));
   const sites=composeScenicSites(scenicSites(smooth,round),round),biome=biomeForRound(round),terrain=mat(0xffffff),numbers=numberPlaques(points),planting=composePlanting(vegetationLayout(smooth,sites,biome,numbers),sites,round);surfaceRelief(terrain,'terrain','#f0e2c3');const landscapeURL=svg.querySelector('.atlas-landscape')?.getAttribute('href')??'';
-  const cachedPainting=landscapeURL?cachedImage(landscapeURL):undefined,paintedNow=!!(cachedPainting?.complete&&cachedPainting.naturalWidth);
+  const cachedPainting=landscapeURL?cachedImage(landscapeURL):undefined,paintedNow=!!(cachedPainting?.complete&&cachedPainting.naturalWidth);wrap.dataset.preloadedFolio=String(paintedNow);
   terrain.map=codexPaper(art,round,points,planting,lighting,paintedNow?cachedPainting:undefined,sites);terrain.bumpScale=surface.folioBump;terrain.roughness=surface.paperRoughness;
   wrap.dataset.paintedFolio=paintedNow?'ready':landscapeURL?'loading':'fallback';
   if(landscapeURL&&!paintedNow){
