@@ -1,3 +1,4 @@
+import {DAWN_COURT,dawnGroundWeights,dawnCourtSegments} from './dawn-ground.ts';
 import {DAWN_GATE,dawnArchStones,dawnRosetteRays} from './dawn-architecture.ts';
 import {identityForRound,engraveChapter} from './chapter-identity.ts';
 import {RenderAudit,type RenderPhase} from './performance-audit.ts';
@@ -544,10 +545,10 @@ export function celebrate(x:number,y:number,cue:Cue,cell=0,readingMs=900){
  slot.group.position.copy(world(x,y,.23));slot.elapsed=0;slot.lifetime=encounterLifetime(cue,readingMs);slot.cue=cue;slot.cell=cell;slot.group.visible=true;
  if(host){host.dataset.lastEncounter=cue;host.dataset.lastEncounterCell=String(cell);host.dataset.encounterStage=ENCOUNTER_STAGES[cue].name;}requestDraw();
 }
-function reliefMesh(points:readonly {x:number;y:number}[],art:BoardArt,material:T.MeshStandardMaterial,sites:readonly ScenicSite[]){
+function reliefMesh(points:readonly {x:number;y:number}[],art:BoardArt,material:T.MeshStandardMaterial,sites:readonly ScenicSite[],round:number){
  const geo=new T.PlaneGeometry(W+.44,H+.44,80,60);geo.rotateX(-Math.PI/2);
- const a=geo.attributes.position,colors=new Float32Array(a.count*3),grass=new T.Color(art.ground),paper=new T.Color(0xf1dfb5),worn=new T.Color(0xd5bc8a),color=new T.Color();
- for(let i=0;i<a.count;i++){const x=a.getX(i)*40+260,y=a.getZ(i)*40+210,height=scenicHeight(x,y,points,art.relief,sites),tone=terrainTone(x,y,points,height),margin=parchmentWeight(x,y),gutter=Math.exp(-Math.pow((x-260)/7,2));a.setY(i,height+.034+pageContour(x,y,points,sites));color.copy(grass).lerp(worn,tone.wear*.27).lerp(paper,margin).multiplyScalar(tone.shade*(1-.18*gutter)).toArray(colors,i*3);}a.needsUpdate=true;geo.setAttribute('color',new T.BufferAttribute(colors,3));geo.computeVertexNormals();
+ const a=geo.attributes.position,colors=new Float32Array(a.count*3),grass=new T.Color(art.ground),paper=new T.Color(0xf1dfb5),worn=new T.Color(0xd5bc8a),color=new T.Color(),dawnGrass=new T.Color(0xa7ab72),dawnLimestone=new T.Color(0xd9c899),dawnGold=new T.Color(0xe4cf96);
+ for(let i=0;i<a.count;i++){const x=a.getX(i)*40+260,y=a.getZ(i)*40+210,height=scenicHeight(x,y,points,art.relief,sites),tone=terrainTone(x,y,points,height),margin=parchmentWeight(x,y),gutter=Math.exp(-Math.pow((x-260)/7,2));a.setY(i,height+.034+pageContour(x,y,points,sites));color.copy(grass);if(round===1){const d=dawnGroundWeights(x,y,sites);color.lerp(dawnGrass,d.meadow*.28).lerp(dawnLimestone,d.clearing*.60).lerp(dawnGold,d.hero*.13);}color.lerp(worn,tone.wear*.27).lerp(paper,margin).multiplyScalar(tone.shade*(1-.18*gutter)).toArray(colors,i*3);}a.needsUpdate=true;geo.setAttribute('color',new T.BufferAttribute(colors,3));geo.computeVertexNormals();
  material.vertexColors=true;
  // Close the parchment perimeter down to the leaf block, including its curved corners.
  const group=new T.Group();group.add(mesh(geo,material));
@@ -687,13 +688,26 @@ function sculptDawnGate(edge:T.Group,r:number,stone:T.Material,brass:T.Material,
  }
  if(host){host.dataset.dawnHero='sun-sanctuary-v1';host.dataset.dawnArchStones=String(d.archStones);host.dataset.dawnRosetteRays=String(d.rosetteRays);host.dataset.dawnHeroParts=String(edge.children.length);}
 }
+/** Ivory mosaic on the original courtyard plane. One material/texture, no shader pass. */
+function dawnCourtTexture(){
+ const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d')!;
+ x.fillStyle='#d5bc8b';x.fillRect(0,0,512,512);x.translate(256,256);
+ const rad=246,ring=(r:number,color:string,width:number)=>{x.beginPath();x.arc(0,0,r,0,Math.PI*2);x.strokeStyle=color;x.lineWidth=width;x.stroke();};
+ for(const s of dawnCourtSegments()){x.beginPath();x.arc(0,0,rad,s.start+.006,s.end-.006);x.arc(0,0,rad*.48,s.end-.006,s.start+.006,true);x.closePath();x.fillStyle=s.accent?'#b79861':Math.round(s.start*100)%2?'#e7d4a9':'#eeddb7';x.fill();x.strokeStyle='#a48c60';x.lineWidth=1.5;x.stroke();}
+ x.fillStyle='#efe0b9';x.beginPath();x.arc(0,0,rad*.48,0,Math.PI*2);x.fill();ring(rad*.94,'#876a3f',3);ring(rad*.88,'#f8e6b7',4);ring(rad*.48,'#9b7945',4);ring(rad*.39,'#c09a55',2);
+ for(let i=0;i<12;i++){const a=i*Math.PI/6;x.save();x.rotate(a);x.fillStyle=i%3?'#ac8c55':'#866640';x.beginPath();x.moveTo(0,-rad*.36);x.lineTo(-8,-rad*.18);x.lineTo(0,-rad*.13);x.lineTo(8,-rad*.18);x.closePath();x.fill();x.restore();}
+ x.fillStyle='#b38d4c';x.beginPath();x.arc(0,0,rad*.10,0,Math.PI*2);x.fill();
+ const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=textureAnisotropy();return map;
+}
 function scenicVignettes(root:T.Group,sites:readonly ScenicSite[],art:BoardArt,stone:T.Material,leaf:T.Material,brass:T.Material,biome:Biome,weather:AtmosphereArt,lighting:ChapterLighting,finish:MaterialFinish,surface:AtelierSurface,round:number){
  if(!sites.length)return;const reeds=mat(art.leaf,0,.92),bloom=mat(art.accent,.1,.57);
  const water=ripplingSurface(sites[0].kind,art,weather,lighting,finish,surface);
+ const dawnCourt=round===1?new T.MeshStandardMaterial({map:dawnCourtTexture(),roughness:.82,metalness:.02}):null;
  for(const site of sites){
   const g=new T.Group();g.userData.popKind='scenery';g.userData.popIndex=sites.indexOf(site);g.userData.popCount=sites.length;g.position.copy(world(site.x,site.y));root.add(g);const r=site.radius/40,seed=site.seed*.001;
   const bank=mesh(new T.ShapeGeometry(basinShape(r,seed),24),stone,0,.051,0);bank.rotation.x=-Math.PI/2;bank.castShadow=false;g.add(bank);
-  const waterRadius=r*.84,waterGeo=new T.ShapeGeometry(basinShape(waterRadius,seed),24),basin=new Float32Array(waterGeo.attributes.position.count*2);for(let i=0;i<basin.length;i+=2){basin[i]=waterRadius;basin[i+1]=seed;}waterGeo.setAttribute('basin',new T.BufferAttribute(basin,2));const surface=mesh(waterGeo,water,0,.062,0);surface.rotation.x=-Math.PI/2;surface.castShadow=false;surface.receiveShadow=false;g.add(surface);
+  if(dawnCourt&&site===sites[0]){const court=mesh(new T.CircleGeometry(r*DAWN_COURT.outer,64),dawnCourt,0,.063,0);court.rotation.x=-Math.PI/2;court.castShadow=false;g.add(court);if(host)host.dataset.dawnGround='radial-ivory-court-v1';}
+  else{const waterRadius=r*.84,waterGeo=new T.ShapeGeometry(basinShape(waterRadius,seed),24),basin=new Float32Array(waterGeo.attributes.position.count*2);for(let i=0;i<basin.length;i+=2){basin[i]=waterRadius;basin[i+1]=seed;}waterGeo.setAttribute('basin',new T.BufferAttribute(basin,2));const surface=mesh(waterGeo,water,0,.062,0);surface.rotation.x=-Math.PI/2;surface.castShadow=false;surface.receiveShadow=false;g.add(surface);}
   const edge=new T.Group();
   for(let i=0;i<18;i++){
    const a=i/18*Math.PI*2,rr=poolRadius(a,r*.93,seed),x=Math.cos(a)*rr,z=-Math.sin(a)*rr;
@@ -838,6 +852,8 @@ function codexPaper(art:BoardArt,round:number,points:readonly {x:number;y:number
   brush.fillStyle=mask;brush.fillRect(0,0,w,h);
   brush.globalCompositeOperation='source-over';x.save();x.globalAlpha=.60;x.drawImage(layer,0,0);x.restore();
  }
+ // Alba dorata: painted limestone aprons and low contrast meadow paths, baked into the folio.
+ if(round===1){for(const [i,s] of sites.entries()){const uv=folioUV(s.x,s.y),rx=s.radius*w/537.6,ry=s.radius*h/437.6;x.save();x.translate(uv.u*w,uv.v*h);x.scale(rx,ry);const grad=x.createRadialGradient(0,0,.48,0,0,1.28);grad.addColorStop(0,i===0?'#ead9afbb':'#e5d6aa88');grad.addColorStop(.76,'#d4c08a44');grad.addColorStop(1,'#c3ab7500');x.fillStyle=grad;x.fillRect(-1.3,-1.3,2.6,2.6);x.strokeStyle='#aa8b5430';x.lineWidth=.024;for(const rr of [.94,1.04]){x.beginPath();x.arc(0,0,rr,0,Math.PI*2);x.stroke();}x.restore();}}
  // A restrained wash beneath each clearing ties the painted page to its miniature.
  const composition=compositionForRound(round);for(let i=0;i<sites.length;i++){
   const site=sites[i],uv=folioUV(site.x,site.y),radius=site.radius*w/537.6*1.35,cx=uv.u*w,cy=uv.v*h;
@@ -1275,7 +1291,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
    image.addEventListener('load',applyPainting,{once:true});image.addEventListener('error',()=>{if(stamp===revision&&host)host.dataset.paintedFolio='fallback';},{once:true});
    if(!cachedPainting){rememberImage(landscapeURL,image);image.src=landscapeURL;}
    else if(image.complete&&!image.naturalWidth)wrap.dataset.paintedFolio='fallback';
-  }const folio=reliefMesh(smooth,art,terrain,sites);folio.userData.popKind='folio';root.add(folio);
+  }const folio=reliefMesh(smooth,art,terrain,sites,round);folio.userData.popKind='folio';root.add(folio);
   const decorationCount=scenery(root,smooth,wood,leaf,stone,art,sites,biome,planting,round);scenicVignettes(root,sites,art,stone,leaf,brass,biome,weather,lighting,finish,surface,round);
   const roadCount=roadMesh(root,smooth,stone,dark,art);
   visitedTrail=new T.Mesh(new T.BufferGeometry(),mat(0xf6d289,.4,.35));visitedTrail.castShadow=true;visitedTrail.receiveShadow=true;root.add(visitedTrail);updateVisitedTrail(current,mirror);
