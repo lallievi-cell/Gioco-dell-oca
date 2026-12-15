@@ -88,7 +88,7 @@ function prep(r,config={}){
 }
 function applyStartingTurns(r,config){const bonus=config.galeottoTurnsBonus??0;if(!Number.isInteger(bonus)||bonus<0||bonus>2||(bonus&&r.pawnVersion))throw Error('invalid experiment bonus');return bonus&&pawnOf(r)==='P03'&&!r.challengeId?{...r,turns:r.turns+bonus}:r;}
 export function play(seed,policy,config={}){
- let r=withCurve(config.challenge?startChallenge(seed,config.challenge):newRun(seed,config.pawn??'P01',config.ascension??0,curveName==='released'?'gradual':'legacy',config.marketVersion,config.pawnVersion,config.bossVersion)),commands=0,rolls=0,selected=0;
+ let r=withCurve(config.challenge?startChallenge(seed,config.challenge):newRun(seed,config.pawn??'P01',config.ascension??0,curveName==='released'?'gradual':'legacy',config.marketVersion,config.pawnVersion,config.bossVersion,config.journeyVersion)),commands=0,rolls=0,selected=0;
  if(config.finalRule){if(config.challenge||!['reaper','brokenSpiral','judge','lastPrint'].includes(config.finalRule))throw Error('invalid experimental final');r={...r,ruleSchedule:[...r.ruleSchedule.slice(0,7),config.finalRule],...(config.bossVersion?{bossVersion:config.bossVersion}:{})};}
  r=applyStartingTurns(r,config);
  if(config.transformRoundStart)r=config.transformRoundStart(r);

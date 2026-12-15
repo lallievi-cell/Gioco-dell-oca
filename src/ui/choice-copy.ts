@@ -21,7 +21,7 @@ export function choiceCopy(run:Run,f:ChoiceForecast){
 export function gardenCopy(run:Run,forecasts:readonly ChoiceForecast[]){
  const g=gardenRisk(run,forecasts);if(!g||!g.entry.prize)return null;
  const p=g.entry.prize,n=(x:bigint)=>x.toLocaleString('it-IT');
- const items=[['Base',p.base],['Lanci',p.turns],['Interessi',p.interest],['Precisione',p.precision],['Overkill',p.overkill]] as const;
+ const items=[['Base',p.base],['Lanci',p.turns],['Interessi',p.interest],['Precisione',p.precision],['Overkill',p.overkill],...(p.milestone?[['Traguardo',p.milestone] as const]:[])] as const;
  return {payout:p.total,items,headroom:g.headroom,next:g.next===null?'Bonus Overkill già al massimo.':'Prossimo bonus a '+n(g.next)+' pt (mancano '+n(g.needed)+' pt).',
  warning:(g.final?'Questo ingresso completa la partita. ':'')+(p.precision?'Entrando ora ottieni anche 5 Ducati di precisione. ':'')+'Rimbalzando rinunci al premio immediato. Devi tornare al Giardino; lanci, interessi e precisione possono cambiare.'};
 }

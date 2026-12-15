@@ -1,4 +1,4 @@
-import {levelOf,maxRounds,upcomingRule,pawnOf,talismanCapacity,runTurns} from '../engine/run.ts';
+import {levelOf,maxRounds,upcomingRule,pawnOf,talismanCapacity,runTurns,milestoneReward} from '../engine/run.ts';
 import type {Run} from '../engine/run.ts';
 import {modeTarget} from '../engine/modes.ts';
 import {featherSlots} from '../engine/pawns.ts';
@@ -10,5 +10,6 @@ export function journeyGuide(r:Run){
  return {round:r.round,total,completed:r.completed.length,history:r.completed.map((score,i)=>({round:i+1,score})),next,
   growthBps:next?(next.target*10000n+r.target/2n)/r.target-10000n:null,
   build:{feathers:r.feathers.length,featherSlots:featherSlots(pawnOf(r)),seals:Object.keys(r.seals).length,talismans:(r.talismans??[]).length,talismanSlots:talismanCapacity(r),dice:dice.length,specialDice:dice.filter(d=>d.material!=='wood').length,coins:r.coins},
+  milestones:[3,5].filter(n=>milestoneReward(r,n)>0).map(round=>({round,reward:milestoneReward(r,round),claimed:r.completed.length>=round})),
   nextKind:next?ruleInfo(next.rule)?.tier??'Libero':null};
 }
