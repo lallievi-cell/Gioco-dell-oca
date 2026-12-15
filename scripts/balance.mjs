@@ -60,7 +60,8 @@ function shop(r,telemetry,config={}){
  const before=r;
  while(r.shop.feathers.length&&r.feathers.length<(config.faithful?featherSlots(pawnOf(r)):5)){
   const ids=[...r.shop.feathers].sort((a,b)=>(priority.includes(a)?priority.indexOf(a):100)-(priority.includes(b)?priority.indexOf(b):100));
-  const id=ids.find(x=>r.coins>=merchandisePrice(r,feather(x).price));if(!id)break;r=buyFeather(r,id);
+  if(config.rankFeathers)ids.sort((a,b)=>config.rankFeathers(r,b)-config.rankFeathers(r,a));
+  const id=ids.find(x=>r.coins>=merchandisePrice(r,feather(x).price)+(config.featherReserve?.(r,x)??0));if(!id)break;r=buyFeather(r,id);
  }
  const sid=[...r.shop.seals].sort((a,b)=>sealPriority.indexOf(a)-sealPriority.indexOf(b)).find(x=>r.coins>=sealCost(r,seal(x).price)+3);
  if(sid){const cell=BOARD.filter(t=>standardCell(r,t.position)&&!r.seals[t.position]).sort((a,b)=>Math.abs(a.position-24)-Math.abs(b.position-24))[0];if(cell)r=buySeal(r,sid,cell.position);}

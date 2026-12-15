@@ -2,13 +2,17 @@ import {chromium} from 'playwright';
 import {mkdir} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import assert from 'node:assert/strict';
+const viewports=[[390,844],[360,640]];
+const requested=process.argv[2];
+if(requested&&!viewports.some(([w,h])=>requested===w+'x'+h))throw Error('Unknown viewport: '+requested);
+const selectedViewports=requested?viewports.filter(([w,h])=>requested===w+'x'+h):viewports;
 await mkdir('reports/screenshots',{recursive:true});
 const server=spawn('python3',['-m','http.server','4173','--directory','dist'],{stdio:'ignore'});
 let browser;
 try{
  for(let i=0;i<50;i++){try{if((await fetch('http://127.0.0.1:4173/')).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
  browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
- for(const [width,height] of [[390,844],[360,640]]){
+ for(const [width,height] of selectedViewports){
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,isMobile:true,hasTouch:true});
   const errors=[];page.on('pageerror',e=>errors.push(String(e)));
   await page.goto('http://127.0.0.1:4173/');await page.locator('.cover-art').waitFor();
