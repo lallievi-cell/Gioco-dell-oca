@@ -51,3 +51,17 @@ test('journey HUD never announces an encounter before its actual arrival',()=>{
 test('whole journey progress is monotone across encounter boundaries and finite',()=>{
  let prev=0;for(let t=0;t<=10000;t+=100){const p=journeyCompletion(t,10000);assert.ok(p>=prev&&p<=1);prev=p;}assert.equal(prev,1);assert.equal(journeyCompletion(NaN,100),0);assert.equal(journeyCompletion(500,0),0);assert.equal(journeyCompletion(200,100),1);
 });
+
+import {journeySafety} from '../src/ui/cinematic.ts';
+test('slow WebGL demotes to SVG instead of ending a committed journey',()=>{
+ assert.equal(journeySafety(12000,5000,1000,true),'fallback');
+ assert.equal(journeySafety(13000,0,1000,false),'continue');
+ assert.equal(journeySafety(13000,12000,1000,false),'stop');
+ assert.equal(journeySafety(120000,0,1000,false),'stop');
+});
+test('sparse recovery ticks reach all encounter boundaries and finish',()=>{
+ const beats=beatTimeline(motionBeats(5,12,[{type:'step',position:6},{type:'land',position:6,detail:'bridge'},{type:'teleport',position:12,detail:'bridge'}]));
+ const end=beats.at(-1)!.end+220;let t=0;const observed:number[]=[];
+ for(let i=0;i<20&&t<end;i++){t=recoveredJourneyTime(t,1800,beats,end);observed.push(t);}
+ assert.equal(t,end);for(const b of beats){assert.ok(observed.includes(b.arrive));assert.ok(observed.includes(b.end));}
+});

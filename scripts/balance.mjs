@@ -90,7 +90,7 @@ export function play(seed,policy,config={}){
   const before=r;
   if(r.phase==='prep'){r=prep(r);if(telemetry){telemetry.prepCoinDelta+=r.coins-before.coins;telemetry.talismansUsed+=Math.max(0,(before.talismans??[]).length-(r.talismans??[]).length);}const ids=select(r,policy,config);rolls++;selected+=ids.length;r=startRoll(r,ids);}
   else if(r.phase==='adjust'){while(r.pending.unresolved.length)r=chooseWild(r,r.pending.unresolved[0],Math.min(6,Math.max(1,63-r.position)));r=confirmRoll(r);}
-  else if(r.phase==='choice')r=choose(r,r.choice.id,pickChoice(r.choice,r));
+  else if(r.phase==='choice'){const option=config.chooseEncounter?.(r,pickChoice(r.choice,r))??pickChoice(r.choice,r);config.observeEncounter?.(r,option);r=choose(r,r.choice.id,option);}
   else if(r.phase==='roundWon'){roundStats.push(roundSnapshot(r));bosses.push(r.rule);r=withCurve(shop(r,telemetry,config));r.feathers.forEach(id=>equipped.add(id));}
   if(telemetry&&r.last&&r.last!==before.last&&before.pending)recordTurn(telemetry,before.pending.input,r,before.feathers);
   assertBag(r.bag);

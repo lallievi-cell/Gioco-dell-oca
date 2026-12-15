@@ -1,0 +1,25 @@
+name: Encounter risk and reward audit
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/risk-audit.mjs'
+      - '.github/workflows/risk-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  simulation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node --experimental-strip-types scripts/risk-audit.mjs 100
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: encounter-risk-audit
+          path: reports/risk-audit.json

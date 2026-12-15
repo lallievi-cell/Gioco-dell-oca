@@ -52,7 +52,7 @@ export function journeyWatchdogMs(duration:number){
 /** Emergency SVG playback can use bigger frame intervals than Three, but never
  * skip an arrival or cross an entire reading window in one frame. */
 export function recoveredJourneyTime(elapsed:number,delta:number,beats:readonly JourneyBeat[],duration:number){
- const step=Math.max(0,Math.min(250,Number.isFinite(delta)?delta:0));
+ const step=Math.max(0,Math.min(1000,Number.isFinite(delta)?delta:0));
  const beat=beats.find(b=>elapsed<b.end);
  const boundary=beat?(elapsed<beat.arrive?beat.arrive:beat.end):duration;
  return Math.min(duration,boundary,elapsed+step);
@@ -69,4 +69,12 @@ export function journeyReadout(beat:JourneyBeat,index:number,total:number,settle
 }
 export function journeyCompletion(elapsed:number,duration:number){
  return Number.isFinite(elapsed)&&Number.isFinite(duration)&&duration>0?Math.max(0,Math.min(1,elapsed/duration)):0;
+}
+
+/** A slow GPU can be demoted to the SVG clock; a progressing SVG journey
+ * must not be mistaken for a stalled one. Keep the watchdog for real stalls. */
+export function journeySafety(visibleWall:number,stalled:number,duration:number,useGpu:boolean){
+ if(useGpu&&visibleWall>=journeyWatchdogMs(duration))return 'fallback' as const;
+ if(!useGpu&&(stalled>=12000||visibleWall>=Math.max(120000,journeyWatchdogMs(duration)*2)))return 'stop' as const;
+ return 'continue' as const;
 }
