@@ -215,6 +215,11 @@ try{
   await page.screenshot({path:'reports/screenshots/forge-'+width+'x'+height+'.png'});
   await page.locator('[data-action="shop-tab:feathers"]').click();
   await page.screenshot({path:'reports/screenshots/shop-'+width+'x'+height+'.png'});
+  assert.match(await page.locator('.relic-card .rarity').first().textContent(),/Precisione/);
+  await page.locator('.relic-card [data-action="feather:F011"]').first().click();
+  await page.locator('.build-guide summary').click();
+  assert.match(await page.locator('.build-budget').textContent(),/Saldo dopo: 96/);
+  await page.locator('[data-action="close-feather"]').click();
   for(const action of ['buy:F011','buy:F020']){const b=await page.locator('[data-action="'+action+'"]').boundingBox();assert.ok(b&&b.y+b.height<=height+1,'offer purchase clipped');}
   await page.locator('[data-action="buy:F011"]').click();assert.equal(await page.locator('.market-shell').getAttribute('data-screen-transition'),'none');
   await page.locator('.relic-equipped [data-action="feather:F011"]').click();
@@ -224,6 +229,9 @@ try{
   assert.equal(await page.locator('[data-action="buy:F011"]').count(),0);
   await page.locator('.relic-equipped [data-action="feather:F001"]').click();
   assert.ok(await page.locator('.relic-detail').isVisible());
+  await page.locator('.build-guide summary').click();
+  assert.match(await page.locator('.build-link').textContent(),/Piuma del Richiamo/);
+  await page.locator('.build-guide summary').click();
   await page.screenshot({path:'reports/screenshots/relic-'+width+'x'+height+'.png'});
   await page.locator('[data-action="relic-right:F001"]').click();
   await page.locator('[data-action="close-feather"]').click();

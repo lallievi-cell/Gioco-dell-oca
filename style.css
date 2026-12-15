@@ -1380,3 +1380,6 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 .garden-reward-parts b{color:#40543d;font-variant-numeric:tabular-nums}
 .garden-reward p.mini{font:10px/1.3 system-ui;margin:3px 0}
 @media(orientation:landscape) and (max-height:500px){.garden-reward{padding:4px 7px;margin:3px 0}.garden-reward p.mini{font-size:9px}}
+
+/* Strategy annotations are opt-in: no additional row on the offer cards. */
+.build-guide{border:1px solid #aa8f5e80;border-radius:5px;padding:5px 8px;background:#d9e1c24a;color:#403c2c;font:11px/1.35 system-ui}.build-guide summary{cursor:pointer;font-weight:700;color:#315445;padding:3px 0}.build-guide p{margin:5px 0!important}.build-guide .build-link{border-left:2px solid #9a7c44;padding-left:6px}.build-guide .build-budget{font-weight:600}.relic-detail .build-guide[open]{max-height:24vh;overflow:auto}.market-shell .market-offers .rarity{letter-spacing:.55px;white-space:normal}
