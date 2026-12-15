@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {newRun} from '../src/engine/run.ts';
+import {stock} from '../src/engine/shop.ts';
+import {FEATHERS} from '../src/engine/content.ts';
+import {featherFit} from '../src/ui/feather-fit.ts';
+import {exchangeGuide} from '../src/ui/exchange-guide.ts';
+import type {Run} from '../src/engine/run.ts';
+test('all feathers produce conservative contextual guidance without mutation',()=>{const r=newRun('fit'),before=structuredClone(r);for(const f of FEATHERS)assert.ok(featherFit(r,f.id).message.length>15);assert.deepEqual(r,before);});
+test('upcoming heavy, wax and material shortages use actual inventory',()=>{const r:Run={...newRun('fit'),phase:'roundWon',ruleSchedule:['none','heavy'],seals:{2:'S08',3:'S03'}};assert.equal(featherFit(r,'F012').state,'blocked');assert.equal(featherFit(r,'F061').state,'missing');assert.equal(featherFit({...r,counters:{F068:3}},'F068').state,'ready');assert.match(featherFit({...r,ruleSchedule:['none','blackWax']},'F034').message,/1 Sigilli/);assert.equal(featherFit({...r,challengeId:'C05'},'F021').state,'blocked');});
+test('cash fit uses actual post-exchange balance',()=>{const r=newRun('fit'),a:Run={...r,phase:'roundWon',coins:25,feathers:['F001','F002','F003','F004','F005'],shop:{...stock(r.rng.shop,[],[]).shop,feathers:['F076']}};const x=exchangeGuide(a,'F076').find(x=>x.outgoing==='F001')!;assert.equal(x.valid,true);assert.ok(x.after<25);assert.equal(x.incomingFit?.state,'missing');assert.match(x.incomingFit!.message,new RegExp('Saldo mostrato '+x.after));});

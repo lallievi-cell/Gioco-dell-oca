@@ -1,9 +1,10 @@
 import {feather} from '../engine/content.ts';
 import type {FeatherId} from '../engine/content.ts';
-import {merchandisePrice,pawnOf} from '../engine/run.ts';
+import {merchandisePrice,pawnOf,buyFeather} from '../engine/run.ts';
 import type {Run} from '../engine/run.ts';
 import {featherSlots} from '../engine/pawns.ts';
 import {linkedFeathers} from '../engine/feather-links.ts';
+import {featherFit} from './feather-fit.ts';
 const families=[
  ['Oche','Cerca atterraggi sulle Oche e catene di salti; non tutte le Piume premiano lo stesso evento.'],
  ['Precisione','Alterna dadi singoli e movimenti brevi per sfruttare Mira e scegliere le caselle.'],
@@ -27,5 +28,6 @@ export function buildGuide(run:Run,id:FeatherId){
  ['F061','F064','F068','F070'].includes(id)?'Dadi Vetro permanenti disponibili: '+Object.values(run.bag.dice).filter(d=>d.material==='glass'&&!d.loan&&!run.bag.destroyed.includes(d.id)).length+'. Il Vetro può rompersi.':
  id==='F065'||id==='F063'||id==='F077'?'Dadi del materiale richiesto disponibili: '+Object.values(run.bag.dice).filter(d=>d.material===(id==='F065'?'jade':id==='F063'?'lead':'brass')&&!d.loan&&!run.bag.destroyed.includes(d.id)).length+'.':
  null;
- return {family,related,purchase,specific,freeSlots};
+ const projected=inShop&&!blocked?buyFeather(run,id):run;
+ return {family,related,purchase,specific,freeSlots,fit:featherFit(projected,id)};
 }
