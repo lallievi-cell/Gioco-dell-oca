@@ -1093,7 +1093,10 @@ function atmosphere(root:T.Group,art:BoardArt,weather:AtmosphereArt,round:number
  const g=new T.BufferGeometry(),positions=new T.Float32BufferAttribute(new Float32Array(anchors.length*3),3),colors=new T.Float32BufferAttribute(new Float32Array(anchors.length*4),4);positions.setUsage(T.DynamicDrawUsage);colors.setUsage(T.DynamicDrawUsage);g.setAttribute('position',positions);g.setAttribute('color',colors);
  const updateParticles=(elapsed:number)=>{for(let i=0;i<anchors.length;i++){const p=atmosphereParticle(layer,anchors[i],elapsed,reducedMotion);positions.setXYZ(i,p.x,p.y,p.z);colors.setXYZW(i,1,1,1,p.alpha);}positions.needsUpdate=colors.needsUpdate=true;};updateParticles(0);
  const c=document.createElement('canvas');c.width=c.height=64;const ctx=c.getContext('2d')!;
- if(weather.motif==='leaves'){
+ if(weather.motif==='pollen'&&round===1){
+  // Small luminous grains with an ivory centre and a faint honey-coloured penumbra.
+  const halo=ctx.createRadialGradient(32,32,1,32,32,30);halo.addColorStop(0,'#fffdf2e8');halo.addColorStop(.12,'#fff5d5c0');halo.addColorStop(.30,'#f3d9a04a');halo.addColorStop(.65,'#efca7520');halo.addColorStop(1,'#efca7500');ctx.fillStyle=halo;ctx.fillRect(0,0,64,64);
+ }else if(weather.motif==='leaves'){
   ctx.translate(32,32);ctx.rotate(-.43);ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(-21,0);ctx.quadraticCurveTo(-3,-21,23,0);ctx.quadraticCurveTo(3,20,-21,0);ctx.fill();ctx.strokeStyle='#777';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-17,0);ctx.lineTo(18,0);ctx.stroke();
  }else if(weather.motif==='snow'){
   ctx.translate(32,32);ctx.strokeStyle='#ffffffdd';ctx.lineWidth=2.3;ctx.lineCap='round';for(let i=0;i<6;i++){ctx.save();ctx.rotate(i*Math.PI/3);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,-25);for(const y of [-12,-19]){ctx.moveTo(-6,y+5);ctx.lineTo(0,y);ctx.lineTo(6,y+5);}ctx.stroke();ctx.restore();}
@@ -1105,7 +1108,7 @@ function atmosphere(root:T.Group,art:BoardArt,weather:AtmosphereArt,round:number
   const grad=ctx.createRadialGradient(32,32,1,32,32,31);grad.addColorStop(0,'#fff');grad.addColorStop(.22,weather.motif==='mist'?'#ffffff65':'#ffffffb0');grad.addColorStop(1,'#ffffff00');ctx.fillStyle=grad;ctx.fillRect(0,0,64,64);
  }
  const tex=new T.CanvasTexture(c),material=new T.PointsMaterial({color:weather.color,map:tex,size:weather.size,vertexColors:true,transparent:true,opacity:weather.opacity,depthWrite:false,blending:weather.motif==='leaves'||weather.motif==='mist'?T.NormalBlending:T.AdditiveBlending});
- ambient=new T.Points(g,material);ambient.frustumCulled=false;root.add(ambient);if(host){host.dataset.atmosphereParticles=String(anchors.length);host.dataset.atmosphereLayer=layer.name;host.dataset.atmosphereArt='layered-particles-v1';}
+ ambient=new T.Points(g,material);ambient.frustumCulled=false;root.add(ambient);if(host){host.dataset.atmosphereParticles=String(anchors.length);host.dataset.atmosphereLayer=layer.name;host.dataset.atmosphereArt='layered-particles-v1';if(round===1)host.dataset.dawnLight='honey-morning-v1';}
  if(reducedMotion)return;
  let last=0,elapsed=0;
  const tick=(now:number)=>{

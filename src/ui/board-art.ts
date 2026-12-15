@@ -83,7 +83,7 @@ export function biomeForRound(round:number){return BIOMES[Math.max(0,Math.min(7,
 /** A single bounded particle batch and one surface shader per chapter. */
 export type AtmosphereArt=Readonly<{motif:'pollen'|'fireflies'|'mist'|'leaves'|'snow'|'sparks'|'moon-dust'|'stars';count:number;size:number;opacity:number;speed:number;color:number;waterFlow:number;waterGlint:number;fog:number}>;
 export const ATMOSPHERES:readonly AtmosphereArt[]=[
- {motif:'pollen',count:34,size:.10,opacity:.48,speed:.24,color:0xffe6a9,waterFlow:.70,waterGlint:.82,fog:.025},
+ {motif:'pollen',count:28,size:.085,opacity:.46,speed:.20,color:0xffe8bc,waterFlow:.62,waterGlint:.88,fog:.025},
  {motif:'fireflies',count:30,size:.13,opacity:.55,speed:.34,color:0xd9f3a5,waterFlow:.85,waterGlint:.94,fog:.026},
  {motif:'mist',count:24,size:.38,opacity:.15,speed:.18,color:0xc2e0e6,waterFlow:1.04,waterGlint:1.12,fog:.035},
  {motif:'leaves',count:28,size:.14,opacity:.58,speed:.40,color:0xe9aa58,waterFlow:.65,waterGlint:.65,fog:.025},
@@ -167,7 +167,7 @@ export type ChapterLighting=Readonly<{
  shadowRadius:number;contact:number;tableTint:number
 }>;
 export const CHAPTER_LIGHTING:readonly ChapterLighting[]=[
- {name:'gilded-dawn',key:[-8,10,5],keyPower:2.9,hemisphere:.88,fillPower:.68,rimPower:.48,rimColor:0xffe6ad,environment:.60,exposure:1.04,shadowRadius:2,contact:.20,tableTint:0x938063},
+ {name:'gilded-dawn',key:[-10,8.5,5],keyPower:2.78,hemisphere:.96,fillPower:.72,rimPower:.49,rimColor:0xffe6bd,environment:.65,exposure:1.04,shadowRadius:2.2,contact:.21,tableTint:0xa28b68},
  {name:'garden-canopy',key:[-5,13,7],keyPower:2.65,hemisphere:1.04,fillPower:.73,rimPower:.38,rimColor:0xd9ecc1,environment:.62,exposure:1.04,shadowRadius:2.2,contact:.19,tableTint:0x648773},
  {name:'silver-overcast',key:[-4,15,4],keyPower:2.25,hemisphere:1.18,fillPower:.78,rimPower:.39,rimColor:0xc9ebfa,environment:.70,exposure:1.06,shadowRadius:2.5,contact:.16,tableTint:0x708fa4},
  {name:'amber-sunset',key:[-9,8,6],keyPower:2.95,hemisphere:.83,fillPower:.65,rimPower:.56,rimColor:0xffd49c,environment:.55,exposure:1.04,shadowRadius:1.9,contact:.23,tableTint:0x94755f},
@@ -261,7 +261,7 @@ export type CinematicRig=Readonly<{
  keyScale:number;fillScale:number;rimScale:number;exposureScale:number;
 }>;
 export const CINEMATIC_RIGS:readonly CinematicRig[]=[
- {name:'honey-and-sage',keyTint:0xffe6bc,skyTint:0xd5e7db,groundTint:0x817b66,fillTint:0xc2ddea,fill:[7,6,2],rim:[5,6,-8],keyScale:1.04,fillScale:.98,rimScale:1.12,exposureScale:1.01},
+ {name:'honey-and-sage',keyTint:0xffe1b5,skyTint:0xdbece5,groundTint:0x8a8269,fillTint:0xcbdfe9,fill:[7,7,2],rim:[5,6,-8],keyScale:1.05,fillScale:1.02,rimScale:1.14,exposureScale:1.01},
  {name:'canopy-and-jade',keyTint:0xf2f5d1,skyTint:0xc7e4dc,groundTint:0x66765e,fillTint:0xb8dfdc,fill:[7,5,-2],rim:[4,7,-9],keyScale:1.00,fillScale:1.04,rimScale:1.16,exposureScale:1.00},
  {name:'pearl-and-tide',keyTint:0xf4eee1,skyTint:0xc4e2f5,groundTint:0x75848b,fillTint:0xd0e7f2,fill:[8,7,-4],rim:[2,8,-9],keyScale:.97,fillScale:1.08,rimScale:1.13,exposureScale:1.00},
  {name:'copper-and-violet',keyTint:0xffd0a1,skyTint:0xd0c8dc,groundTint:0x88715e,fillTint:0xbecde9,fill:[7,6,2],rim:[7,5,-7],keyScale:1.02,fillScale:1.03,rimScale:1.06,exposureScale:1.00},
@@ -305,7 +305,7 @@ export type AtelierSurface=Readonly<{
  waterDepth:number;waterReflection:number;waterGlint:number
 }>;
 export const ATELIER_SURFACES:readonly AtelierSurface[]=[
- {name:'warm-antique',metalness:.78,brassRoughness:.48,stoneBump:.020,woodBump:.014,folioBump:.011,leatherRoughness:.79,leatherBump:.025,paperRoughness:.93,waterDepth:.43,waterReflection:.38,waterGlint:.41},
+ {name:'warm-antique',metalness:.80,brassRoughness:.42,stoneBump:.020,woodBump:.014,folioBump:.011,leatherRoughness:.79,leatherBump:.025,paperRoughness:.93,waterDepth:.43,waterReflection:.42,waterGlint:.44},
  {name:'garden-patina',metalness:.76,brassRoughness:.47,stoneBump:.018,woodBump:.015,folioBump:.010,leatherRoughness:.77,leatherBump:.023,paperRoughness:.94,waterDepth:.46,waterReflection:.42,waterGlint:.39},
  {name:'silver-polish',metalness:.81,brassRoughness:.40,stoneBump:.013,woodBump:.012,folioBump:.010,leatherRoughness:.75,leatherBump:.021,paperRoughness:.92,waterDepth:.52,waterReflection:.48,waterGlint:.46},
  {name:'weathered-copper',metalness:.74,brassRoughness:.54,stoneBump:.025,woodBump:.019,folioBump:.013,leatherRoughness:.82,leatherBump:.029,paperRoughness:.95,waterDepth:.39,waterReflection:.34,waterGlint:.38},
@@ -422,7 +422,7 @@ export function dioramaOrnament(profile:DioramaWind,time:number,reduced=false){
  * reserves the route and plaques in map coordinates, with clearance for drift. */
 export type AtmosphereLayer=Readonly<{name:string;drift:number;low:number;high:number;period:number;opacity:number;flow:'float'|'fall'|'rise'}>;
 export const ATMOSPHERE_LAYERS:readonly AtmosphereLayer[]=[
- {name:'meadow-pollen',drift:.14,low:.24,high:.73,period:9,opacity:.83,flow:'float'},
+ {name:'meadow-pollen',drift:.12,low:.30,high:.84,period:12,opacity:.78,flow:'float'},
  {name:'garden-fireflies',drift:.22,low:.26,high:.85,period:8,opacity:.90,flow:'float'},
  {name:'silver-bank-mist',drift:.25,low:.14,high:.28,period:14,opacity:.74,flow:'float'},
  {name:'amber-leaf-fall',drift:.23,low:.15,high:1.04,period:8,opacity:.86,flow:'fall'},
@@ -484,7 +484,7 @@ export function compositionWeight(x:number,y:number,profile:ChapterComposition,f
 }
 export function composePlanting(layout:ReturnType<typeof vegetationLayout>,sites:readonly ScenicSite[],round:number){
  const profile=compositionForRound(round),focus=sites[0];
- const shape=(p:Planting,small:boolean)=>{const weight=compositionWeight(p.x,p.y,profile,focus),s=(small?.86+.14*weight:weight)*(round===1?dawnPlantingFactor(p,focus,small):1);
+ const shape=(p:Planting,small:boolean)=>{const weight=compositionWeight(p.x,p.y,profile,focus),s=Math.max(.68,(small?.86+.14*weight:weight)*(round===1?dawnPlantingFactor(p,focus,small):1));
   return {...p,scale:p.scale*s,radius:p.radius*s};
  };
  return {trees:layout.trees.map(p=>shape(p,false)),understory:layout.understory.map(p=>shape(p,true))};

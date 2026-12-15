@@ -9,7 +9,7 @@ test('dawn oak has seven distinct crowns inside the reserved radius',()=>{
 });
 test('authored foreground does not expand plants or move any accepted positions',()=>{
  for(const mirror of [false,true]){const points=routePoints(mirror),route=routeSamples(points),sites=composeScenicSites(scenicSites(route,1),1),base=vegetationLayout(route,sites,biomeForRound(1),numberPlaques(points)),layout=composePlanting(base,sites,1);
- for(const key of ['trees','understory'] as const){assert.equal(layout[key].length,base[key].length);layout[key].forEach((p,i)=>{const a=base[key][i];assert.equal(p.x,a.x);assert.equal(p.y,a.y);assert.ok(p.radius<=a.radius);assert.ok(dawnPlantingFactor(a,sites[0],key==='understory')<=1);});}
+ for(const key of ['trees','understory'] as const){assert.equal(layout[key].length,base[key].length);layout[key].forEach((p,i)=>{const a=base[key][i];assert.equal(p.x,a.x);assert.equal(p.y,a.y);assert.ok(p.radius<=a.radius&&p.scale>=a.scale*.68-1e-10);assert.ok(dawnPlantingFactor(a,sites[0],key==='understory')<=1);});}
  }
  const m=botanicalMesh(botanicalForRound(1));assert.ok(m.triangles<=100&&m.triangles>65);
 });
