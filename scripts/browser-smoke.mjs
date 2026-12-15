@@ -487,11 +487,11 @@ try{
   page.once('dialog',d=>d.accept());await page.locator('[data-action="pawn:P01"]').click();
   await page.waitForFunction(()=>document.querySelector('#app')?.getAttribute('data-codex-kind')==='opening');
   await page.waitForFunction(()=>document.querySelector('#app')?.getAttribute('data-codex-mode')==='three',{},{timeout:30000});
-  assert.equal(await page.locator('.playable-board').getAttribute('data-cover-orientation'),'upright');
+  assert.equal(await page.locator('.playable-board').getAttribute('data-cover-orientation'),'upright');assert.equal(await page.locator('.playable-board').getAttribute('data-dawn-director'),'four-beat-reveal-v1');assert.ok(Number(await page.locator('.playable-board').getAttribute('data-dawn-cover-extent'))<=.861);
   if(await page.locator('.codex-transition').isVisible()){await page.screenshot({path:'reports/screenshots/codex-opening-'+width+'x'+height+'.png'});}
   // Natural completion exercises the actual 3D popup timeline instead of accepting a CSS imitation.
   await page.waitForFunction(()=>document.querySelector('#app')?.getAttribute('data-codex-state')==='complete',{},{timeout:30000});
-  assert.equal(await page.locator('.playable-board').getAttribute('data-opening-progress'),'1');
+  assert.equal(await page.locator('.playable-board').getAttribute('data-opening-progress'),'1');assert.equal(await page.locator('.playable-board').getAttribute('data-dawn-shot'),'gameplay');
   const openingSave=await page.evaluate(async()=>{const {load}=await import('./src/persist/save.js');const r=load(localStorage);return {round:r.round,position:r.position,phase:r.phase};});
   assert.deepEqual(openingSave,{round:1,position:0,phase:'prep'});
   await page.waitForFunction(()=>document.querySelector('.playable-board')?.getAttribute('data-renderer')==='three-webgl');

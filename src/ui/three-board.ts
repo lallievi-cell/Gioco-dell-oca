@@ -1,3 +1,4 @@
+import {dawnIntroShot,coverFitZoom,type DawnShot} from './dawn-intro.ts';
 import {DAWN_BINDING,dawnMarginalia,dawnCoverDetail,solarSeal} from './dawn-folio.ts';
 import {DAWN_CROWNS} from './dawn-botany.ts';
 import {DAWN_COURT,dawnGroundWeights,dawnCourtSegments} from './dawn-ground.ts';
@@ -105,6 +106,7 @@ let arrivalHandoff:{camera:T.OrthographicCamera;identity:CameraIdentity}|null=nu
 let orbit:OrbitState=orbitPreset('overview'),orbitRaf=0,dragged=false,ignoreClickUntil=0;
 let leafCancel:(()=>void)|null=null,leafTurning=false;
 let bookStage:T.Group|null=null,worldStage:T.Group|null=null,shadowKey:T.DirectionalLight|null=null;
+let dawnHeroAim:T.Vector3|null=null;
 let lastShadowPose:ShadowPose|null=null,shadowPasses=0,shadowReuses=0;
 let encounterRig:{fill:T.DirectionalLight;rim:T.DirectionalLight;fillColor:T.Color;rimColor:T.Color;fillPower:number;rimPower:number}|null=null;
 const lightAccent=new T.Color(),lightTarget=new T.Color();
@@ -1023,12 +1025,28 @@ function stagePopups(world:T.Group){
 }
 /** Open a physical two-part binding about its spine, then unfold the existing
  * board content vertically. No duplicate game scene, additional renderer or save mutation. */
+/** Centre the real closed-book volume and fit it into the current viewport. */
+function closedBookShot(wide:T.OrthographicCamera,temp:T.Group){
+ temp.updateMatrixWorld(true);const bounds=new T.Box3().setFromObject(temp),center=bounds.getCenter(new T.Vector3()),shot=wide.clone(),dir=wide.getWorldDirection(new T.Vector3());
+ const halfW=(wide.right-wide.left)/2,halfH=(wide.top-wide.bottom)/2;
+ shot.left=-halfW;shot.right=halfW;shot.top=halfH;shot.bottom=-halfH;shot.zoom=1;
+ shot.position.copy(center).addScaledVector(dir,-17);shot.lookAt(center);shot.updateProjectionMatrix();shot.updateMatrixWorld(true);
+ let x=0,y=0;
+ for(const a of [bounds.min.x,bounds.max.x])for(const b of [bounds.min.y,bounds.max.y])for(const c of [bounds.min.z,bounds.max.z]){
+  const p=new T.Vector3(a,b,c).project(shot);x=Math.max(x,Math.abs(p.x));y=Math.max(y,Math.abs(p.y));
+ }
+ shot.zoom=coverFitZoom(x,y);shot.updateProjectionMatrix();return {shot,extent:Math.max(x,y)*shot.zoom};
+}
+function sanctuaryShot(wide:T.OrthographicCamera,aim:T.Vector3){
+ const shot=wide.clone(),offset=aim.clone().multiplyScalar(.78);
+ shot.position.add(offset);shot.zoom=1.30;Object.assign(shot,zoomedProjection(wide,shot.zoom));shot.updateProjectionMatrix();shot.updateMatrixWorld(true);return shot;
+}
 export function awakenCodex(onDone:()=>void):(()=>void)|null{
  if(!scene||!camera||!host||!bookStage||!worldStage||reducedMotion||leafTurning)return null;
  const owner=scene,wrap=host,stage=bookStage,world=worldStage,stamp=revision,mode=cameraMode,oldOrbit=orbit,px=cameraX,py=cameraY;
  const destination=targetCamera();let wide:T.OrthographicCamera|null=null;
  const temp=new T.Group(),hinge=new T.Group(),fixed=new T.Group();
- const dawn=Number(source?.getAttribute('data-round'))===1;const leather=mat(dawn?DAWN_BINDING.leather:0x243b31,.05,.80),paper=mat(dawn?DAWN_BINDING.paper:0xe4cfa1,0,.91),gold=mat(0xc5a267,.78,.39);
+ const dawn=Number(source?.getAttribute('data-round'))===1;let shots:Record<DawnShot,T.OrthographicCamera>|null=null;const leather=mat(dawn?DAWN_BINDING.leather:0x243b31,.05,.80),paper=mat(dawn?DAWN_BINDING.paper:0xe4cfa1,0,.91),gold=mat(0xc5a267,.78,.39);
  leather.bumpMap=bindingTexture('leather');leather.bumpScale=.035;paper.map=bindingTexture('edges');
  const half=W/2+.63,depth=H+.74;
  for(const [g,sign] of [[fixed,1],[hinge,-1]] as const){
@@ -1059,11 +1077,11 @@ export function awakenCodex(onDone:()=>void):(()=>void)|null{
   owner.remove(temp);const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(),textures=new Set<T.Texture>();
   temp.traverse(o=>{if(o instanceof T.Mesh){geometries.add(o.geometry);const m=o.material as T.MeshStandardMaterial;materials.add(m);if(m.map)textures.add(m.map);if(m.bumpMap)textures.add(m.bumpMap);}});
   textures.forEach(t=>t.dispose());materials.forEach(m=>m.dispose());geometries.forEach(g=>g.dispose());
-  if(stamp===revision&&host===wrap){wrap.dataset.bookOpening='complete';wrap.dataset.popupState='complete';wrap.dataset.openingProgress='1';setBookShadowBounds();cameraMode=mode;focus=mode!=='overview';orbit=oldOrbit;cameraX=px;cameraY=py;publishOrbit();if(renderer)renderer.shadowMap.needsUpdate=true;try{updateCamera();}catch{}}
+  if(stamp===revision&&host===wrap){wrap.dataset.bookOpening='complete';wrap.dataset.popupState='complete';wrap.dataset.openingProgress='1';if(shots)wrap.dataset.dawnShot='gameplay';setBookShadowBounds();cameraMode=mode;focus=mode!=='overview';orbit=oldOrbit;cameraX=px;cameraY=py;publishOrbit();if(renderer)renderer.shadowMap.needsUpdate=true;try{updateCamera();}catch{}}
   if(notify)onDone();
  };
  leafCancel=()=>finish(false);
- const duration=3600;let elapsed=0,previousFrame=-1;
+ const duration=dawn?4200:3600;let elapsed=0,previousFrame=-1;
  const update=(p:number)=>{
   const state=codexAwakening(p);hinge.rotation.z=state.hinge;temp.visible=!state.opened;
   const now=performance.now();if(renderer&&openingShadowDue(now,coverShadowAt,state.hinge,coverShadowAngle,state.opened,coverWasOpened)){renderer.shadowMap.needsUpdate=true;coverShadowAt=now;coverShadowAngle=state.hinge;}coverWasOpened=state.opened;
@@ -1071,11 +1089,12 @@ export function awakenCodex(onDone:()=>void):(()=>void)|null{
   if(state.opened){const reveal=Math.max(0,Math.min(1,(p-.59)/.39));popups.update(reveal);wrap.dataset.popupState='unfolding';const step=reveal>=.99?3:reveal>=.57?2:1;if(step!==shadowStep){shadowStep=step;if(renderer)renderer.shadowMap.needsUpdate=true;}}
  };
  try{cameraMode='overview';focus=false;orbit=orbitPreset('overview');setBookShadowBounds(true);update(0);if(renderer)renderer.shadowMap.needsUpdate=true;updateCamera();wide=camera.clone();
+  if(dawn&&destination&&dawnHeroAim){const cover=closedBookShot(wide,temp);shots={cover:cover.shot,wide,sanctuary:sanctuaryShot(wide,dawnHeroAim),gameplay:destination};camera.copy(cover.shot);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);wrap.dataset.dawnDirector='four-beat-reveal-v1';wrap.dataset.dawnCoverExtent=cover.extent.toFixed(3);wrap.dataset.dawnShot='cover';draw();}
   // Project the actual texture axes through the closed hinge and overview camera.
   temp.updateMatrixWorld(true);const center=face.localToWorld(new T.Vector3()).project(camera),up=face.localToWorld(new T.Vector3(0,1,0)).project(camera),right=face.localToWorld(new T.Vector3(1,0,0)).project(camera);
   wrap.dataset.coverOrientation=up.y>center.y&&right.x>center.x?'upright':'inverted';wrap.dataset.openingProgress='0';
  }catch{finish(false);return null;}
- const tick=(now:number)=>{if(stamp!==revision||!wrap.isConnected){finish(false);return;}try{if(document.hidden){previousFrame=-1;lastDraw=-1;}else if(cinematicFrameDue(now,lastDraw)){lastDraw=now;elapsed+=cinematicDelta(now,previousFrame);previousFrame=now;const p=Math.min(1,elapsed/duration);wrap.dataset.openingProgress=p.toFixed(3);update(p);if(camera&&wide&&destination)blendCamera(camera,wide,destination,bookCameraProgress('opening',p));draw();if(p>=1){finish();return;}}frame=requestAnimationFrame(tick);}catch{finish();}};
+ const tick=(now:number)=>{if(stamp!==revision||!wrap.isConnected){finish(false);return;}try{if(document.hidden){previousFrame=-1;lastDraw=-1;}else if(cinematicFrameDue(now,lastDraw)){lastDraw=now;elapsed+=cinematicDelta(now,previousFrame);previousFrame=now;const p=Math.min(1,elapsed/duration);wrap.dataset.openingProgress=p.toFixed(3);update(p);if(camera&&shots){const beat=dawnIntroShot(p);blendCamera(camera,shots[beat.from],shots[beat.to],beat.t);wrap.dataset.dawnShot=beat.to;}else if(camera&&wide&&destination)blendCamera(camera,wide,destination,bookCameraProgress('opening',p));draw();if(p>=1){finish();return;}}frame=requestAnimationFrame(tick);}catch{finish();}};
  frame=requestAnimationFrame(tick);return ()=>finish();
 }
 const plaqueDirection=new T.Vector3();
@@ -1127,7 +1146,7 @@ function atmosphere(root:T.Group,art:BoardArt,weather:AtmosphereArt,round:number
 function disposeScene(){
  const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(tacticalMaterials?Object.values(tacticalMaterials):[]),textures=new Set<T.Texture>([...sceneTextures.values(),...encounterTextures.values(),...labelVariants.values(),...finishPlates.values()]);labelVariants.clear();finishPlates.clear();labelCacheHits=0;tacticalCells.clear();tacticalMaterials=null;visitedTrail=null;arrivalMarker=null;cellBatches=[];
  scene?.traverse(o=>{if(o instanceof T.DirectionalLight)o.shadow.dispose();if(o instanceof T.InstancedMesh)o.dispose();if(o instanceof T.Mesh||o instanceof T.Sprite||o instanceof T.Points){if(o instanceof T.Mesh||o instanceof T.Points)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);for(const key of ['map','bumpMap','roughnessMap','normalMap','metalnessMap','emissiveMap','aoMap','alphaMap'] as const){const tex=(m as T.MeshStandardMaterial)[key];if(tex instanceof T.Texture)textures.add(tex);}}}});
- lastRenderAudit=-Infinity;lastAmbient=0;windBatches=[];windProfile=null;windOrnament=null;windClock=0;resetWanderer();turnStage='prep';turnPose=NEUTRAL_TURN_CAMERA;journeyFrame=null;journeyPitch=0;journeyHeight=0;journeyZoom=1;journeyLast=0;journeyShadow=0;lastShadowPose=null;shadowPasses=0;shadowReuses=0;bookStage=null;worldStage=null;shadowKey=null;encounterRig=null;cellNumbers=[];livingRigs=[];lastLiving=0;sceneTextures.clear();textures.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());geometries.forEach(x=>x.dispose());scene=null;pawn=null;pawnBody=null;camera=null;fx=null;ambient=null;waterShaders=[];encounterSlots=[];encounterCursor=0;encounterTextures.clear();pawnLegs=[];pawnWings=[];pawnArms=[];glowMeshes=[];destinationGlow=null;arrivalGlow=null;picks=[];
+ lastRenderAudit=-Infinity;lastAmbient=0;windBatches=[];windProfile=null;windOrnament=null;windClock=0;resetWanderer();turnStage='prep';turnPose=NEUTRAL_TURN_CAMERA;journeyFrame=null;journeyPitch=0;journeyHeight=0;journeyZoom=1;journeyLast=0;journeyShadow=0;lastShadowPose=null;shadowPasses=0;shadowReuses=0;bookStage=null;worldStage=null;shadowKey=null;dawnHeroAim=null;encounterRig=null;cellNumbers=[];livingRigs=[];lastLiving=0;sceneTextures.clear();textures.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());geometries.forEach(x=>x.dispose());scene=null;pawn=null;pawnBody=null;camera=null;fx=null;ambient=null;waterShaders=[];encounterSlots=[];encounterCursor=0;encounterTextures.clear();pawnLegs=[];pawnWings=[];pawnArms=[];glowMeshes=[];destinationGlow=null;arrivalGlow=null;picks=[];
 }
 export function detach(){perfAudit.interrupt();cancelAnimationFrame(queuedDraw);queuedDraw=0;drawRequests=0;mergedDraws=0;clearTimeout(reflectionTimer);reflectionTimer=0;arrivalHandoff=null;leafCancel?.();revision++;cancelAnimationFrame(orbitRaf);orbitRaf=0;touches.clear();dragged=false;cancelAnimationFrame(raf);cancelAnimationFrame(ambientRaf);cancelAnimationFrame(cameraRaf);cameraMoving=false;animating=false;observer?.disconnect();observer=null;host?.classList.remove('three-ready');if(host?.dataset.renderer==='three-webgl')host.dataset.renderer='svg';renderer?.domElement.remove();disposeScene();host=null;source=null;}
 const immediateTarget=new T.OrthographicCamera();
@@ -1287,7 +1306,7 @@ export async function sync(wrap:HTMLElement,svg:SVGSVGElement){
   surfaceRelief(wood,'wood',art.ground);surfaceRelief(stone,'stone',art.ground);wood.bumpScale=surface.woodBump;stone.bumpScale=surface.stoneBump;brass.roughnessMap=brass.bumpMap=finishTexture('brass');brass.bumpScale=.0045;roof.roughnessMap=roof.bumpMap=finishTexture('roof');roof.bumpScale=.014;
   presentation(stage,art,brass,wood,lighting,surface,round);if(round===1)wrap.dataset.dawnFolio='illuminated-sun-v1';const root=new T.Group();stage.add(root);worldStage=root;
   const mirror=svg.getAttribute('data-mirror')==='true',points=routePoints(mirror),smooth=routeSamples(points),current=Number(svg.getAttribute('data-current-position'));
-  const sites=composeScenicSites(scenicSites(smooth,round),round),biome=biomeForRound(round),terrain=mat(0xffffff),numbers=numberPlaques(points),planting=composePlanting(vegetationLayout(smooth,sites,biome,numbers),sites,round);surfaceRelief(terrain,'terrain','#f0e2c3');const landscapeURL=svg.querySelector('.atlas-landscape')?.getAttribute('href')??'';
+  const sites=composeScenicSites(scenicSites(smooth,round),round),biome=biomeForRound(round),terrain=mat(0xffffff),numbers=numberPlaques(points),planting=composePlanting(vegetationLayout(smooth,sites,biome,numbers),sites,round);if(round===1&&sites[0])dawnHeroAim=world(sites[0].x,sites[0].y,.4);surfaceRelief(terrain,'terrain','#f0e2c3');const landscapeURL=svg.querySelector('.atlas-landscape')?.getAttribute('href')??'';
   const cachedPainting=landscapeURL?cachedImage(landscapeURL):undefined,paintedNow=!!(cachedPainting?.complete&&cachedPainting.naturalWidth);wrap.dataset.preloadedFolio=String(paintedNow);
   terrain.map=codexPaper(art,round,points,planting,lighting,paintedNow?cachedPainting:undefined,sites);terrain.bumpScale=surface.folioBump;terrain.roughness=surface.paperRoughness;
   wrap.dataset.paintedFolio=paintedNow?'ready':landscapeURL?'loading':'fallback';
