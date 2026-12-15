@@ -29,3 +29,6 @@ CI observation: 0.49.7 layout 320x568 and 844x390 passed; 390x844 blocked at Chr
 
 ## 02B — Typographic hierarchy and semantic engraving (0.50.0)
 Display serif for world/page titles, functional sans for action labels, tabular lining numerals for score and currency. Preserve adaptive font sizes. Seven original functional engravings distinguish journey, challenge, daily calendar, refresh, Endless, guide and compass from camera/explore and generic utility icons. Keep all existing illustrated raster artwork, board renderer, actions and save format. Add icon integrity tests and home/compass browser assertions. CI pending. Next: 03A audit of existing eight chapter scenes and authored environmental identity, avoiding reduction of HD/Ultra art.
+
+## Hotfix 0.50.1 — Restore physical codex awakening
+User-reported opening skipped and cover upside down. Replace the 950 ms renderer deadline with a separate bounded startup wait and playback watchdog, remove silent CSS substitution, rotate the cover locally to correct both projected axes, and advance opening time by bounded frame deltas rather than skipping after a slow frame. Browser smoke now requires real Three.js opening and chapter turning, checks projected cover orientation and natural completion. HD/Ultra, saved state and chapter contents unchanged. CI and device visual review pending.

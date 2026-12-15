@@ -871,7 +871,7 @@ export function awakenCodex(onDone:()=>void):(()=>void)|null{
  ctx.beginPath();ctx.arc(0,0,111,0,Math.PI*2);ctx.stroke();ctx.beginPath();for(let i=0;i<=200;i++){const t=i/200,a=t*Math.PI*5,r=95*(1-t)+5,x=Math.cos(a)*r,y=Math.sin(a)*r;i?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.lineWidth=4;ctx.stroke();ctx.restore();
  ctx.textAlign='center';ctx.fillStyle='#e3c88e';ctx.font='600 44px Georgia';ctx.fillText('SPIRALE',256,140);ctx.font='600 72px Georgia';ctx.fillText('63',256,220);ctx.font='italic 25px Georgia';ctx.fillText('Il libro delle spirali',256,635);
  const coverTex=new T.CanvasTexture(c);coverTex.colorSpace=T.SRGBColorSpace;
- const face=mesh(new T.PlaneGeometry(half-.27,depth-.28),new T.MeshStandardMaterial({map:coverTex,roughness:.80,side:T.DoubleSide}),-half/2,-.662,0);face.rotation.x=Math.PI/2;face.castShadow=false;hinge.add(face);
+ const face=mesh(new T.PlaneGeometry(half-.27,depth-.28),new T.MeshStandardMaterial({map:coverTex,roughness:.80,side:T.DoubleSide}),-half/2,-.662,0);face.rotation.x=Math.PI/2;face.rotateZ(Math.PI);face.castShadow=false;hinge.add(face);
  temp.add(fixed,hinge);temp.position.y=-.12;owner.add(temp);
  const binding=stage.children.slice(2).filter(o=>o!==world),prior=binding.map(o=>o.visible);
  const priorWorld=world.visible,popups=stagePopups(world);binding.forEach(o=>o.visible=false);world.visible=false;popups.update(0);
@@ -883,18 +883,22 @@ export function awakenCodex(onDone:()=>void):(()=>void)|null{
   owner.remove(temp);const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(),textures=new Set<T.Texture>();
   temp.traverse(o=>{if(o instanceof T.Mesh){geometries.add(o.geometry);const m=o.material as T.MeshStandardMaterial;materials.add(m);if(m.map)textures.add(m.map);if(m.bumpMap)textures.add(m.bumpMap);}});
   textures.forEach(t=>t.dispose());materials.forEach(m=>m.dispose());geometries.forEach(g=>g.dispose());
-  if(stamp===revision&&host===wrap){wrap.dataset.bookOpening='complete';wrap.dataset.popupState='complete';setBookShadowBounds();cameraMode=mode;focus=mode!=='overview';orbit=oldOrbit;cameraX=px;cameraY=py;publishOrbit();if(renderer)renderer.shadowMap.needsUpdate=true;try{updateCamera();}catch{}}
+  if(stamp===revision&&host===wrap){wrap.dataset.bookOpening='complete';wrap.dataset.popupState='complete';wrap.dataset.openingProgress='1';setBookShadowBounds();cameraMode=mode;focus=mode!=='overview';orbit=oldOrbit;cameraX=px;cameraY=py;publishOrbit();if(renderer)renderer.shadowMap.needsUpdate=true;try{updateCamera();}catch{}}
   if(notify)onDone();
  };
  leafCancel=()=>finish(false);
- const start=performance.now(),duration=3200;
+ const duration=3600;let elapsed=0,previousFrame=0;
  const update=(p:number)=>{
   const state=codexAwakening(p);hinge.rotation.z=state.hinge;temp.visible=!state.opened;
   binding.forEach((o,i)=>o.visible=state.opened&&prior[i]);world.visible=state.opened&&priorWorld;
   if(state.opened){const reveal=Math.max(0,Math.min(1,(p-.59)/.39));popups.update(reveal);wrap.dataset.popupState='unfolding';const step=reveal>=.99?3:reveal>=.57?2:1;if(step!==shadowStep){shadowStep=step;if(renderer)renderer.shadowMap.needsUpdate=true;}}
  };
- try{cameraMode='overview';focus=false;orbit=orbitPreset('overview');setBookShadowBounds(true);update(0);if(renderer)renderer.shadowMap.needsUpdate=true;updateCamera();wide=camera.clone();}catch{finish(false);return null;}
- const tick=(now:number)=>{if(stamp!==revision||!wrap.isConnected){finish(false);return;}const p=Math.min(1,(now-start)/duration);try{if(now-lastDraw>=33||p>=1){lastDraw=now;update(p);if(camera&&wide&&destination)blendCamera(camera,wide,destination,bookCameraProgress('opening',p));draw();}if(p<1)frame=requestAnimationFrame(tick);else finish();}catch{finish();}};
+ try{cameraMode='overview';focus=false;orbit=orbitPreset('overview');setBookShadowBounds(true);update(0);if(renderer)renderer.shadowMap.needsUpdate=true;updateCamera();wide=camera.clone();
+  // Project the actual texture axes through the closed hinge and overview camera.
+  temp.updateMatrixWorld(true);const center=face.localToWorld(new T.Vector3()).project(camera),up=face.localToWorld(new T.Vector3(0,1,0)).project(camera),right=face.localToWorld(new T.Vector3(1,0,0)).project(camera);
+  wrap.dataset.coverOrientation=up.y>center.y&&right.x>center.x?'upright':'inverted';wrap.dataset.openingProgress='0';
+ }catch{finish(false);return null;}
+ const tick=(now:number)=>{if(stamp!==revision||!wrap.isConnected){finish(false);return;}try{if(now-lastDraw>=33){lastDraw=now;if(previousFrame)elapsed+=Math.min(100,Math.max(0,now-previousFrame));previousFrame=now;const p=Math.min(1,elapsed/duration);wrap.dataset.openingProgress=p.toFixed(3);update(p);if(camera&&wide&&destination)blendCamera(camera,wide,destination,bookCameraProgress('opening',p));draw();if(p>=1){finish();return;}}frame=requestAnimationFrame(tick);}catch{finish();}};
  frame=requestAnimationFrame(tick);return ()=>finish();
 }
 const plaqueDirection=new T.Vector3();

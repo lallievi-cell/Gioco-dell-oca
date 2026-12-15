@@ -1538,3 +1538,7 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
  .shell[data-type-system] :is(.hud-identity .eyebrow,.market-heading .eyebrow){letter-spacing:.035em}
  .shell[data-type-system] .epilogue-actions .royal-command .engraved-glyph{width:12px;height:12px;flex-basis:12px}
 }
+
+/* 0.50.1: keep the closed-book reveal covered until the real 3D frame is ready. */
+.codex-opening:not(.codex-live) .codex-chapter-title small{color:#f2d89e;letter-spacing:.025em}
+.codex-opening.codex-live .codex-veil{transition-duration:.22s}
