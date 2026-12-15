@@ -1,3 +1,4 @@
+import {dawnPlantingFactor} from './dawn-botany.ts';
 // Art direction, independent of gameplay and save state.
 export type BoardArt=Readonly<{name:string;sky:number;sun:number;fill:number;ground:string;leaf:number;rock:number;roof:number;wood:number;gold:number;accent:number;tree:'broadleaf'|'cypress'|'bare';relief:number;exposure:number}>;
 export const BOARD_ART:readonly BoardArt[]=[
@@ -68,7 +69,7 @@ export type Biome=Readonly<{
  crowns:readonly [number,number,number];density:number;treeScale:number;seed:number;
 }>;
 export const BIOMES:readonly Biome[]=[
- {id:'golden-meadow',grove:'oak',feature:'sun-reeds',crowns:[0xc4c39a,0xe5d6a5,0x95ac79],density:48,treeScale:1,seed:1631},
+ {id:'golden-meadow',grove:'oak',feature:'sun-reeds',crowns:[0x91a46b,0xd1c68b,0x657d49],density:48,treeScale:1,seed:1631},
  {id:'emerald-estate',grove:'cypress',feature:'fountain',crowns:[0x91b69d,0xc3deaa,0x739c83],density:50,treeScale:1.04,seed:2183},
  {id:'silver-marsh',grove:'willow',feature:'lilies',crowns:[0xb4ccc4,0xe1e7c7,0x92b5b4],density:44,treeScale:1.02,seed:3413},
  {id:'amber-wood',grove:'autumn',feature:'leaf-islet',crowns:[0xffd18a,0xb85e3c,0xe9a453],density:56,treeScale:1.06,seed:4591},
@@ -345,7 +346,7 @@ export function vistaFootprint(p:VistaPart){return Math.hypot(p.x,p.z)+(p.shape=
  * per-face pigments, not extra materials, textures or lights. */
 export type BotanicalProfile=Readonly<{name:string;form:'grass'|'fern'|'reed'|'mushroom'|'heather'|'crystal'|'silver'|'flower';leaf:number;tip:number;flower:number;height:number}>;
 export const BOTANICAL_PROFILES:readonly BotanicalProfile[]=[
- {name:'meadow-daisies',form:'flower',leaf:0x80945c,tip:0xbacb7e,flower:0xf5dfaa,height:.105},
+ {name:'meadow-daisies',form:'flower',leaf:0x6d874b,tip:0xd9ad50,flower:0xffefd0,height:.115},
  {name:'emerald-ferns',form:'fern',leaf:0x4c8056,tip:0x9dbb72,flower:0xc9dba1,height:.12},
  {name:'marsh-reeds',form:'reed',leaf:0x718e77,tip:0xa9c1a8,flower:0xd9d3a9,height:.14},
  {name:'amber-fungi',form:'mushroom',leaf:0x9a7652,tip:0xe1bb79,flower:0xb96c48,height:.105},
@@ -370,7 +371,8 @@ export function botanicalMesh(profile:BotanicalProfile){
  };
  const flower=(x:number,z:number,h:number,r:number)=>{
   blade(x,z,0,h,0,.005);blade(x,z,Math.PI/2,h,0,.005);
-  for(let i=0;i<5;i++){const a=i*Math.PI*2/5,dx=Math.cos(a),dz=Math.sin(a),p:BotanicalPoint=[x+dx*r,h+.006,z+dz*r],l:BotanicalPoint=[x+dx*r*.45-dz*r*.35,h+.002,z+dz*r*.45+dx*r*.35],q:BotanicalPoint=[x+dx*r*.45+dz*r*.35,h+.002,z+dz*r*.45-dx*r*.35];tri([x,h,z],l,p,profile.flower);tri([x,h,z],p,q,profile.flower);}
+  const petals=profile.name==='meadow-daisies'?8:5;
+  for(let i=0;i<petals;i++){const a=i*Math.PI*2/petals,dx=Math.cos(a),dz=Math.sin(a),p:BotanicalPoint=[x+dx*r,h+.006,z+dz*r],l:BotanicalPoint=[x+dx*r*.45-dz*r*.35,h+.002,z+dz*r*.45+dx*r*.35],q:BotanicalPoint=[x+dx*r*.45+dz*r*.35,h+.002,z+dz*r*.45-dx*r*.35];tri([x,h,z],l,p,profile.flower);tri([x,h,z],p,q,profile.flower);}
   diamond(x,h,z,r*.26,.012,profile.tip);
  };
  const h=profile.height;
@@ -482,7 +484,7 @@ export function compositionWeight(x:number,y:number,profile:ChapterComposition,f
 }
 export function composePlanting(layout:ReturnType<typeof vegetationLayout>,sites:readonly ScenicSite[],round:number){
  const profile=compositionForRound(round),focus=sites[0];
- const shape=(p:Planting,small:boolean)=>{const weight=compositionWeight(p.x,p.y,profile,focus),s=small?.86+.14*weight:weight;
+ const shape=(p:Planting,small:boolean)=>{const weight=compositionWeight(p.x,p.y,profile,focus),s=(small?.86+.14*weight:weight)*(round===1?dawnPlantingFactor(p,focus,small):1);
   return {...p,scale:p.scale*s,radius:p.radius*s};
  };
  return {trees:layout.trees.map(p=>shape(p,false)),understory:layout.understory.map(p=>shape(p,true))};

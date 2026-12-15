@@ -1,3 +1,4 @@
+import {DAWN_CROWNS} from './dawn-botany.ts';
 import {DAWN_COURT,dawnGroundWeights,dawnCourtSegments} from './dawn-ground.ts';
 import {DAWN_GATE,dawnArchStones,dawnRosetteRays} from './dawn-architecture.ts';
 import {identityForRound,engraveChapter} from './chapter-identity.ts';
@@ -348,12 +349,13 @@ function groveGeometry(biome:Biome){
   q.setFromUnitVectors(up,dir.clone().normalize());add(bark,new T.CylinderGeometry(r2,r1,dir.length(),7,1),mid.x,mid.y,mid.z,1,1,1,q);
  };
  const bare=biome.grove==='charred'||biome.grove==='silver',conifer=biome.grove==='cypress'||biome.grove==='pine',formal=biome.grove==='topiary';
- const h=conifer?.64:bare?.60:formal?.52:.48;
+ const dawn=biome.id==='golden-meadow',h=conifer?.64:bare?.60:formal?.52:dawn?.53:.48;
  branch([0,-.013,0],[.012,h*.52,0],.052,.029);branch([.012,h*.52,0],[-.015,h,0],.029,.012);
  for(let i=0;i<4;i++){const a=i*Math.PI/2+.24;branch([Math.cos(a)*.11,.005,Math.sin(a)*.11],[0,.075,0],.016,.031);}
  for(let i=0;i<5;i++){
   const a=i*2.39996,spread=bare?.20:conifer?.085:.16,y=h*(.55+(i%3)*.10);
   const end=[Math.cos(a)*spread,y+.11,Math.sin(a)*spread];branch([.006,y-.12,0],end,.024,.009);
+  if(dawn){const tip=[Math.cos(a+.48)*.145,y+.20,Math.sin(a+.48)*.145];branch([end[0]*.63,end[1]-.035,end[2]*.63],tip,.013,.004);}
   if(bare)branch(end,[end[0]+Math.cos(a+.6)*.064,end[1]+.085,end[2]+Math.sin(a+.6)*.064],.010,.003);
  }
  const shade=new T.Color(),foliage=(x:number,y:number,z:number,sx:number,sy:number,sz:number,i:number)=>{
@@ -364,6 +366,7 @@ function groveGeometry(biome:Biome){
  if(!bare){
   if(conifer){for(let j=0;j<4;j++){const r=.20-j*.037,geo=new T.ConeGeometry(r,.26,11,2);const pos=geo.attributes.position;for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i),f=1+.09*Math.sin(Math.atan2(z,x)*5+j);pos.setX(i,x*f);pos.setZ(i,z*f);}geo.computeVertexNormals();add(canopy,geo,0,.26+j*.107,0,biome.grove==='cypress'?.66:1,biome.grove==='cypress'?1.3:1,biome.grove==='cypress'?.66:1,undefined,shade.setHex(biome.crowns[j%3]));}}
   else if(formal){for(let j=0;j<3;j++)foliage(0,.29+j*.133,0,1.20-j*.23,.72,1.20-j*.23,j);}
+  else if(dawn){DAWN_CROWNS.forEach(p=>foliage(p.x,p.y,p.z,p.sx,p.sy,p.sz,p.pigment));}
   else{for(let j=0;j<7;j++){const a=j*2.39996,r=j===0?0:.10+(j%3)*.023;foliage(Math.cos(a)*r,.39+(j%3)*.052,Math.sin(a)*r,biome.grove==='willow'?.72:1.04,biome.grove==='willow'?1.25:.82,.90,j);}}
  }
  // Small sculpted rock group and tufts: three shared leaf-like blades in one mesh.
@@ -373,6 +376,7 @@ function groveGeometry(biome:Biome){
 }
 function scenery(root:T.Group,points:readonly {x:number;y:number}[],wood:T.Material,leaf:T.Material,stone:T.Material,art:BoardArt,sites:readonly ScenicSite[],biome:Biome,layout:ReturnType<typeof vegetationLayout>,round:number){
  const proto=groveGeometry(biome);
+ if(round===1&&host)host.dataset.dawnBotany='ceremonial-oak-garden-v1';
  const trunks=new T.InstancedMesh(proto.bark,wood,layout.trees.length);
  const foliageMaterial=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.93});
  const crowns=proto.canopy?new T.InstancedMesh(proto.canopy,foliageMaterial,layout.trees.length):null;if(!crowns)foliageMaterial.dispose();
