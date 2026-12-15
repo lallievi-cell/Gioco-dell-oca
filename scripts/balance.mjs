@@ -8,7 +8,7 @@ import {resolveTurn} from '../src/engine/turn.ts';
 import {feather,seal,talisman} from '../src/engine/content.ts';
 import {BOARD} from '../src/engine/board.ts';
 import {assertBag} from '../src/engine/bag.ts';
-import {chooseBaro} from './pawn-agent.mjs';
+import {chooseBaro,galeottoChoice} from './pawn-agent.mjs';
 const policies=['baseline','speed','precision','score','mixed'];
 const curves={
  released:null,
@@ -25,12 +25,12 @@ const sealPriority=['S08','S09','S03','S07','S10','S12','S04','S01','S05','S06',
 const talPriority=['T03','T10','T14','T08','T09','T05'];
 function options(r){const ids=r.bag.tray,out=[];function go(at,chosen){if(chosen.length&&(requiredDice(r)===0||requiredDice(r)===chosen.length))out.push(chosen);if(chosen.length===selectionLimit(r))return;for(let i=at;i<ids.length;i++)go(i+1,[...chosen,ids[i]]);}go(0,[]);if(!out.length)throw Error('no legal dice selection');return out;}
 function pickChoice(c,r){if(c.kind==='gate')return 'enter';if(c.kind==='inn')return r.turns>=7&&r.score<r.target&&c.options.includes('factor')?'factor':c.options.includes('coins')&&r.turns>=9?'coins':'rest';if(c.kind==='prison')return r.coins>=5&&c.options.includes('bail')?'bail':'contract';return c.options.includes('advance')?'advance':c.options[0];}
-function preview(r,ids,k,faithful=false,indices=null){
+function preview(r,ids,k,faithful=false,indices=null,config={}){
  const roll=ids.map((id,i)=>{const d=r.bag.dice[id],index=faithful&&r.prepBonus?.lock?.id===id?r.prepBonus.lock.index:indices?indices[i]:(k*(i===0?1:i===1?5:3)+i*2)%6,face=d.faces[index],resolved=face==='wild'?Math.min(6,Math.max(1,63-r.position)):face==='goose'?3:face;const nums=d.faces.filter(x=>typeof x==='number');return {id,index,face,resolved,faces:d.faces,material:d.material,maximum:nums.length?Math.max(...nums):null,loan:d.loan};});
  let input={position:r.position,score:r.score,target:r.target,turns:r.turns-1,coins:r.coins,roundBonus:r.roundBonus,resets:r.resets,contract:r.contract,rule:r.rule,rollNumber:(r.rollNumber??0)+1,previousMovement:r.previousMovement,roll,feathers:r.feathers,seals:r.seals,counters:r.counters,usedMeridians:r.usedMeridians,previousEcho:r.previousEcho,talismanBonus:r.prepBonus};
  if(faithful)input=buildTurnInput(r,roll.map(x=>({...rollFaceAt(r,x.id,x.index),resolved:x.resolved})));
  // R18 suppression is unknown before the roll; use equipped feathers, not hidden RNG.
- const choices=[];let out=resolveTurn(input,choices);while(out.kind==='choice'){choices.push(pickChoice(out.choice,r));out=resolveTurn(input,choices);}return out;
+ const choices=[];let out=resolveTurn(input,choices);while(out.kind==='choice'){choices.push(config.galeottoAware?galeottoChoice(r,out.choice,pickChoice(out.choice,r)):pickChoice(out.choice,r));out=resolveTurn(input,choices);}return out;
 }
 function select(r,policy,config={}){
  const opts=options(r).filter(ids=>!config.faithful||!r.prepBonus?.lock||ids.includes(r.prepBonus.lock.id));if(!opts.length)throw Error('no legal selection for lock');
@@ -43,7 +43,7 @@ function select(r,policy,config={}){
   const samples=config.exact?6**ids.filter(id=>r.prepBonus?.lock?.id!==id).length:6;
   for(let k=0;k<samples;k++){
    let q=k;const indices=config.exact?ids.map(id=>{if(r.prepBonus?.lock?.id===id)return r.prepBonus.lock.index;const face=q%6;q=Math.floor(q/6);return face;}):null;
-   const x=preview(r,ids,k,!!config.faithful,indices),gap=63-r.position,progress=x.position-r.position;
+   const x=preview(r,ids,k,!!config.faithful,indices,config),gap=63-r.position,progress=x.position-r.position;
    const need=Number(r.target-r.score>0n?r.target-r.score:1n),scoreRatio=Math.min(4,Number(x.score)/Math.max(1,need));
    const finish=x.entered?100:0,death=x.defeated?-1000:0,turnDelta=x.turns-(r.turns-1);
    const p=policy==='speed'?progress+finish+turnDelta*3:
@@ -75,7 +75,7 @@ function shop(r,telemetry,config={}){
   if(dice.length&&material)r=forge(r,{kind:'material',id:dice[0].id,material});
  }
  if(telemetry)recordShop(telemetry,before,r);
- return nextRound(r);
+ return applyStartingTurns(nextRound(r),config);
 }
 function prep(r){
  // Common simple consumable policy; no future RNG or lookahead at hidden bag order.
@@ -85,15 +85,17 @@ function prep(r){
   if(valid&&!r.prepBonus?.used?.includes(id))r=useTalisman(r,id);
  }return r;
 }
+function applyStartingTurns(r,config){const bonus=config.galeottoTurnsBonus??0;if(!Number.isInteger(bonus)||bonus<0||bonus>2)throw Error('invalid experiment bonus');return bonus&&pawnOf(r)==='P03'&&!r.challengeId?{...r,turns:r.turns+bonus}:r;}
 export function play(seed,policy,config={}){
  let r=withCurve(config.challenge?startChallenge(seed,config.challenge):newRun(seed,config.pawn??'P01',config.ascension??0,curveName==='released'?'gradual':'legacy',config.marketVersion)),commands=0,rolls=0,selected=0;
+ r=applyStartingTurns(r,config);
  const telemetry=config.telemetry?newTelemetry():null;
  const roundStats=[],equipped=new Set(r.feathers),bosses=[];
  while(!['won','lost'].includes(r.phase)&&commands++<2500){
   const before=r;
   if(r.phase==='prep'){r=prep(r);if(telemetry){telemetry.prepCoinDelta+=r.coins-before.coins;telemetry.talismansUsed+=Math.max(0,(before.talismans??[]).length-(r.talismans??[]).length);}const ids=select(r,policy,config);rolls++;selected+=ids.length;r=startRoll(r,ids);}
   else if(r.phase==='adjust'){while(r.pending.unresolved.length)r=chooseWild(r,r.pending.unresolved[0],Math.min(6,Math.max(1,63-r.position)));if(config.pawnAware){const beforeBaro=r;r=chooseBaro(r);if(r!==beforeBaro)config.observeBaro?.(beforeBaro,r);}r=confirmRoll(r);}
-  else if(r.phase==='choice'){const option=config.chooseEncounter?.(r,pickChoice(r.choice,r))??pickChoice(r.choice,r);config.observeEncounter?.(r,option);r=choose(r,r.choice.id,option);}
+  else if(r.phase==='choice'){const ordinary=pickChoice(r.choice,r),suggested=config.galeottoAware?galeottoChoice(r,r.choice,ordinary):ordinary;const option=config.chooseEncounter?.(r,suggested)??suggested;config.observeEncounter?.(r,option);r=choose(r,r.choice.id,option);}
   else if(r.phase==='roundWon'){roundStats.push(roundSnapshot(r));bosses.push(r.rule);r=withCurve(shop(r,telemetry,config));r.feathers.forEach(id=>equipped.add(id));}
   if(telemetry&&r.last&&r.last!==before.last&&before.pending)recordTurn(telemetry,before.pending.input,r,before.feathers);
   assertBag(r.bag);

@@ -1,5 +1,5 @@
 // Simulation policy: compare revealed rolls and physical opposite faces only.
-import {baroAvailable,baroFlip,chooseWild} from '../src/engine/run.ts';
+import {baroAvailable,baroFlip,chooseWild,pawnOf} from '../src/engine/run.ts';
 import {resolveTurn} from '../src/engine/turn.ts';
 function value(r){
  const p=r.pending;if(!p||p.unresolved.length)return -Infinity;
@@ -17,3 +17,7 @@ export function chooseBaro(r){
  }
  return best;
 }
+
+/** Galeotto can accept prison contracts without risking zero score.
+ * Keep the original policy for other pawns and non-prison choices. */
+export function galeottoChoice(r,c,defaultOption){return pawnOf(r)==='P03'&&c.kind==='prison'&&c.options.includes('contract')?'contract':defaultOption;}

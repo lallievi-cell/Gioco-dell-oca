@@ -1395,3 +1395,26 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 .offer-pager{display:grid;grid-template-columns:1fr 1fr;gap:4px;flex-shrink:0}.offer-pager button{min-height:28px;padding:2px 4px;font:600 11px system-ui;color:#e9d3a6;background:#24372c;border:1px solid #aa8f5e80}.offer-pager button.current{background:#b89553;color:#241e14}.market-offers.extra-offer-page{grid-template-columns:minmax(0,1fr)}.extra-offer-page .relic-card{width:100%;max-width:320px;justify-self:center}.extra-offer-page .relic-art{object-fit:contain!important}
 
 .pawn-role{font:650 10px system-ui;text-transform:uppercase;letter-spacing:1.4px;color:#dfc58e}.pawn-resource-line{display:flex;justify-content:center;gap:5px;font:10px system-ui;color:#e3d2b0}.pawn-resource-line span{border:1px solid #aa8f5e70;border-radius:4px;padding:3px 6px;background:#172b23}.pawn-resource-line b{color:#f4d99e}.pawn-strategy{font:11px/1.35 system-ui;color:#e9d8b8;border:1px solid #aa8f5e70;border-radius:4px;padding:3px 6px;background:#1a2c25}.pawn-strategy summary{cursor:pointer;color:#f3d28e;font-weight:600}.pawn-strategy[open]{max-height:19vh;overflow:auto;text-align:left}.pawn-strategy p{font-size:11px!important;margin:4px 0!important}@media(max-height:700px){.pawn-role{font-size:9px}.pawn-resource-line span{padding:2px 4px}.pawn-info{gap:3px}.pawn-strategy[open]{max-height:12vh}}
+
+/* Compact horizontal checkout: artwork beside copy, not stacked above it.
+ * Retain the full effect in the detail dialog and keep both purchase buttons visible. */
+@media(orientation:landscape) and (max-height:500px){
+ .market-shell .market-page:has(.shop-equipped){display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,132px);grid-template-rows:minmax(0,1fr);gap:4px;overflow:auto;align-content:stretch}
+ .market-shell .market-page:has(.offer-pager){grid-template-rows:28px minmax(0,1fr)}
+ .market-shell .offer-pager{grid-column:1;grid-row:1}
+ .market-shell .market-page:has(.shop-equipped) .market-offers{grid-column:1;grid-row:1;min-height:0;align-content:stretch}
+ .market-shell .market-page:has(.offer-pager) .market-offers{grid-row:2}
+ .market-shell .market-page:has(.shop-equipped) .shop-equipped{grid-column:2;grid-row:1/-1;align-content:start;min-height:0}
+ .market-shell .shop-equipped .equipped-list{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .market-shell .shop-equipped :is(.equipped-slot,.equipped-empty){height:29px;min-height:29px}
+ .market-shell .shop-equipped .mini{font-size:9px}
+ .market-shell .market-offers .relic-card{display:grid;grid-template-columns:minmax(42px,27%) minmax(0,1fr);grid-template-rows:auto auto minmax(24px,1fr) 44px;gap:2px 5px;padding:3px;align-items:start;min-height:0}
+ .market-shell .market-offers .relic-art-button{grid-column:1;grid-row:1/4;align-self:stretch;min-height:0;height:100%}
+ .market-shell .market-offers .rarity{grid-column:2;grid-row:1;line-height:1.1;font-size:8px}
+ .market-shell .market-offers .relic-card strong{grid-column:2;grid-row:2;min-height:0;font:600 12px/1.1 Georgia}
+ .market-shell .market-offers .offer-description{grid-column:2;grid-row:3;min-height:0;height:100%;max-height:100%;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font:10px/1.2 system-ui}
+ .market-shell .market-offers .offer-more{display:none}
+ .market-shell .market-offers .relic-card>.primary{grid-column:1/-1;grid-row:4;align-self:stretch;min-height:44px}
+ .market-shell .market-offers.extra-offer-page .relic-card{max-width:none}
+ .market-shell .story-teaser{min-height:24px;padding:2px 5px}
+}
