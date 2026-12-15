@@ -31,3 +31,16 @@ test('collision timeline records physical hits and catches skipped playback fram
 
 test('grip responds to recent direction and ignores stale travel',()=>{const left=gripVelocity([{x:100,y:50,at:0},{x:70,y:50,at:30}]),right=gripVelocity([{x:70,y:50,at:0},{x:100,y:50,at:30}]);assert.ok(left.vx<0&&right.vx>0);assert.deepEqual(gripVelocity([{x:0,y:0,at:0},{x:100,y:100,at:300}]),{vx:0,vz:0});const input=normalizedHold(150,100,300,200,40),a=heldPoses(['a'],{...input,...left})[0],b=heldPoses(['a'],{...input,...right})[0];assert.notDeepEqual(a.quaternion,b.quaternion);});
 test('release preserves the simulated translation instead of easing away launch momentum',()=>{const held=heldPoses(['a'],{...normalizedHold(150,100,300,200,30),vx:.7,vz:0});const sim=simulateThrow([3],9137,{x:1,z:0,strength:.6,spin:.5,held});assert.ok(sim);const f=2/(sim.frames.length-1),pose=playbackPose(sim,0,f,held[0]);assert.ok(pose.position.distanceTo(new Vector3(...sim.frames[2][0].position))<1e-8);assert.ok(Math.abs(playbackPose(sim,0,0,held[0]).quaternion.dot(new Quaternion(...held[0].quaternion)))>.99999);assert.equal(topIndex(playbackPose(sim,0,1,held[0]).quaternion),3);});
+
+test('high-frequency subpixel touch motion accumulates into a valid flick',()=>{
+ const samples=Array.from({length:61},(_,i)=>({x:100+i*.5,y:80,at:i*2}));
+ const gesture=gestureFromSamples(samples,300);
+ assert.ok(gesture&&gesture.x>.99);
+});
+test('tiny release reversal is ignored but intentional reversal still controls launch',()=>{
+ const forward=[{x:0,y:0,at:0},{x:40,y:0,at:45},{x:80,y:0,at:90}];
+ assert.ok(gestureFromSamples([...forward,{x:78.5,y:0,at:100}],300)!.x>.99);
+ assert.ok(gestureFromSamples([...forward,{x:40,y:0,at:145}],300)!.x<-.99);
+ assert.equal(gestureFromSamples([...forward,{x:78.5,y:0,at:700}],300),null);
+ assert.equal(gestureFromSamples([{x:0,y:0,at:0},{x:1,y:1,at:100}],300),null);
+});
