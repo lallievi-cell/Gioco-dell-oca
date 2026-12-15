@@ -41,11 +41,11 @@ await writeFile('dist/assets/art.json',JSON.stringify({landscapes,miniatures,cov
 await walk('src');
 // Bundle the entire startup graph so browser caches cannot combine incompatible named exports.
 // Heavy renderer modules stay lazy and are emitted separately.
-await build({entryPoints:['src/ui/main.ts'],outfile:'dist/src/ui/main-0523.js',bundle:true,format:'esm',platform:'browser',target:'es2022',minify:true,legalComments:'linked',external:['./pixi-scene.js*','./three-board.js*','./three-board-*.js','./dice-scene.js*']});
+await build({entryPoints:['src/ui/main.ts'],outfile:'dist/src/ui/main-0524.js',bundle:true,format:'esm',platform:'browser',target:'es2022',minify:true,legalComments:'linked',external:['./pixi-scene.js*','./three-board.js*','./three-board-*.js','./dice-scene.js*']});
 await build({entryPoints:['src/ui/pixi-scene.ts'],outfile:'dist/src/ui/pixi-scene.js',bundle:true,format:'esm',platform:'browser',target:'es2022',minify:true,legalComments:'linked'});
 await build({entryPoints:['src/ui/dice-worker.ts'],outfile:'dist/src/ui/dice-worker.js',bundle:true,format:'esm',platform:'browser',target:'es2022',minify:true,legalComments:'linked'});
 // Atlas dice and board must share the same Three.js module and object prototypes.
-await build({entryPoints:{'dice-scene':'src/ui/dice-scene.ts','three-board-0523':'src/ui/three-board.ts'},outdir:'dist/src/ui',bundle:true,splitting:true,chunkNames:'chunks/[name]-[hash]',format:'esm',platform:'browser',target:'es2022',minify:true,legalComments:'linked'});
-await copyFile('dist/src/ui/three-board-0523.js','dist/src/ui/three-board.js');
+await build({entryPoints:{'dice-scene':'src/ui/dice-scene.ts','three-board-0524':'src/ui/three-board.ts'},outdir:'dist/src/ui',bundle:true,splitting:true,chunkNames:'chunks/[name]-[hash]',format:'esm',platform:'browser',target:'es2022',minify:true,legalComments:'linked'});
+await copyFile('dist/src/ui/three-board-0524.js','dist/src/ui/three-board.js');
 await writeFile('dist/.nojekyll','');
 console.log('Static browser build ready in dist/');
