@@ -188,6 +188,12 @@ export function sellFeather(run:Run,id:FeatherId):Run{
   const counters={...run.counters};delete counters[id];const bag=id==='F020'&&run.bag.tray.length>3?{...run.bag,tray:run.bag.tray.slice(0,3),discard:[...run.bag.discard,...run.bag.tray.slice(3)]}:run.bag;
   return {...run,counters,bag,coins:run.coins+Math.floor(feather(id).price/2),feathers:run.feathers.filter(x=>x!==id),retired:[...run.retired,id]};
 }
+/** Single transaction equivalent to existing sell then buy; immutable on failure. */
+export function exchangeFeather(run:Run,outgoing:FeatherId,incoming:FeatherId):Run{
+ const s=shopOf(run);
+ if(outgoing===incoming||!s.feathers.includes(incoming)||run.feathers.includes(incoming)||run.retired.includes(incoming))throw Error('invalid exchange');
+ return buyFeather(sellFeather(run,outgoing),incoming);
+}
 export function reorderFeathers(run:Run,ids:readonly FeatherId[]):Run{
   if(!['prep','roundWon'].includes(run.phase)||ids.length!==run.feathers.length||new Set(ids).size!==ids.length||ids.some(x=>!run.feathers.includes(x)))throw Error('invalid order');
   return {...run,feathers:[...ids]};

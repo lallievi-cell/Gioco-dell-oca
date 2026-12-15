@@ -3,7 +3,7 @@ import {pathToFileURL} from 'node:url';
 import {newTelemetry,recordTurn,recordShop,mergeTelemetry,roundSnapshot} from './balance-telemetry.mjs';
 import {featherSlots} from '../src/engine/pawns.ts';
 import {TARGETS} from '../src/engine/score.ts';
-import {newRun,startRoll,chooseWild,confirmRoll,choose,nextRound,buyFeather,buySeal,forge,buyTalisman,useTalisman,selectionLimit,requiredDice,merchandisePrice,sealCost,talismanCapacity,standardCell,startChallenge,pawnOf,buildTurnInput,rollFaceAt,upcomingRule} from '../src/engine/run.ts';
+import {newRun,startRoll,chooseWild,confirmRoll,choose,nextRound,buyFeather,exchangeFeather,buySeal,forge,buyTalisman,useTalisman,selectionLimit,requiredDice,merchandisePrice,sealCost,talismanCapacity,standardCell,startChallenge,pawnOf,buildTurnInput,rollFaceAt,upcomingRule} from '../src/engine/run.ts';
 import {resolveTurn} from '../src/engine/turn.ts';
 import {feather,seal,talisman} from '../src/engine/content.ts';
 import {BOARD} from '../src/engine/board.ts';
@@ -65,6 +65,7 @@ function shop(r,telemetry,config={}){
   if(config.rankFeathers)ids.sort((a,b)=>config.rankFeathers(r,b)-config.rankFeathers(r,a));
   const id=ids.find(x=>r.coins>=merchandisePrice(r,feather(x).price)+(config.featherReserve?.(r,x)??0));if(!id)break;r=buyFeather(r,id);
  }
+ if(config.exchangePolicy&&r.feathers.length===featherSlots(pawnOf(r))){const pair=config.exchangePolicy(r);if(pair){const previous=r;r=exchangeFeather(r,pair.outgoing,pair.incoming);config.observeExchange?.(previous,r,pair);}}
  const sid=[...r.shop.seals].sort((a,b)=>sealPriority.indexOf(a)-sealPriority.indexOf(b)).find(x=>r.coins>=sealCost(r,seal(x).price)+3);
  if(sid){const cells=BOARD.filter(t=>standardCell(r,t.position)&&!r.seals[t.position]).sort((a,b)=>Math.abs(a.position-24)-Math.abs(b.position-24));const cell=config.chooseSealCell?config.chooseSealCell(r,sid,cells):cells[0];if(cell){if(!cells.includes(cell))throw Error('invalid simulated seal cell');config.observeSeal?.(r,sid,cell.position);r=buySeal(r,sid,cell.position);}}
  const tid=(r.shop.talismans??[]).find(id=>(talPriority.includes(id)||config.cloakPolicy&&id==='T11'&&['silence','inquisitor','blackWax','chimes','highWater','brokenSpiral','judge','lastPrint'].includes(upcomingRule(r)))&&r.coins>=merchandisePrice(r,talisman(id).price));

@@ -19,7 +19,7 @@ export function buildGuide(run:Run,id:FeatherId){
  const family=featherFamily(id);
  const owned=run.feathers.includes(id),price=merchandisePrice(run,feather(id).price),freeSlots=featherSlots(pawnOf(run))-run.feathers.length;
  const inShop=run.phase==='roundWon'&&!owned&&!!run.shop?.feathers.includes(id);
- const blocked=freeSlots<=0?'Nessuno slot libero: vendi prima una Piuma.':run.coins<price?'Ducati insufficienti.':null;
+ const blocked=freeSlots<=0?'Nessuno slot libero: valuta uno scambio.':run.coins<price?'Ducati insufficienti.':null;
  const purchase=inShop?{price,after:run.coins>=price?run.coins-price:null,blocked}:null;
  const related=linkedFeathers(id,run.feathers);
  const specific=id==='F034'||id==='F038'?'Sigilli installati: '+Object.keys(run.seals).length+'. L’effetto conta solo quelli attivi.':

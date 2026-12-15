@@ -1,0 +1,28 @@
+name: Feather exchange audit
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/exchange-audit.mjs'
+      - 'scripts/balance.mjs'
+      - 'src/engine/**'
+      - 'src/ui/exchange-guide.ts'
+      - '.github/workflows/exchange-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  simulation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node --experimental-strip-types scripts/exchange-audit.mjs 300
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: exchange-audit
+          path: reports/exchange-audit.json
