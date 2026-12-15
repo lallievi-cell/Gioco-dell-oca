@@ -1,11 +1,13 @@
 import {Quaternion,Vector3,Euler} from 'three';
-import {World,Body,Box,Vec3} from 'cannon-es';
+import {World,Body,Box,Vec3,Material as ContactMaterial} from 'cannon-es';
+import type {Material} from '../engine/bag.ts';
+import {diePhysics,FOLIO_CONTACT,EDGE_CONTACT} from './dice-material-physics.ts';
 import type {ThrowGesture,HoldInput,HeldPose} from './throw-gesture.ts';
 // The engine uses opposite(index) = 5-index. This is the permanent face layout.
 export const NORMALS=[[0,1,0],[1,0,0],[0,0,1],[0,0,-1],[-1,0,0],[0,-1,0]] as const;
 export type Pose={position:[number,number,number];quaternion:[number,number,number,number]};
 export type DiceImpact=Readonly<{frame:number;strength:number;kind:'floor'|'rim'|'dice'}>;
-export type Throw={frames:Pose[][];offsets:Quaternion[];topIndices:number[];impacts:DiceImpact[]};
+export type Throw={frames:Pose[][];offsets:Quaternion[];topIndices:number[];impacts:DiceImpact[];physicsProfile?:'material-v1'|'uniform-v1';recovery?:'uniform'|'neutral'};
 /** Pick the strongest new collision, even when playback skips rendered frames. */
 export function impactBetween(sim:Throw,from:number,to:number):DiceImpact|undefined{
  const end=sim.frames.length-1,lo=Math.max(from,to-.12)*end,hi=to*end;
@@ -30,20 +32,24 @@ export function faceOffset(final:Quaternion,wanted:number):Quaternion{
  return best;
 }
 function capture(bodies:Body[]):Pose[]{return bodies.map(b=>({position:[b.position.x,b.position.y,b.position.z],quaternion:[b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w]}));}
-function attempt(count:number,seed:number,gesture?:ThrowGesture){
+function attempt(count:number,seed:number,gesture?:ThrowGesture,materials?:readonly Material[]){
  const world=new World({gravity:new Vec3(0,-18,0),allowSleep:true});
  world.defaultContactMaterial.friction=.48;world.defaultContactMaterial.restitution=.31;
- world.solver.iterations=18;
- const fixed=(x:number,y:number,z:number,a:number,b:number,c:number)=>{const body=new Body({mass:0,shape:new Box(new Vec3(a,b,c)),position:new Vec3(x,y,z)});world.addBody(body);};
- fixed(0,-.12,0,3.8,.12,2.4);
- for(const x of [-3.88,3.88])fixed(x,1,0,.08,1.3,2.5);
- for(const z of [-2.48,2.48])fixed(0,1,z,3.9,1.3,.08);
+ world.solver.iterations=materials?22:18;
+ const floorMaterial=materials?new ContactMaterial({...FOLIO_CONTACT}):undefined,edgeMaterial=materials?new ContactMaterial({...EDGE_CONTACT}):undefined;
+ const fixed=(x:number,y:number,z:number,a:number,b:number,c:number,material?:ContactMaterial)=>{const body=new Body({mass:0,shape:new Box(new Vec3(a,b,c)),position:new Vec3(x,y,z),material});world.addBody(body);};
+ fixed(0,-.12,0,3.8,.12,2.4,floorMaterial);
+ for(const x of [-3.88,3.88])fixed(x,1,0,.08,1.3,2.5,edgeMaterial);
+ for(const z of [-2.48,2.48])fixed(0,1,z,3.9,1.3,.08,edgeMaterial);
  let state=seed>>>0;
  const rnd=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
  const bodies=Array.from({length:count},(_,i)=>{
-  const x=(i-(count-1)/2)*1.32,held=gesture?.held?.[i];
-  const g=gesture,force=g?2.3+g.strength*3.4:0,spin=g?.spin??.5;
-  const body=new Body({mass:1,shape:new Box(new Vec3(.5,.5,.5)),position:held?new Vec3(...held.position):new Vec3(x-(g?.x??0)*.65,1.45+i*.12,g?-.9*g.z:-1.2),velocity:g?new Vec3(g.x*force-x*.2+(rnd()-.5)*.4,.65+g.strength*1.6,g.z*force+(rnd()-.5)*.4):new Vec3(-x*.45+(rnd()-.5)*1.6,1.1+rnd(),3.4+rnd()*1.1),angularVelocity:g?new Vec3(g.z*(7+spin*9)+(rnd()-.5)*3,(rnd()-.5)*(7+spin*8),-g.x*(7+spin*9)+(rnd()-.5)*3):new Vec3(8+rnd()*6,3+rnd()*9,5+rnd()*7),linearDamping:.28,angularDamping:.30,allowSleep:true,sleepSpeedLimit:.18,sleepTimeLimit:.22});
+  const x=(i-(count-1)/2)*1.32,held=gesture?.held?.[i],physics=diePhysics(materials?.[i]);
+  // Equal finger gesture, slightly different launch response. Collision impulse still
+  // follows the actual relative body masses rather than a scripted bounce.
+  const response=materials?Math.pow(physics.mass,-.18):1;
+  const g=gesture,force=g?(2.3+g.strength*3.4)*response:0,spin=g?.spin??.5;
+  const body=new Body({mass:physics.mass,material:materials?new ContactMaterial({friction:physics.friction,restitution:physics.restitution}):undefined,shape:new Box(new Vec3(.5,.5,.5)),position:held?new Vec3(...held.position):new Vec3(x-(g?.x??0)*.65,1.45+i*.12,g?-.9*g.z:-1.2),velocity:g?new Vec3(g.x*force-x*.2+(rnd()-.5)*.4,(.65+g.strength*1.6)*response,g.z*force+(rnd()-.5)*.4):new Vec3(-x*.45+(rnd()-.5)*1.6,1.1+rnd(),3.4+rnd()*1.1),angularVelocity:g?new Vec3(g.z*(7+spin*9)+(rnd()-.5)*3,(rnd()-.5)*(7+spin*8),-g.x*(7+spin*9)+(rnd()-.5)*3):new Vec3(8+rnd()*6,3+rnd()*9,5+rnd()*7),linearDamping:physics.linearDamping,angularDamping:physics.angularDamping,allowSleep:true,sleepSpeedLimit:.18,sleepTimeLimit:.22});
   if(held)body.quaternion.set(...held.quaternion);else body.quaternion.setFromEuler(rnd()*6.28,rnd()*6.28,rnd()*6.28);
   world.addBody(body);return body;
  });
@@ -53,7 +59,7 @@ function attempt(count:number,seed:number,gesture?:ThrowGesture){
   const other=e.body;if(other.mass>0&&body.id>other.id)return;
   const speed=Math.abs(e.contact.getImpactVelocityAlongNormal());if(!Number.isFinite(speed)||speed<.85)return;
   const kind=other.mass>0?'dice':other.position.y<0?'floor':'rim';
-  const strength=Math.min(1,speed/9),hit:DiceImpact={frame,strength,kind};const last=impacts.at(-1);
+  const strength=Math.min(1,speed/9*(materials?Math.pow(body.mass,.20):1)),hit:DiceImpact={frame,strength,kind};const last=impacts.at(-1);
   if(last&&last.frame===frame&&last.kind===kind){if(strength>last.strength)impacts[impacts.length-1]=hit;}else impacts.push(hit);
  });
  for(let i=0;i<360;i++){
@@ -62,16 +68,17 @@ function attempt(count:number,seed:number,gesture?:ThrowGesture){
  }
  return null;
 }
-export function simulateThrow(indices:readonly number[],seed=9137,gesture?:ThrowGesture):Throw|null{
+export function simulateThrow(indices:readonly number[],seed=9137,gesture?:ThrowGesture,materials?:readonly Material[]):Throw|null{
  if(indices.length<1||indices.length>3||indices.some(i=>!Number.isInteger(i)||i<0||i>5))throw RangeError('dice');
+ if(materials&&materials.length!==indices.length)throw RangeError('dice materials');
  let result:ReturnType<typeof attempt>=null;
- for(let i=0;i<4&&!result;i++)result=attempt(indices.length,seed+Math.imul(i,7919),gesture);
+ for(let i=0;i<4&&!result;i++)result=attempt(indices.length,seed+Math.imul(i,7919),gesture,materials);
  if(!result)return null;const {frames,impacts}=result;
  const last=frames.at(-1)!;
  const offsets=last.map((p,i)=>faceOffset(new Quaternion(...p.quaternion),indices[i]));
  const topIndices=last.map((p,i)=>topIndex(new Quaternion(...p.quaternion).multiply(offsets[i])));
  if(topIndices.some((v,i)=>v!==indices[i]))throw Error('wrong die face');
- return {frames,offsets,topIndices,impacts};
+ return {frames,offsets,topIndices,impacts,physicsProfile:materials?'material-v1':'uniform-v1'};
 }
 export function restingQuaternion(index:number){return faceOffset(new Quaternion(),index);}
 

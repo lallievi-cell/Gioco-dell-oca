@@ -21,7 +21,9 @@ export class DiceGripMotion{
  private poses:HeldPose[];
  private target:HeldPose[];
  private velocities:number[][];
- constructor(private readonly dice:readonly GripDie[]){
+ private readonly dice:readonly GripDie[];
+ constructor(dice:readonly GripDie[]){
+  this.dice=dice;
   this.poses=atlasGripTargets(dice.map(d=>d.id),null);this.target=this.poses;this.velocities=dice.map(()=>[0,0,0]);
  }
  set(input:HoldInput|null){this.target=atlasGripTargets(this.dice.map(d=>d.id),input);}

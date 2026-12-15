@@ -1,3 +1,4 @@
+import {atlasPlaybackDuration} from './dice-material-physics.ts';
 import {DiceGripMotion} from './dice-grip.ts';
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -9,18 +10,18 @@ export type VisualDie={id:string;faces:readonly Face[];index:number;material:Mat
 export type DiceSceneHandle={dispose:()=>void;skip:()=>void;hold:(input:HoldInput|null)=>void;snapshot:()=>readonly HeldPose[];launch:(results:readonly VisualDie[],gesture:ThrowGesture|undefined,animate:boolean,done:()=>void,impact:(hit:DiceImpact)=>void)=>boolean};
 const emptyHandle=(dispose:()=>void):DiceSceneHandle=>({dispose,skip:()=>{},hold:()=>{},snapshot:()=>[],launch:()=>false});
 /** Physics work never runs on the UI thread, even after WebGL loss. */
-function calculateThrow(indices:readonly number[],seed:number,gesture:ThrowGesture|undefined,signal:AbortSignal):Promise<Throw|null>{
+function calculateThrow(indices:readonly number[],seed:number,gesture:ThrowGesture|undefined,signal:AbortSignal,materials?:readonly Material[]):Promise<Throw|null>{
  return new Promise(resolve=>{
   let worker:Worker|null=null,timer=0,finished=false;
   const done=(value:Throw|null)=>{if(finished)return;finished=true;clearTimeout(timer);signal.removeEventListener('abort',cancel);worker?.terminate();resolve(value);};
   const cancel=()=>done(null);
   if(signal.aborted){done(null);return;}
   try{
-   worker=new Worker(new URL('./dice-worker.js?v=0393',import.meta.url),{type:'module'});
+   worker=new Worker(new URL('./dice-worker.js?v=0523',import.meta.url),{type:'module'});
    worker.onmessage=e=>{try{const data=e.data;if(!data){done(null);return;}done({...data,offsets:data.offsets.map((q:[number,number,number,number])=>new THREE.Quaternion(...q))});}catch{done(null);}};
    worker.onerror=()=>done(null);worker.onmessageerror=()=>done(null);
    signal.addEventListener('abort',cancel,{once:true});timer=window.setTimeout(cancel,4000);
-   worker.postMessage({indices,seed,gesture});
+   worker.postMessage({indices,seed,gesture,materials});
   }catch{done(null);}
  });
 }
@@ -254,8 +255,8 @@ export function mountAtlasDice(host:HTMLElement,field:AtlasDiceField,dice:readon
  function launch(results:readonly VisualDie[],g:ThrowGesture|undefined,play:boolean,done:()=>void,impact:(hit:DiceImpact)=>void){
   if(disposed||!field.valid()||!sameDice(dice,results))return false;pending?.abort();cancelAnimationFrame(raf);stopGrip();const ordered=results.map(d=>groups[dice.findIndex(x=>x.id===d.id)]);groups.splice(0,groups.length,...ordered);dice=results;interactive=false;ended=false;sim=null;onDone=done;onImpact=impact;gesture=g;release=dice.map(d=>gesture?.held?.find(p=>p.id===d.id));host.dataset.grabbed='false';delete host.dataset.diceSettled;delete host.dataset.topIndices;if(g?.held)host.dataset.launchFrom=JSON.stringify(g.held.map(p=>p.position));
   if(!play){final();return true;}const task=new AbortController();pending=task;host.dataset.physicsPending='true';const seed=dice.reduce((s,d)=>s+d.id.split('').reduce((n,c)=>n+c.charCodeAt(0),0)*17+d.index*113,9137);
-  void calculateThrow(dice.map(d=>d.index),seed,g,task.signal).then(result=>{if(disposed||ended||task.signal.aborted||pending!==task)return;pending=null;delete host.dataset.physicsPending;sim=result;if(!sim){host.dataset.physicsRecovery='static';final();return;}const start=performance.now();let prior=0,lastHit=-100;frame(0);draw();
-   const tick=(now:number)=>{if(disposed||ended)return;if(!field.valid()){host.dataset.diceRenderer='fallback';final();return;}const f=playbackFraction(now,start,1900);frame(f);const hit=impactBetween(sim!,prior,f);prior=f;if(hit&&now-lastHit>65){lastHit=now;onImpact(hit);}draw();if(f>=1)final();else raf=requestAnimationFrame(tick);};raf=requestAnimationFrame(tick);
+  void calculateThrow(dice.map(d=>d.index),seed,g,task.signal,dice.map(d=>d.material)).then(result=>{if(disposed||ended||task.signal.aborted||pending!==task)return;pending=null;delete host.dataset.physicsPending;sim=result;if(!sim){host.dataset.physicsRecovery='static';final();return;}host.dataset.physicsProfile=sim.physicsProfile??'uniform-v1';if(sim.recovery)host.dataset.physicsRecovery=sim.recovery;const duration=atlasPlaybackDuration(sim.frames.length);host.dataset.physicsFrames=String(sim.frames.length);host.dataset.physicsDuration=String(Math.round(duration));const start=performance.now();let prior=0,lastHit=-100;frame(0);draw();
+   const tick=(now:number)=>{if(disposed||ended)return;if(!field.valid()){host.dataset.diceRenderer='fallback';final();return;}const f=playbackFraction(now,start,duration);frame(f);const hit=impactBetween(sim!,prior,f);prior=f;if(hit&&now-lastHit>65){lastHit=now;onImpact(hit);}draw();if(f>=1)final();else raf=requestAnimationFrame(tick);};raf=requestAnimationFrame(tick);
   });return true;
  }
  if(interactive){applyGrip();host.dataset.grabbed='false';host.dataset.gripMotion='settled';draw();onDone();}else launch(dice,gesture,animate,onDone,onImpact);
