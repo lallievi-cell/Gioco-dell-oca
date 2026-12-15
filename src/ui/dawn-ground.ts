@@ -11,3 +11,6 @@ export function dawnGroundWeights(x:number,y:number,sites:readonly ScenicSite[])
  return {clearing,hero,meadow};
 }
 export function dawnCourtSegments(){return Array.from({length:DAWN_COURT.segments},(_,i)=>({start:i*Math.PI*2/DAWN_COURT.segments,end:(i+1)*Math.PI*2/DAWN_COURT.segments,accent:i%6===0}));}
+
+/** Precisely spaced limestone coping, with two open ceremonial approaches. */
+export function dawnCourtCoping(){return Array.from({length:24},(_,i)=>({angle:i*Math.PI/12,radius:.91})).filter((_,i)=>![5,6,7,17,18,19].includes(i));}

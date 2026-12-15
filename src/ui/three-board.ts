@@ -1,7 +1,7 @@
 import {dawnIntroShot,coverFitZoom,type DawnShot} from './dawn-intro.ts';
 import {DAWN_BINDING,dawnMarginalia,dawnCoverDetail,solarSeal} from './dawn-folio.ts';
 import {DAWN_CROWNS} from './dawn-botany.ts';
-import {DAWN_COURT,dawnGroundWeights,dawnCourtSegments} from './dawn-ground.ts';
+import {DAWN_COURT,dawnGroundWeights,dawnCourtSegments,dawnCourtCoping} from './dawn-ground.ts';
 import {DAWN_GATE,dawnArchStones,dawnRosetteRays} from './dawn-architecture.ts';
 import {identityForRound,engraveChapter} from './chapter-identity.ts';
 import {RenderAudit,type RenderPhase} from './performance-audit.ts';
@@ -687,11 +687,14 @@ function sculptDawnGate(edge:T.Group,r:number,stone:T.Material,brass:T.Material,
   const trim=mesh(new T.TorusGeometry((d.archOuter-.016)*r,.008*r,6,40,Math.PI),brass,0,y0+d.archCenter*r,sign*(d.archDepth/2+.007)*r);edge.add(trim);
  }
  // Solid enamel medallion and radial brass crest; no billboard or additional light.
- const sunY=y0+d.rosetteY*r;
- const disk=mesh(new T.CylinderGeometry(.065*r,.065*r,.023*r,24),accent,0,sunY,.014*r);disk.rotation.x=Math.PI/2;edge.add(disk);
- const halo=mesh(new T.TorusGeometry(.074*r,.012*r,8,36),brass,0,sunY,.027*r);edge.add(halo);
+ const sunY=y0+d.rosetteY*r,crestZ=d.crestDepth*r;
+ // A stone saddle and brass backing keep the crest visibly attached, with the enamel clear of the arch face.
+ base(.135,.070,.145,.934,0,stone);
+ const backing=mesh(new T.CylinderGeometry(.083*r,.083*r,.034*r,24),brass,0,sunY,crestZ-.016*r);backing.rotation.x=Math.PI/2;edge.add(backing);
+ const disk=mesh(new T.CylinderGeometry(.065*r,.065*r,.023*r,24),accent,0,sunY,crestZ);disk.rotation.x=Math.PI/2;edge.add(disk);
+ const halo=mesh(new T.TorusGeometry(.074*r,.012*r,8,36),brass,0,sunY,crestZ+.012*r);edge.add(halo);
  for(const ray of dawnRosetteRays()){
-  const radius=.073+ray.length/2,beam=mesh(new T.ConeGeometry(.012*r,ray.length*r,5),brass,Math.cos(ray.angle)*radius*r,sunY+Math.sin(ray.angle)*radius*r,.018*r);beam.rotation.z=ray.angle-Math.PI/2;edge.add(beam);
+  const radius=.073+ray.length/2,beam=mesh(new T.ConeGeometry(.012*r,ray.length*r,5),brass,Math.cos(ray.angle)*radius*r,sunY+Math.sin(ray.angle)*radius*r,crestZ);beam.rotation.z=ray.angle-Math.PI/2;edge.add(beam);
  }
  if(host){host.dataset.dawnHero='sun-sanctuary-v1';host.dataset.dawnArchStones=String(d.archStones);host.dataset.dawnRosetteRays=String(d.rosetteRays);host.dataset.dawnHeroParts=String(edge.children.length);}
 }
@@ -712,11 +715,16 @@ function scenicVignettes(root:T.Group,sites:readonly ScenicSite[],art:BoardArt,s
  const dawnCourt=round===1?new T.MeshStandardMaterial({map:dawnCourtTexture(),roughness:.82,metalness:.02}):null;
  for(const site of sites){
   const g=new T.Group();g.userData.popKind='scenery';g.userData.popIndex=sites.indexOf(site);g.userData.popCount=sites.length;g.position.copy(world(site.x,site.y));root.add(g);const r=site.radius/40,seed=site.seed*.001;
-  const bank=mesh(new T.ShapeGeometry(basinShape(r,seed),24),stone,0,.051,0);bank.rotation.x=-Math.PI/2;bank.castShadow=false;g.add(bank);
+  const heroCourt=!!dawnCourt&&site===sites[0];
+  const bank=mesh(heroCourt?new T.CircleGeometry(r,64):new T.ShapeGeometry(basinShape(r,seed),24),stone,0,.051,0);bank.rotation.x=-Math.PI/2;bank.castShadow=false;g.add(bank);
   if(dawnCourt&&site===sites[0]){const court=mesh(new T.CircleGeometry(r*DAWN_COURT.outer,64),dawnCourt,0,.063,0);court.rotation.x=-Math.PI/2;court.castShadow=false;g.add(court);if(host)host.dataset.dawnGround='radial-ivory-court-v1';}
   else{const waterRadius=r*.84,waterGeo=new T.ShapeGeometry(basinShape(waterRadius,seed),24),basin=new Float32Array(waterGeo.attributes.position.count*2);for(let i=0;i<basin.length;i+=2){basin[i]=waterRadius;basin[i+1]=seed;}waterGeo.setAttribute('basin',new T.BufferAttribute(basin,2));const surface=mesh(waterGeo,water,0,.062,0);surface.rotation.x=-Math.PI/2;surface.castShadow=false;surface.receiveShadow=false;g.add(surface);}
   const edge=new T.Group();
-  for(let i=0;i<18;i++){
+  if(heroCourt){
+   // Replace the rocky shoreline at the main sanctuary with dressed masonry and low planting at the sides.
+   for(const p of dawnCourtCoping()){const x=Math.cos(p.angle)*p.radius*r,z=Math.sin(p.angle)*p.radius*r;const curb=mesh(new RoundedBoxGeometry(.205*r,.078*r,.105*r,1,.012*r),stone,x,.085,z);curb.rotation.y=Math.PI/2-p.angle;edge.add(curb);}
+   for(const sign of [-1,1])for(const offset of [-.24,0,.24]){const x=sign*.74*r,z=offset*r;const planter=mesh(new T.CylinderGeometry(.060*r,.045*r,.044*r,8),brass,x,.090,z);edge.add(planter);const plant=sphere(edge,leaf,.055*r,x,.125,z,1,.55,1);plant.rotation.y=offset;}
+  }else for(let i=0;i<18;i++){
    const a=i/18*Math.PI*2,rr=poolRadius(a,r*.93,seed),x=Math.cos(a)*rr,z=-Math.sin(a)*rr;
    const rock=mesh(new T.IcosahedronGeometry(.075+(i%3)*.016,1),stone,x,.085,z);rock.scale.set(1.25,.62,.86);rock.rotation.y=a;edge.add(rock);
    if(i%4===0){
@@ -769,7 +777,8 @@ function scenicVignettes(root:T.Group,sites:readonly ScenicSite[],art:BoardArt,s
     const star=mesh(new T.OctahedronGeometry(.075*scale,0),bloom,0,.12+.16*scale,0);star.scale.y=1.35;edge.add(star);
     break;
   }
-  g.add(compact(edge));
+  const finished=compact(edge);g.add(finished);
+  if(heroCourt&&host){let triangles=0,batches=0;finished.traverse(o=>{if(o instanceof T.Mesh){batches++;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;}});host.dataset.dawnPolish='carved-court-v1';host.dataset.dawnCoping=String(dawnCourtCoping().length);host.dataset.dawnHeroBatches=String(batches);host.dataset.dawnHeroTriangles=String(triangles);}
  }
 }
 function roadMesh(root:T.Group,route:readonly {x:number;y:number}[],stone:T.Material,dark:T.Material,art:BoardArt){
