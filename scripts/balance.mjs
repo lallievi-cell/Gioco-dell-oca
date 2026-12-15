@@ -91,6 +91,7 @@ export function play(seed,policy,config={}){
  let r=withCurve(config.challenge?startChallenge(seed,config.challenge):newRun(seed,config.pawn??'P01',config.ascension??0,curveName==='released'?'gradual':'legacy',config.marketVersion,config.pawnVersion,config.bossVersion)),commands=0,rolls=0,selected=0;
  if(config.finalRule){if(config.challenge||!['reaper','brokenSpiral','judge','lastPrint'].includes(config.finalRule))throw Error('invalid experimental final');r={...r,ruleSchedule:[...r.ruleSchedule.slice(0,7),config.finalRule],...(config.bossVersion?{bossVersion:config.bossVersion}:{})};}
  r=applyStartingTurns(r,config);
+ if(config.transformRoundStart)r=config.transformRoundStart(r);
  const telemetry=config.telemetry?newTelemetry():null;
  const roundStats=[],equipped=new Set(r.feathers),bosses=[];
  while(!['won','lost'].includes(r.phase)&&commands++<2500){
@@ -98,7 +99,7 @@ export function play(seed,policy,config={}){
   if(r.phase==='prep'){r=prep(r,config);if(telemetry){telemetry.prepCoinDelta+=r.coins-before.coins;telemetry.talismansUsed+=Math.max(0,(before.talismans??[]).length-(r.talismans??[]).length);}const ids=select(r,policy,config);rolls++;selected+=ids.length;r=startRoll(r,ids);}
   else if(r.phase==='adjust'){while(r.pending.unresolved.length)r=chooseWild(r,r.pending.unresolved[0],Math.min(6,Math.max(1,63-r.position)));if(config.pawnAware){const beforeBaro=r;r=chooseBaro(r);if(r!==beforeBaro)config.observeBaro?.(beforeBaro,r);}r=confirmRoll(r);}
   else if(r.phase==='choice'){const ordinary=pickChoice(r.choice,r),suggested=config.galeottoAware?galeottoChoice(r,r.choice,ordinary):ordinary;const option=config.chooseEncounter?.(r,suggested)??suggested;config.observeEncounter?.(r,option);r=choose(r,r.choice.id,option);}
-  else if(r.phase==='roundWon'){roundStats.push(roundSnapshot(r));bosses.push(r.rule);r=withCurve(shop(r,telemetry,config));r.feathers.forEach(id=>equipped.add(id));}
+  else if(r.phase==='roundWon'){roundStats.push(roundSnapshot(r));bosses.push(r.rule);r=withCurve(shop(r,telemetry,config));if(config.transformRoundStart)r=config.transformRoundStart(r);r.feathers.forEach(id=>equipped.add(id));}
   if(telemetry&&r.last&&r.last!==before.last&&before.pending)recordTurn(telemetry,before.pending.input,r,before.feathers);
   assertBag(r.bag);
   if(r.coins<0||r.turns<0||r.turns>24||r.position<0||r.position>63||r.score<0n)throw Error('invalid run invariant');

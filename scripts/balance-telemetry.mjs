@@ -45,7 +45,7 @@ export function mergeTelemetry(to,from){
  return to;
 }
 export function roundSnapshot(r){
- return {round:r.round,score:r.score.toString(),target:r.target.toString(),ratioBps:(r.score*10000n/r.target).toString(),turns:r.turns,coins:r.coins,rule:r.rule,position:r.position,cleared:r.completed.length>=r.round};
+ return {round:r.round,score:r.score.toString(),target:r.target.toString(),ratioBps:(r.score*10000n/r.target).toString(),turns:r.turns,coins:r.coins,rule:r.rule,position:r.position,rolls:r.rollNumber??0,feathers:r.feathers.length,seals:Object.keys(r.seals).length,talismans:(r.talismans??[]).length,specialDice:Object.values(r.bag.dice).filter(d=>!d.loan&&!r.bag.destroyed.includes(d.id)&&d.material!=='wood').length,cleared:r.completed.length>=r.round};
 }
 export function quantile(values,p){if(!values.length)return null;const a=values.map(BigInt).sort((x,y)=>x<y?-1:x>y?1:0);return a[Math.floor((a.length-1)*p)].toString();}
 export function pairedWins(base,mixed){
