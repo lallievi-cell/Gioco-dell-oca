@@ -15,7 +15,8 @@ export function motionBeats(start:number,end:number,events:readonly TurnEvent[])
    if(e.position!==position)push(e.position,e.type==='teleport');
    if(e.type==='teleport')mark(e.detail==='skeleton'?'resurrection':'portal');
    if(e.type==='land'){const landmark=({garden:'garden',bridge:'bridge',inn:'inn',well:'well',maze:'maze',prison:'prison',skeleton:'skeleton'} as Partial<Record<string,Cue>>)[e.detail??''];if(landmark)mark(landmark);}
-  }else if(e.type==='goose'){geese++;mark('goose');}
+  }else if(e.type==='choice_checkpoint'){if(e.position!==position)push(e.position);const cue=({gate:'garden',inn:'inn',prison:'prison',fork:'seal'} as Record<string,Cue>)[e.detail??''];if(cue)mark(cue);}
+  else if(e.type==='goose'){geese++;mark('goose');}
   else if(e.type==='bounce')mark('bounce');
   else if(e.type==='defeat')mark('danger');
   else if(['anvil','echo','meridian'].includes(e.type))mark('seal');
