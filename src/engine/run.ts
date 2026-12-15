@@ -88,11 +88,14 @@ export function chooseWild(run:Run,id:string,value:number):Run {
   return {...run,pending:{...p,input:{...p.input,roll:p.input.roll.map(r=>r.id===id?{...r,resolved:value}:r)},unresolved:p.unresolved.filter(x=>x!==id)}};
 }
 /** Deterministic end-Giro payout shared with the choice forecast. */
-export function turnPayout(run:Run,result:TurnResult):number{
- if(!result.entered)return 0;
+export function turnPrize(run:Run,result:TurnResult){
+ if(!result.entered)return null;
  const bases=[5,6,7,8,9,10,12,0];
  const prize=reward(bases[run.round-1]??12,result.coins,result.turns,result.exact,run.score+result.score,run.target,levelOf(run));
- return prize.total-(run.challengeId==='C10'?prize.interest:0);
+ return run.challengeId==='C10'?{...prize,interest:0,total:prize.total-prize.interest}:prize;
+}
+export function turnPayout(run:Run,result:TurnResult):number{
+ return turnPrize(run,result)?.total??0;
 }
 function advance(run:Run,p:Pending):Run {
   const result=resolveTurn(p.input,p.choices);

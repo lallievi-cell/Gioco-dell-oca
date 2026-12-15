@@ -1373,3 +1373,10 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
  .shell .panel[data-codex-panel=choice] .choices{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
  .shell .panel[data-codex-panel=choice] .choices .choice-forecast-option{min-height:58px}
 }
+/* Garden reward accounting, compact and independent of the action cards. */
+.garden-reward{padding:7px 9px;margin:6px 0;border:1px solid #ad8e5760;background:#d7dfbd66;border-radius:7px}
+.garden-reward-head{display:flex;justify-content:space-between;gap:8px;font:700 13px/1.2 Georgia;color:#40543d}
+.garden-reward-parts{display:flex;flex-wrap:wrap;gap:3px 8px;font:10px/1.35 system-ui;color:#59472e;margin:4px 0}
+.garden-reward-parts b{color:#40543d;font-variant-numeric:tabular-nums}
+.garden-reward p.mini{font:10px/1.3 system-ui;margin:3px 0}
+@media(orientation:landscape) and (max-height:500px){.garden-reward{padding:4px 7px;margin:3px 0}.garden-reward p.mini{font-size:9px}}

@@ -1,14 +1,16 @@
 import {play} from './balance.mjs';
 import {forecastChoices} from '../src/engine/choice-forecast.ts';
+import {marginalOverkill} from '../src/engine/garden-risk.ts';
 import {pairedWins} from './balance-telemetry.mjs';
 import {mkdirSync,writeFileSync,readFileSync} from 'node:fs';
 const n=Number(process.argv[2]??100);if(!Number.isInteger(n)||n<1||n>1000)throw Error('seeds 1..1000');
-const strategies=['reference','inn-rest','inn-invest','prison-contract','gate-overkill'];
+const strategies=['reference','inn-rest','inn-invest','prison-contract','gate-overkill','gate-marginal'];
+const seedPrefix=process.argv[3]??'risk-v2-heldout:';
 const version=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version;
-const report={version,seeds:n,seedPrefix:'risk-v1:',selectionPolicy:'mixed',pawn:'P01',ascension:0,limitations:['Only one encounter policy changed at a time; trajectories diverge after choices.','All comparisons use same seeds, not independent samples.','Greedy shop and sampled die selection; conditional branches stop at next decision.','No causal claim from observational option statistics.'],strategies:{}};
+const report={version,seeds:n,seedPrefix,selectionPolicy:'mixed',pawn:'P01',ascension:0,limitations:['Only one encounter policy changed at a time; trajectories diverge after choices.','All comparisons use same seeds, not independent samples.','Greedy shop and sampled die selection; conditional branches stop at next decision.','No causal claim from observational option statistics.'],strategies:{}};
 const outcomes={};let errors=0;
 for(const strategy of strategies){
- const choices={},samples=[],examples=[];let wins=0,cleared=0,valid=0;
+ const choices={},samples=[],examples=[];let wins=0,cleared=0,valid=0,risked=new Set();
  const chooseEncounter=(r,reference)=>{
   const kind=r.choice.kind,options=r.choice.options;
   if(kind==='inn'&&strategy==='inn-rest')return 'rest';
@@ -18,6 +20,10 @@ for(const strategy of strategies){
    return 'rest';
   }
   if(kind==='prison'&&strategy==='prison-contract')return 'contract';
+  if(kind==='gate'&&strategy==='gate-marginal'){
+   if(marginalOverkill(r,forecastChoices(r),risked.has(r.round))){risked.add(r.round);return 'overkill';}
+   return 'enter';
+  }
   if(kind==='gate'&&strategy==='gate-overkill'){
    // An explicit experimental policy, not a balance change or optimal play.
    // Risk another journey only with four rolls remaining, a non-losing
@@ -35,7 +41,7 @@ for(const strategy of strategies){
    row.settled++;if(f.lost)row.immediateLoss++;row.pointsSum+=f.points;row.rollsSum+=f.turns;row.coinsSum+=f.coins;row.payoutSum+=f.payout;
   }
  };
- for(let i=0;i<n;i++){try{const x=play('risk-v1:'+i,'mixed',{faithful:true,chooseEncounter,observeEncounter});samples.push(x.won);wins+=Number(x.won);cleared+=x.completed;valid++;}catch(e){errors++;samples.push(null);if(examples.length<5)examples.push({seed:i,error:String(e)});}}
+ for(let i=0;i<n;i++){try{risked=new Set();const x=play(seedPrefix+i,'mixed',{faithful:true,chooseEncounter,observeEncounter});samples.push(x.won);wins+=Number(x.won);cleared+=x.completed;valid++;}catch(e){errors++;samples.push(null);if(examples.length<5)examples.push({seed:i,error:String(e)});}}
  outcomes[strategy]=samples;
  const result={wins,valid,errorCount:n-valid,winRate:100*wins/n,meanCleared:valid?cleared/valid:null,paired:strategy==='reference'?null:pairedWins(outcomes.reference,samples),choices,examples};
  report.strategies[strategy]=result;

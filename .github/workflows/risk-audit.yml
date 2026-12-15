@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
-      - run: node --experimental-strip-types scripts/risk-audit.mjs 100
+      - run: node --experimental-strip-types scripts/risk-audit.mjs 500 risk-v2-heldout:
       - uses: actions/upload-artifact@v4
         if: always()
         with:

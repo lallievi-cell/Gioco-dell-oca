@@ -27,10 +27,15 @@ export function roundTarget(round:number,ascension=0,brokenGarden=false,version:
   if(brokenGarden)base=mul(base,rat(125n,100n));
   return ceil(base);
 }
+/** Score thresholds for the three bonus coins. Shared by settlement and UI. */
+export function overkillThresholds(target:bigint,ascension=0):readonly bigint[]{
+ if(target<=0n)throw new RangeError('target');
+ return ascension>=9?[2n*target,3n*target,4n*target]:[(3n*target+1n)/2n,2n*target,3n*target];
+}
 export function reward(base:number,coins:number,turns:number,exact:boolean,total:bigint,target:bigint,ascension=0) {
   if(![base,coins,turns,ascension].every(Number.isSafeInteger)||base<0||coins<0||turns<0||turns>24||ascension<0||ascension>10||target<=0n||total<target)throw new RangeError('reward inputs');
   const interest=Math.min(Math.floor(coins/5),ascension>=5?4:5);
-  const overkill=ascension>=9?(total>=4n*target?3:total>=3n*target?2:total>=2n*target?1:0):(total>=3n*target?3:total>=2n*target?2:2n*total>=3n*target?1:0);
+  const overkill=overkillThresholds(target,ascension).filter(threshold=>total>=threshold).length;
   const parts={base:Math.max(0,base-(ascension>=8?1:0)),turns:Math.min(turns,12),interest,precision:exact?5:0,overkill};
   return {...parts,total:Object.values(parts).reduce((a,b)=>a+b,0)};
 }
