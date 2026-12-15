@@ -1564,3 +1564,43 @@ button:focus-visible,select:focus-visible{outline:2px solid #c69438;outline-offs
 /* Audit A01: stable grip/rolling dock footprint, no hidden adjustment spillover. */
 .royal-hud.atlas-roll-active .atlas-roll-dock:not([data-roll-hud-phase=result]){min-height:86px}.royal-hud.atlas-roll-active .atlas-roll-dock[data-roll-hud-phase=rolling]{grid-template-rows:minmax(0,1fr);align-content:center}.royal-hud.atlas-roll-active .atlas-roll-dock .throw-actions{align-items:stretch}.royal-hud.atlas-roll-active .atlas-roll-dock .throw-actions button{white-space:normal}.royal-hud.atlas-roll-active .atlas-roll-dock .choices{max-width:100%;min-width:0}.royal-hud.atlas-roll-active .atlas-roll-dock .adjust-current strong{overflow-wrap:anywhere}.royal-hud.atlas-roll-active .atlas-roll-dock .dice-stage-status{min-width:0;overflow-wrap:anywhere}
 @media(orientation:portrait){.royal-hud.atlas-roll-active .atlas-roll-dock:not([data-roll-hud-phase=result]){height:94px;min-height:94px;max-height:94px}.royal-hud.atlas-roll-active .atlas-roll-dock:not([data-roll-hud-phase]){grid-template-rows:auto auto 1fr}.royal-hud.atlas-roll-active .atlas-roll-dock .throw-actions button{min-height:38px}}
+
+/* A05: a single, stable stage footprint throughout grip, roll and result.
+   Keep the main action outside the independently scrollable optional controls. */
+.royal-hud.atlas-roll-active .atlas-roll-dock[data-roll-hud="stage-first-v3"]{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);align-content:stretch;align-items:stretch;min-height:0;max-height:none;overflow:hidden;padding:0;gap:4px}
+.royal-hud.atlas-roll-active .atlas-roll-dock[data-roll-hud="stage-first-v3"]:not([data-roll-hud-phase]){grid-template-rows:auto auto 1fr;align-content:center;align-items:center}
+.royal-hud.atlas-roll-active .atlas-roll-dock[data-roll-hud="stage-first-v3"] .throw-actions{align-self:end;margin:0}
+.royal-hud.atlas-roll-active .atlas-roll-dock[data-roll-hud="stage-first-v3"] button[data-action="accessible-throw"],.royal-hud.atlas-roll-active .atlas-roll-dock[data-roll-hud="stage-first-v3"] button[data-action="cancel-throw"],.royal-hud.atlas-roll-active .atlas-roll-dock[data-roll-hud="stage-first-v3"] button[data-action="confirm"]{min-height:44px}
+.atlas-result-head{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;min-width:0;align-items:center}
+.royal-hud.atlas-roll-active .atlas-roll-dock[data-roll-hud-phase=rolling] .atlas-result-head{align-content:center;justify-items:stretch;grid-template-columns:minmax(0,1fr);gap:8px}
+.royal-hud.atlas-roll-active .atlas-roll-dock[data-roll-hud="stage-first-v3"][data-roll-hud-phase=rolling]{grid-template-rows:minmax(0,1fr)}
+.royal-hud.atlas-roll-active .atlas-roll-dock[data-roll-hud-phase=rolling] .atlas-result-head .dice-stage-status{text-align:center}
+.royal-hud.atlas-roll-active .atlas-roll-dock[data-roll-hud-phase=rolling] .atlas-result-head .dice-skip{justify-self:center;max-width:100%;min-height:44px}
+.royal-hud.atlas-roll-active .atlas-roll-dock[data-roll-hud-phase=result] .atlas-result-head .dice-stage-status{font:700 18px/1.15 Georgia;margin:0;padding:0}
+.royal-hud.atlas-roll-active .atlas-roll-dock[data-roll-hud-phase=result] .atlas-result-head .rolled-dice{margin:0;gap:4px}
+.royal-hud.atlas-roll-active .atlas-result-head .rolled-die{max-width:112px;min-height:30px;padding:3px 6px;grid-template-columns:20px minmax(0,1fr);grid-template-rows:auto auto;flex:0 1 112px}
+.royal-hud.atlas-roll-active .atlas-result-head .rolled-art{width:20px;height:20px}
+.royal-hud.atlas-roll-active .atlas-result-head .rolled-value{font-size:17px}
+.royal-hud.atlas-roll-active .atlas-result-head .rolled-material{font-size:9px}
+.royal-hud.atlas-roll-active .atlas-roll-dock[data-roll-hud="stage-first-v3"] .choices{display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden;min-height:0;gap:4px}
+.atlas-result-options{display:grid;align-content:start;gap:4px;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.atlas-result-options .adjust-current{margin:0;min-height:26px}
+.royal-hud.atlas-roll-active .atlas-result-options .adjust-current small{font-size:9px}
+.royal-hud.atlas-roll-active .atlas-result-options .adjust-current strong{font:650 12px/1.2 system-ui}
+.royal-hud.atlas-roll-active .atlas-result-options .talisman-belt{max-height:none;overflow:visible}
+.atlas-result-options .mini{margin:0;font:11px/1.25 system-ui}
+.atlas-result-footer{min-width:0;display:grid;align-content:end;background:#172b22}
+.royal-hud.atlas-roll-active .atlas-result-footer [data-action=confirm]{position:static;margin:0;width:100%;font-size:14px}
+@media(orientation:portrait){
+ .shell.royal-hud[data-game-screen=chapter-stage-v1].atlas-roll-active:not(.map-only)>.hud-bottom{height:clamp(174px,30dvh,208px);min-height:0;max-height:none;overflow:hidden}
+ .royal-hud.atlas-roll-active .atlas-roll-dock[data-roll-hud="stage-first-v3"]{height:100%;min-height:0;max-height:100%}
+ .royal-hud.atlas-roll-active .atlas-roll-dock[data-roll-hud="stage-first-v3"]:not([data-roll-hud-phase]){grid-template-rows:auto auto auto;align-content:end}
+ .royal-hud.atlas-roll-active .atlas-result-options .wild-forecast-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(orientation:landscape) and (max-height:500px){
+ .royal-hud.atlas-roll-active .atlas-roll-dock[data-roll-hud="stage-first-v3"]{height:100%;min-height:0;max-height:100%}
+ .royal-hud.atlas-roll-active .atlas-roll-dock[data-roll-hud="stage-first-v3"]:not([data-roll-hud-phase]){grid-template-rows:auto auto auto;align-content:center}
+ .royal-hud.atlas-roll-active .atlas-result-head .rolled-die{max-width:33%;padding:3px;grid-template-columns:16px minmax(0,1fr)}
+ .royal-hud.atlas-roll-active .atlas-result-head .rolled-art{width:16px;height:16px}
+ .royal-hud.atlas-roll-active .atlas-result-options .wild-forecast-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
